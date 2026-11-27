@@ -1,5 +1,5 @@
-import { memo, useState, useCallback, useRef, useEffect } from "react";
-import { Handle, Position, useReactFlow, useStore, NodeResizer, type Node, type NodeProps } from "@xyflow/react";
+import { memo, useState, useCallback, useRef, useEffect, useLayoutEffect } from "react";
+import { Handle, Position, useReactFlow, useStore, NodeResizeControl, ResizeControlVariant, type Node, type NodeProps, type ResizeDragEvent, type ResizeParams } from "@xyflow/react";
 import { ComponentType, ComponentNodeData } from "@/types/component";
 import { Plus, ExternalLink } from "lucide-react";
 import { getComponentBgClass, getComponentBorderClass, getComponentIcon, getComponentTextClass, getEdgeColor, getChildComponentType, getNodeTypeLabel } from "@/lib/componentTypes";
@@ -8,9 +8,13 @@ import { EMPTY_TITLE_LAYERS, getAncestorChain, titleLayersEqual, type TitleLayer
 import { EMPTY_VARIANT_COLOR_ROWS, resolveVariantColorRows, variantColorRowsEqual } from "@/lib/variantColors";
 import { openExternal } from "@/lib/openExternal";
 
+/** Widest an untouched card grows before its content wraps. */
+const DEFAULT_MAX_WIDTH = 200;
+
 export const ComponentNode = memo(({ data, selected, id, selectable, isConnectable }: NodeProps<Node<ComponentNodeData>>) => {
 	const [hoveredSide, setHoveredSide] = useState<"top" | "bottom" | null>(null);
 	const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
+	const cardRef = useRef<HTMLDivElement>(null);
 	const { setNodes, setEdges, getNodes, getEdges } = useReactFlow();
 
 	// The canvas lock (Controls) clears `selectable`, so treat that as read-only.
@@ -20,12 +24,69 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 		if (isLocked) setHoveredSide(null);
 	}, [isLocked]);
 
-	// React Flow stores an explicit size chosen with the resizer on the node
-	// itself (`width`/`height`). Until then the node shrink-wraps its content, so
-	// the wrapper and the visible card stay the same size.
-	const currentNode = useStore((s) => s.nodeLookup.get(id));
-	const hasExplicitWidth = currentNode?.width !== undefined;
-	const hasExplicitHeight = currentNode?.height !== undefined;
+	// The card fits its content up to a width cap chosen with the resize handle.
+	// Its own content still sets the floor, so the cap can never squash the card
+	// below the widest unbreakable piece.
+	const defaultMaxWidth = typeof data.maxWidth === "number" ? data.maxWidth : DEFAULT_MAX_WIDTH;
+	const [widthCap, setWidthCap] = useState(defaultMaxWidth);
+	const [minCardWidth, setMinCardWidth] = useState(160);
+	const [maxCardWidth, setMaxCardWidth] = useState(DEFAULT_MAX_WIDTH);
+
+	useEffect(() => {
+		setWidthCap((current) => (current === defaultMaxWidth ? current : defaultMaxWidth));
+	}, [defaultMaxWidth]);
+
+	// Intrinsic widths depend on the content, so re-measure after any render that
+	// could have changed it. The setters bail out when a width is unchanged.
+	// eslint-disable-next-line react-hooks/exhaustive-deps
+	useLayoutEffect(() => {
+		if (!selected) return;
+		const card = cardRef.current;
+		if (!card) return;
+		// Lay the card out at its intrinsic widths for two synchronous reads, then
+		// restore the real width. These are the sizes the content itself allows.
+		const previousWidth = card.style.width;
+		const previousMaxWidth = card.style.maxWidth;
+		card.style.maxWidth = "none";
+		card.style.width = "min-content";
+		const minContent = Math.ceil(card.offsetWidth);
+		card.style.width = "max-content";
+		const maxContent = Math.ceil(card.offsetWidth);
+		card.style.width = previousWidth;
+		card.style.maxWidth = previousMaxWidth;
+		setMinCardWidth((current) => (current === minContent ? current : minContent));
+		setMaxCardWidth((current) => (current === maxContent ? current : maxContent));
+	});
+
+	const clampWidth = useCallback(
+		(width: number) => Math.min(maxCardWidth, Math.max(minCardWidth, Math.round(width))),
+		[maxCardWidth, minCardWidth],
+	);
+
+	// Track the cap locally while dragging so the node's data is not rewritten on
+	// every pointer move; the chosen cap is committed once the drag ends.
+	const handleResize = useCallback(
+		(_: ResizeDragEvent, { width }: ResizeParams) => {
+			if (width === undefined) return;
+			setWidthCap(clampWidth(width));
+		},
+		[clampWidth],
+	);
+
+	const handleResizeEnd = useCallback(
+		(_: ResizeDragEvent, { width }: ResizeParams) => {
+			if (width === undefined) return;
+			const next = clampWidth(width);
+			setWidthCap(next);
+			setNodes((nodes) =>
+				nodes.map((node) => {
+					if (node.id !== id || (node.data as ComponentNodeData).maxWidth === next) return node;
+					return { ...node, data: { ...node.data, maxWidth: next } };
+				}),
+			);
+		},
+		[clampWidth, id, setNodes],
+	);
 
 	// Variants and sub-components show their structural ancestors as a breadcrumb title.
 	const showsAncestorChain = data.componentType === "variant" || data.componentType === "sub-component";
@@ -147,20 +208,27 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 		}, 150);
 	};
 
-	// An un-resized node fits its content up to a readable card width; the content
-	// wraps beyond it. A resized node fills the size chosen with the handle. Either
-	// way the card is exactly the element React Flow measures, so the minimap and
-	// selection geometry match what is on screen.
+	// The card is the element React Flow measures: it shrink-wraps its content
+	// (bounded by the width cap), so the minimap and selection geometry match
+	// what is on screen.
 	return (
 		<div
+			ref={cardRef}
 			data-highlighted={isChildOfSelectedMain || undefined}
-			className={`relative bg-workspace border-2 rounded-lg shadow-md
-				${hasExplicitWidth ? "w-full" : "w-fit max-w-[200px]"}
-				${hasExplicitHeight ? "h-full" : ""}
-				${selected ? getComponentBorderClass(data.componentType) : isChildOfSelectedMain ? "border-component-main ring-2 ring-component-main" : "border-border"}
-				transition-colors duration-200 group`}
+			style={{ maxWidth: widthCap }}
+			className={`relative w-fit min-w-min bg-workspace border-2 rounded-lg shadow-md
+       	${selected ? getComponentBorderClass(data.componentType) : isChildOfSelectedMain ? "border-component-main ring-2 ring-component-main" : "border-border"}
+       	transition-colors duration-200 group`}
 		>
-			<NodeResizer minWidth={160} minHeight={80} isVisible={selected && !isLocked} keepAspectRatio={false} />
+			{selected && !isLocked && (
+				<>
+					<NodeResizeControl position="left" variant={ResizeControlVariant.Line} resizeDirection="horizontal" minWidth={minCardWidth} maxWidth={maxCardWidth} onResize={handleResize} onResizeEnd={handleResizeEnd} />
+					<NodeResizeControl position="left" resizeDirection="horizontal" minWidth={minCardWidth} maxWidth={maxCardWidth} onResize={handleResize} onResizeEnd={handleResizeEnd} />
+					<NodeResizeControl position="right" variant={ResizeControlVariant.Line} resizeDirection="horizontal" minWidth={minCardWidth} maxWidth={maxCardWidth} onResize={handleResize} onResizeEnd={handleResizeEnd} />
+					<NodeResizeControl position="right" resizeDirection="horizontal" minWidth={minCardWidth} maxWidth={maxCardWidth} onResize={handleResize} onResizeEnd={handleResizeEnd} />
+				</>
+			)}
+
 			{/* Top handle with add button */}
 			<div className="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center" onMouseEnter={() => handleMouseEnter("top")} onMouseLeave={handleMouseLeave}>
 				<Handle type="target" position={Position.Top} isConnectable={isConnectable} className={`w-3! h-3! !bg-border${isConnectable ? " hover:bg-primary!" : ""}`} />
@@ -181,7 +249,7 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 				)}
 			</div>
 
-			<div className="h-full overflow-hidden p-3">
+			<div className="p-3">
 				<div className="flex flex-col gap-2 mb-2">
 					<div className="flex flex-row justify-between gap-2 items-center">
 						<p className={`text-[12px] capitalize ${getComponentTextClass(data.componentType)}`}>{getNodeTypeLabel(data.componentType, data.tokenKind)}</p>

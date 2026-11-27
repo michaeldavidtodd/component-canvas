@@ -20,7 +20,7 @@ const DEFAULT_NODE_HEIGHT = 80;
 
 /**
  * Size of the node as it is actually rendered: React Flow's measurement first,
- * then an explicit resize, with the legacy style size as a last fallback.
+ * then a legacy explicit size, with the style size as a last fallback.
  */
 export const getNodeSize = (node: Node): { width: number; height: number } => {
 	const styleWidth = typeof node.style?.width === "number" ? node.style.width : DEFAULT_NODE_WIDTH;

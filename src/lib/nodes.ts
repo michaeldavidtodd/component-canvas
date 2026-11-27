@@ -8,15 +8,27 @@ import { Node } from "@xyflow/react";
  * cache on load makes React Flow re-measure from the DOM, so selection geometry
  * always matches what's on screen.
  *
- * Older projects also stored the node size in `style.width`/`style.height`. That
- * makes React Flow size the wrapper independently of the card inside it, which
- * is what the minimap and selection use. Node components now drive their own
- * size (an explicit `width`/`height` after a resize, content otherwise), so the
- * legacy style dimensions are dropped and only the real size remains.
+ * Older projects also stored the node size in `style.width`/`style.height`, and
+ * versions after the first resize fix stored an explicit `width`/`height` on the
+ * node. Both pinned React Flow's wrapper, which is what the minimap and
+ * selection use, independently of the card inside it. Sizing is now
+ * content-driven with a `data.maxWidth` cap, so those fields are dropped and an
+ * explicit width is carried over as the cap.
  */
 export const normalizeNodes = <N extends Node>(nodes: N[]): N[] =>
-	nodes.map(({ measured: _measured, dragging: _dragging, style, ...node }) => {
-		if (!style) return node as N;
-		const { width: _width, height: _height, ...layoutStyle } = style;
-		return { ...node, style: layoutStyle } as N;
+	nodes.map((node) => {
+		const { measured: _measured, dragging: _dragging, width, height: _height, style, ...rest } = node as Node<Record<string, unknown>>;
+		const normalized: Node<Record<string, unknown>> = { ...rest };
+
+		if (style) {
+			const { width: _styleWidth, height: _styleHeight, ...layoutStyle } = style;
+			normalized.style = layoutStyle;
+		}
+
+		// A width picked before the card became content-sized becomes the cap.
+		if (typeof width === "number") {
+			normalized.data = { ...rest.data, maxWidth: rest.data?.maxWidth ?? width };
+		}
+
+		return normalized as N;
 	});

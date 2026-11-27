@@ -84,4 +84,9 @@ export interface ComponentNodeData extends Record<string, unknown> {
 	  tokenName?: string;
 	  /** Colors the variant sets, one entry per role. Variant nodes only. */
 	  variantColors?: VariantColor[];
+	  /**
+	   * Width cap chosen with the resize handle. The card still fits its content
+	   * below this cap, so it can never be squashed past what the content needs.
+	   */
+	  maxWidth?: number;
 	}

@@ -24,9 +24,15 @@ describe("normalizeNodes", () => {
 		expect(normalized.style).toEqual({ stroke: "#000" });
 	});
 
-	it("keeps the size chosen with the resizer", () => {
+	it("turns a previously resized width into the card's width cap", () => {
 		const [normalized] = normalizeNodes([node({ width: 240, height: 120 })]);
-		expect(normalized.width).toBe(240);
-		expect(normalized.height).toBe(120);
+		expect(normalized).not.toHaveProperty("width");
+		expect(normalized).not.toHaveProperty("height");
+		expect(normalized.data.maxWidth).toBe(240);
+	});
+
+	it("keeps an existing width cap", () => {
+		const [normalized] = normalizeNodes([node({ width: 240, data: { label: "A", maxWidth: 180 } })]);
+		expect(normalized.data.maxWidth).toBe(180);
 	});
 });

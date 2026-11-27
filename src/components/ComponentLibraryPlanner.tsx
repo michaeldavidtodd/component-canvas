@@ -1,5 +1,5 @@
 import { useCallback, useState, useEffect, useMemo, useRef, type MouseEvent as ReactMouseEvent } from "react";
-import { ReactFlow, ReactFlowProvider, useNodesState, useEdgesState, addEdge, Connection, Edge, Background, Controls, MiniMap, Node, SelectionMode, useReactFlow, useStore } from "@xyflow/react";
+import { ReactFlow, ReactFlowProvider, useNodesState, useEdgesState, addEdge, Connection, Edge, Background, Controls, MiniMap, Node, SelectionMode, useReactFlow, useStore, type OnNodesChange } from "@xyflow/react";
 import type { ReactFlowInstance } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import dagre from "@dagrejs/dagre";
@@ -299,6 +299,16 @@ export const ComponentLibraryPlanner = ({
 } = {}) => {
 	const [nodes, setNodes, onNodesChange] = useNodesState(layoutedNodes);
 	const [edges, setEdges, onEdgesChange] = useEdgesState(layoutedEdges);
+	// The card sizes itself from its content; the resize handles only change
+	// `data.maxWidth`. Their dimension changes would pin React Flow's wrapper to
+	// the cursor, so they are not applied. DOM measurements carry neither flag and
+	// still flow through.
+	const handleNodesChange = useCallback<OnNodesChange>(
+		(changes) => {
+			onNodesChange(changes.filter((change) => change.type !== "dimensions" || (change.resizing === undefined && change.setAttributes === undefined)));
+		},
+		[onNodesChange],
+	);
 	const [selectedNode, setSelectedNode] = useState<Node<ComponentNodeData> | null>(null);
 	// The specific grid occurrence that was clicked. A node can appear in several
 	// places in the structured map, so this disambiguates which parent to show.
@@ -1499,7 +1509,7 @@ export const ComponentLibraryPlanner = ({
 										onInit={(instance) => {
 											reactFlowRef.current = instance;
 										}}
-										onNodesChange={isSharedView || isMobile ? undefined : onNodesChange}
+										onNodesChange={isSharedView || isMobile ? undefined : handleNodesChange}
 										onEdgesChange={isSharedView || isMobile ? undefined : onEdgesChange}
 										onConnect={isSharedView || isMobile || isCanvasLocked ? undefined : onConnect}
 										onConnectStart={isSharedView || isMobile || isCanvasLocked ? undefined : onConnectStart}
