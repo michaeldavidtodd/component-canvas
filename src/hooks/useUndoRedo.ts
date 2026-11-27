@@ -23,7 +23,7 @@ interface UseUndoRedoOptions {
  */
 const getSignature = (nodes: Node[], edges: Edge[]): string =>
 	JSON.stringify({
-		nodes: nodes.map((node) => [node.id, node.position.x, node.position.y, node.style?.width, node.style?.height, node.data]),
+		nodes: nodes.map((node) => [node.id, node.position.x, node.position.y, node.width, node.height, node.data]),
 		edges: edges.map((edge) => [edge.id, edge.source, edge.target, edge.data]),
 	});
 

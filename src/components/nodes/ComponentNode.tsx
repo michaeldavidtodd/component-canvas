@@ -19,9 +19,12 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 		if (isLocked) setHoveredSide(null);
 	}, [isLocked]);
 
-	// Get the current node to access its style (width)
+	// React Flow stores an explicit size chosen with the resizer on the node
+	// itself (`width`/`height`). Until then the node shrink-wraps its content, so
+	// the wrapper and the visible card stay the same size.
 	const currentNode = useStore((s) => s.nodeLookup.get(id));
-	const nodeWidth = currentNode?.style?.width || 200;
+	const hasExplicitWidth = currentNode?.width !== undefined;
+	const hasExplicitHeight = currentNode?.height !== undefined;
 
 	// Variants and sub-components show their structural ancestors as a breadcrumb title.
 	const showsAncestorChain = data.componentType === "variant" || data.componentType === "sub-component";
@@ -77,7 +80,6 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 				type: "component",
 				position: newPosition,
 				selected: true,
-				style: { width: 200, height: 80 },
 				data: {
 					label: "New Node",
 					componentType: newType,
@@ -139,12 +141,18 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 		}, 150);
 	};
 
+	// An un-resized node fits its content up to a readable card width; the content
+	// wraps beyond it. A resized node fills the size chosen with the handle. Either
+	// way the card is exactly the element React Flow measures, so the minimap and
+	// selection geometry match what is on screen.
 	return (
 		<div
 			data-highlighted={isChildOfSelectedMain || undefined}
-			className={`relative w-fit bg-workspace border-2 rounded-lg shadow-md p-3
-      	${selected ? getComponentBorderClass(data.componentType) : isChildOfSelectedMain ? "border-component-main ring-2 ring-component-main" : "border-border"}
-       	transition-all duration-200 group`}
+			className={`relative bg-workspace border-2 rounded-lg shadow-md
+       	${hasExplicitWidth ? "w-full" : "w-fit max-w-[200px]"}
+       	${hasExplicitHeight ? "h-full" : ""}
+       	${selected ? getComponentBorderClass(data.componentType) : isChildOfSelectedMain ? "border-component-main ring-2 ring-component-main" : "border-border"}
+       	transition-colors duration-200 group`}
 		>
 			<NodeResizer minWidth={160} minHeight={80} isVisible={selected && !isLocked} keepAspectRatio={false} />
 			{/* Top handle with add button */}
@@ -167,74 +175,76 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 				)}
 			</div>
 
-			<div className="flex flex-col gap-2 mb-2">
-				<div className="flex flex-row justify-between gap-2 items-center">
-					<p className={`text-[12px] capitalize ${getComponentTextClass(data.componentType)}`}>{getNodeTypeLabel(data.componentType, data.tokenKind)}</p>
-					<div className={`p-1 gap-1 rounded-md flex items-center text-background ${getComponentBgClass(data.componentType)}`}>
-						<NodeIcon className="size-3" />
+			<div className="h-full overflow-hidden p-3">
+				<div className="flex flex-col gap-2 mb-2">
+					<div className="flex flex-row justify-between gap-2 items-center">
+						<p className={`text-[12px] capitalize ${getComponentTextClass(data.componentType)}`}>{getNodeTypeLabel(data.componentType, data.tokenKind)}</p>
+						<div className={`p-1 gap-1 rounded-md flex items-center text-background ${getComponentBgClass(data.componentType)}`}>
+							<NodeIcon className="size-3" />
+						</div>
 					</div>
-				</div>
-				<h3 className={`font-medium text-sm text-foreground leading-tight break-words${tokenIsAlias ? " font-mono" : ""}`}>
-					{titleLayers ? (
-						<span className="flex flex-wrap items-baseline gap-x-1">
-							{titleLayers.map((layer, index) => {
-								const isLast = index === titleLayers.length - 1;
-								return (
-									<span
-										key={layer.id}
-										className={`title-layer inline-flex min-w-0 items-baseline gap-1 ${isLast ? "text-foreground" : "text-muted-foreground"}`}
-										data-depth={index}
-										data-component-type={layer.componentType}
-										data-current={isLast}
-									>
-										<span className="title-layer-label wrap-break-word">{layer.label}</span>
-										{!isLast && (
-											<span className="title-layer-separator text-muted-foreground/60" aria-hidden="true">
-												/
-											</span>
-										)}
-									</span>
-								);
-							})}
-						</span>
-					) : (
-						displayName
+					<h3 className={`font-medium text-sm text-foreground leading-tight break-words${tokenIsAlias ? " font-mono" : ""}`}>
+						{titleLayers ? (
+							<span className="flex flex-wrap items-baseline gap-x-1">
+								{titleLayers.map((layer, index) => {
+									const isLast = index === titleLayers.length - 1;
+									return (
+										<span
+											key={layer.id}
+											className={`title-layer inline-flex min-w-0 items-baseline gap-1 ${isLast ? "text-foreground" : "text-muted-foreground"}`}
+											data-depth={index}
+											data-component-type={layer.componentType}
+											data-current={isLast}
+										>
+											<span className="title-layer-label wrap-break-word">{layer.label}</span>
+											{!isLast && (
+												<span className="title-layer-separator text-muted-foreground/60" aria-hidden="true">
+													/
+												</span>
+											)}
+										</span>
+									);
+								})}
+							</span>
+						) : (
+							displayName
+						)}
+					</h3>
+					{/* Figma Link Button for main components */}
+					{data.componentType === "main-component" && data.url && (
+						<button
+							onClick={(e) => {
+								e.stopPropagation();
+								void openExternal(data.url);
+							}}
+							disabled={isLocked}
+							className={`p-1.5 rounded-md bg-primary/10 text-primary transition-colors${isLocked ? " opacity-50 cursor-not-allowed" : " hover:bg-primary/20"}`}
+							title="Open in Figma"
+						>
+							<ExternalLink className="w-3 h-3" />
+						</button>
 					)}
-				</h3>
-				{/* Figma Link Button for main components */}
-				{data.componentType === "main-component" && data.url && (
-					<button
-						onClick={(e) => {
-							e.stopPropagation();
-							void openExternal(data.url);
-						}}
-						disabled={isLocked}
-						className={`p-1.5 rounded-md bg-primary/10 text-primary transition-colors${isLocked ? " opacity-50 cursor-not-allowed" : " hover:bg-primary/20"}`}
-						title="Open in Figma"
-					>
-						<ExternalLink className="w-3 h-3" />
-					</button>
+				</div>
+
+				{data.description && <p className="text-xs text-muted-foreground wrap-break-word">{data.description}</p>}
+
+				{data.componentType === "token" && data.tokenType && (
+					<div className="mt-2 pt-1 border-t-2 border-muted-foreground/10 text-xs text-muted-foreground">
+						<div className="flex items-center justify-between gap-2">
+							<span className="min-w-0 truncate">
+								{data.tokenType}
+								{data.tokenSubType && <span> • {data.tokenSubType}</span>}
+							</span>
+							{tokenValueLabel && (
+								<span className="flex min-w-0 items-center gap-1 font-mono text-foreground">
+									{isColorToken(data.tokenType) && <span className="size-3 shrink-0 rounded-sm border border-border" style={{ backgroundColor: toCssColor(data.tokenValue, tokenFormat) ?? "transparent" }} aria-hidden="true" />}
+									<span className="truncate">{tokenValueLabel}</span>
+								</span>
+							)}
+						</div>
+					</div>
 				)}
 			</div>
-
-			{data.description && <p className="text-xs text-muted-foreground wrap-break-word">{data.description}</p>}
-
-			{data.componentType === "token" && data.tokenType && (
-				<div className="mt-2 pt-1 border-t-2 border-muted-foreground/10 text-xs text-muted-foreground">
-					<div className="flex items-center justify-between gap-2">
-						<span className="min-w-0 truncate">
-							{data.tokenType}
-							{data.tokenSubType && <span> • {data.tokenSubType}</span>}
-						</span>
-						{tokenValueLabel && (
-							<span className="flex min-w-0 items-center gap-1 font-mono text-foreground">
-								{isColorToken(data.tokenType) && <span className="size-3 shrink-0 rounded-sm border border-border" style={{ backgroundColor: toCssColor(data.tokenValue, tokenFormat) ?? "transparent" }} aria-hidden="true" />}
-								<span className="truncate">{tokenValueLabel}</span>
-							</span>
-						)}
-					</div>
-				</div>
-			)}
 
 			{/* Bottom handle with add button */}
 			<div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-1/2 w-8 h-8 flex items-center justify-center" onMouseEnter={() => handleMouseEnter("bottom")} onMouseLeave={handleMouseLeave}>
