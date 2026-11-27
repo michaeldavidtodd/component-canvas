@@ -42,4 +42,35 @@ describe("ColorTokenPicker", () => {
 
 		expect(html).toContain("Missing token");
 	});
+
+	it("names a token that exists but isn't assignable", () => {
+		// An imported placeholder literal has no token type, so it isn't offered, but a
+		// binding that names it should still read as that token.
+		const html = render("placeholder", [node("placeholder", { label: "brand-blue", tokenType: undefined })]);
+
+		expect(html).toContain("brand-blue");
+		expect(html).not.toContain("Missing token");
+	});
+
+	it("asks for a literal when only literals are allowed", () => {
+		const html = renderToStaticMarkup(<ColorTokenPicker value="" nodes={[node("brand", { label: "Brand" })]} edges={[]} onSelect={noop} ariaLabel="Light literal" literalsOnly />);
+
+		expect(html).toContain("Select a literal");
+	});
+
+	it("shows a value it doesn't offer rather than calling it missing", () => {
+		const literal = node("brand", { label: "Brand", tokenValue: "#3B82F6", tokenFormat: "hex" });
+		const alias = node("brand-alias", { label: "brand.primary", tokenKind: "alias", tokenAlias: "brand.primary" });
+		const html = renderToStaticMarkup(<ColorTokenPicker value="brand-alias" nodes={[literal, alias]} edges={[{ id: "e", source: "brand", target: "brand-alias" }]} onSelect={noop} ariaLabel="Light literal" literalsOnly />);
+
+		expect(html).toContain("brand.primary");
+		expect(html).not.toContain("Missing token");
+	});
+
+	it("renders an inherited value quietly", () => {
+		const html = renderToStaticMarkup(<ColorTokenPicker value="brand" nodes={[node("brand", { label: "Brand" })]} edges={[]} onSelect={noop} ariaLabel="Dark literal" muted />);
+
+		expect(html).toContain("Brand");
+		expect(html).toContain("text-muted-foreground");
+	});
 });

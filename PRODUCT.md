@@ -26,8 +26,10 @@ Used in design-system planning and audit workflows alongside Figma and code: map
 
 - Canvas view: free-form node editor (React Flow) for components and connections.
 - Structured map: table-like grid; columns are hierarchy levels (main component → variant; literal → alias), rows are leaves; column resizing, row reordering, header filters by node type.
+- Color palettes view: one hue per row, one shade per column, one color token per cell. A blank project can start from Tailwind's default palette (26 hues × 11 shades, 50–950); hues and shades can be added; selecting a swatch edits it with the same color fields as any token, so validation and the review apply unchanged.
 - Semantic node types with fixed per-type colors: main (purple), variant (cyan), sub (green), token (yellow), instance (orange).
 - Color tokens show swatches, and variants map their background, foreground, border, and custom color roles to color tokens. Any token that resolves to a color is assignable, aliases included, and a role bound straight to a literal is called out in the review. Saved values are validated for their format and flagged when invalid.
+- Color themes: light and dark are built in, and a plan can carry further themes without a schema change. A color alias names the literal it resolves to per theme, a variant's roles are grouped by theme (a theme follows the default theme's token until it sets its own), and the header switch previews the canvas and map in one theme. A theme value that dangles is flagged in the review.
 - Undo/redo, lock editing, version history.
 - Auth: email/password sign-up and sign-in, plus an anonymous guest mode that does not save. **Sign-up is open and free.**
 - Sharing: read-only share links (`/share/:token`).

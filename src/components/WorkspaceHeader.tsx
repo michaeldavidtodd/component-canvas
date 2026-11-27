@@ -1,19 +1,23 @@
 import { useMemo } from "react";
 import type { Node } from "@xyflow/react";
-import { Activity, History, Redo2, Sparkles, Undo2 } from "lucide-react";
+import { Activity, History, Palette, Redo2, Sparkles, Undo2 } from "lucide-react";
 
 import type { ComponentNodeData, ComponentType } from "@/types/component";
 import type { ProjectVersion } from "@/types/project";
+import type { ColorTheme } from "@/lib/colorThemes";
+import { isPaletteNode } from "@/lib/colorPalettes";
 import { COMPONENT_TYPES } from "@/lib/componentTypes";
 import { formatVersionName } from "@/lib/versions";
 import type { ViewMode } from "@/types/view";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 const VIEW_COPY: Record<ViewMode, { title: string; description: string }> = {
 	canvas: { title: "Component Canvas", description: "Design and visualize your component structure" },
 	tokens: { title: "Structured Map", description: "Inspect and edit the selected node" },
+	palettes: { title: "Color Palettes", description: "Define literal colors by hue and shade" },
 };
 
 interface WorkspaceHeaderProps {
@@ -40,6 +44,14 @@ interface WorkspaceHeaderProps {
 	/** Forces preview mode even before a version resolves (e.g. while history loads). */
 	previewMode?: boolean;
 	projectName?: string;
+	/** Color themes the document plans, so colors can be previewed per theme. */
+	colorThemes?: readonly ColorTheme[];
+	/** Theme the canvas and map resolve colors in. */
+	colorThemeId?: string;
+	onColorThemeChange?: (themeId: string) => void;
+	/** Whether the canvas draws palette nodes, which it leaves out by default. */
+	paletteNodesVisible?: boolean;
+	onTogglePaletteNodes?: () => void;
 	restoringVersionId?: string | null;
 	onExitPreview?: () => void;
 	onRestoreVersion?: (versionId: string) => void;
@@ -52,10 +64,15 @@ interface WorkspaceHeaderProps {
  * actions while a saved version is being previewed. Staying mounted in every
  * mode keeps its height stable, so the floating aside never shifts position.
  */
-export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, onSwitchToCanvas, isLocked = false, canUndo, canRedo, onUndo, onRedo, onShowHistory, showTokenHealth = false, onToggleTokenHealth, onOpenAiReview, readOnly = false, previewVersion = null, previewMode = false, projectName, restoringVersionId, onExitPreview, onRestoreVersion }: WorkspaceHeaderProps) => {
+export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, onSwitchToCanvas, isLocked = false, canUndo, canRedo, onUndo, onRedo, onShowHistory, showTokenHealth = false, onToggleTokenHealth, onOpenAiReview, readOnly = false, previewVersion = null, previewMode = false, projectName, colorThemes = [], colorThemeId, onColorThemeChange, paletteNodesVisible = false, onTogglePaletteNodes, restoringVersionId, onExitPreview, onRestoreVersion }: WorkspaceHeaderProps) => {
 	const isPreviewing = previewMode || !!previewVersion;
 	const isMapView = viewMode === "tokens";
 	const isRestoring = !!previewVersion && restoringVersionId === previewVersion.id;
+
+	// The palette toggle only exists while a palette does, and only on the canvas,
+	// because that is the view it changes.
+	const hasPaletteNodes = useMemo(() => nodes.some((node) => isPaletteNode(node.data)), [nodes]);
+	const showsPaletteToggle = hasPaletteNodes && viewMode === "canvas";
 
 	const title = isPreviewing ? "Version Preview" : VIEW_COPY[viewMode].title;
 	const description = previewVersion ? `${formatVersionName(previewVersion)}${projectName ? ` · ${projectName}` : ""}` : isPreviewing ? "Loading version…" : VIEW_COPY[viewMode].description;
@@ -92,6 +109,43 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, o
 					) : (
 						<>
 							{isLocked && <Badge variant="outline">Editing locked</Badge>}
+							{/* Colors are planned per theme, so the preview theme belongs with the
+							    view controls and applies to both the canvas and the map. */}
+							{colorThemes.length > 1 && (
+								<ToggleGroup
+									type="single"
+									value={colorThemeId}
+									onValueChange={(value) => {
+										if (value) onColorThemeChange?.(value);
+									}}
+									aria-label="Preview theme"
+									className="h-8 gap-0 rounded-full border border-border bg-background p-0.5"
+								>
+									{colorThemes.map((theme) => (
+										<ToggleGroupItem key={theme.id} value={theme.id} size="sm" className="h-7 rounded-full px-2.5 text-xs">
+											{theme.label}
+										</ToggleGroupItem>
+									))}
+								</ToggleGroup>
+							)}
+							{/* Palette nodes are hundreds of swatches, so the canvas hides them by
+							    default; this is the only place to bring them back. */}
+							{showsPaletteToggle && (
+								<Button
+									type="button"
+									variant={paletteNodesVisible ? "secondary" : "outline"}
+									size="xs"
+									radius="full"
+									aria-pressed={paletteNodesVisible}
+									aria-label={paletteNodesVisible ? "Hide palette nodes on the canvas" : "Show palette nodes on the canvas"}
+									title={paletteNodesVisible ? "Hide palette nodes on the canvas" : "Show palette nodes on the canvas"}
+									onClick={onTogglePaletteNodes}
+									className="gap-1.5"
+								>
+									<Palette className="size-4" />
+									Include color palette
+								</Button>
+							)}
 							{!readOnly && (
 								<div className="flex items-center gap-1">
 									<Button variant="outline" size="icon" className="size-8" onClick={onUndo} disabled={isLocked || !canUndo} aria-label="Undo">
@@ -111,12 +165,11 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, o
 									</Button>
 								</div>
 							)}
-							{isMapView && (
+							{viewMode !== "canvas" && (
 								<Button variant="outline" size="sm" onClick={onSwitchToCanvas}>
 									Open canvas
 								</Button>
-							)}
-						</>
+							)}						</>
 					)}
 				</div>
 			</div>

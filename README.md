@@ -46,12 +46,15 @@ The Tauri shell lives in `src-tauri/`. macOS is the primary target; Windows/Linu
 
 ## Views
 
-The planner has two views, switchable from the **View** menu in the dock:
+The planner has three views, switchable from the **View** menu in the dock:
 
 - **Canvas** — the free-form React Flow editor for creating nodes and connections.
 - **Structured map** — a table-like grid where columns are hierarchy levels (main component → variant, literal → alias) and rows are leaves. Each root starts a new block of rows, and the header toggles filter which node types are visible.
+- **Palettes** — color palettes as a grid: one hue per row, one shade per column, one color token per cell. An empty project can start from Tailwind's default palette (26 hues × 11 shades, 50–950); `Add hue` and `Add shade` extend it. Select a swatch to edit its value with the same color fields every token uses. Because a palette is hundreds of swatches, palette nodes stay off the canvas by default; the header's **Palette nodes** toggle draws them when you want to see where they sit.
 
 The **View** menu also has a **Lock editing** toggle that applies to both views. In the structured map, drag the edge between column headers to resize a column (double-click the edge to reset it), and drag the grip handle at the end of a chip to re-order rows within its sibling group (or focus the handle and use the arrow keys). Color tokens show a swatch; variants map their background, foreground, border, and custom color roles to color tokens, aliases included, and the review nudges a role that points straight at a literal toward the alias. A warning icon marks a saved value that isn't valid for its format. Use the header undo/redo buttons (or `Cmd+Z` / `Shift+Cmd+Z`) to step through changes.
+
+Colors are planned per theme. Light and dark are built in, and any other theme a plan uses appears alongside them, so a user-defined theme needs no migration. A color alias names the literal it resolves to per theme; the default theme's literal is the token it points at on the canvas. A variant's color roles are grouped by theme: a theme follows the default theme's token until it sets its own. The theme switch in the header previews the canvas and the structured map in one theme.
 
 ## Tech stack
 

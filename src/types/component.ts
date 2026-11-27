@@ -44,6 +44,12 @@ export interface VariantColor {
 	role: VariantColorRole;
 	/** Role name when `role` is "other", e.g. "accent". Unused for the fixed roles. */
 	customRole?: string;
+	/**
+	 * Theme this entry overrides, e.g. "dark". Absent means the entry defines the
+	 * role itself, for the default theme; a theme without an entry inherits that
+	 * mapping.
+	 */
+	themeId?: string;
 	/** Id of the color token this role maps to. */
 	tokenId: string;
 }
@@ -84,6 +90,24 @@ export interface ComponentNodeData extends Record<string, unknown> {
 	  tokenName?: string;
 	  /** Colors the variant sets, one entry per role. Variant nodes only. */
 	  variantColors?: VariantColor[];
+	  /**
+	   * Literal a color alias resolves to in each non-default theme, keyed by theme
+	   * id. The default theme's literal is the token's parent edge, so the graph and
+	   * the data never disagree about it.
+	   */
+	  tokenThemeLiterals?: Record<string, string>;
+	  /**
+	   * Palette cell coordinates: the hue row and shade column a color literal sits
+	   * in. Both are set only for swatches inside a palette.
+	   */
+	  paletteRow?: string;
+	  paletteColumn?: string;
+	  /**
+	   * A palette's axes. Group nodes hold the color literals that make up the
+	   * palette, so the group is where the rows and columns are defined.
+	   */
+	  paletteRows?: string[];
+	  paletteColumns?: string[];
 	  /**
 	   * Width cap chosen with the resize handle. The card still fits its content
 	   * below this cap, so it can never be squashed past what the content needs.

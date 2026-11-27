@@ -2,7 +2,8 @@ import type { Node } from "@xyflow/react";
 
 import type { ComponentNodeData } from "@/types/component";
 import { getDefaultTokenFormat, isAliasToken, isColorToken, isValidTokenValue } from "@/lib/tokenValues";
-import { getVariantColorLabel } from "@/lib/variantColors";
+import { getColorThemeLabel } from "@/lib/colorThemes";
+import { getBaseVariantColors, getVariantColorKey, getVariantColorLabel, isThemeOverride } from "@/lib/variantColors";
 
 export interface NodeValidationIssue {
 	/** Field the issue belongs to, e.g. "Value". */
@@ -23,17 +24,38 @@ const getTokenIssues = (data: ComponentNodeData): NodeValidationIssue[] => {
 };
 
 /**
- * Issues on the tokens a variant's color roles map to. A role can dangle when
- * the token was deleted or changed to another type, so the caller passes the
- * tokens that exist; without them the mapping can't be checked.
+ * Issues on the tokens a variant's color roles map to.
+ *
+ * A role can dangle when the token was deleted or changed to another type, so the
+ * caller passes the tokens that exist; without them the mapping can't be checked.
+ * A theme value is checked the same way, and is also wrong when it overrides a
+ * role the variant no longer sets.
  */
-const getVariantColorIssues = (data: ComponentNodeData, colorTokenIds: ReadonlySet<string>): NodeValidationIssue[] =>
-	(data.variantColors ?? [])
-		.filter((color) => !colorTokenIds.has(color.tokenId))
-		.map((color) => ({
-			field: `${getVariantColorLabel(color)} color`,
-			message: color.tokenId ? "The color token this role maps to no longer exists." : "Map a color token to this role.",
-		}));
+const getVariantColorIssues = (data: ComponentNodeData, colorTokenIds: ReadonlySet<string>): NodeValidationIssue[] => {
+	const colors = data.variantColors ?? [];
+	const baseKeys = new Set(getBaseVariantColors(colors).map(getVariantColorKey));
+	const issues: NodeValidationIssue[] = [];
+
+	for (const color of colors) {
+		const isOverride = isThemeOverride(color);
+		const themeLabel = isOverride ? getColorThemeLabel(color.themeId ?? "") : "";
+		const field = isOverride ? `${getVariantColorLabel(color)} color (${themeLabel})` : `${getVariantColorLabel(color)} color`;
+
+		if (isOverride && !baseKeys.has(getVariantColorKey(color))) {
+			issues.push({ field, message: "This theme value overrides a role the variant doesn't set." });
+			continue;
+		}
+
+		if (colorTokenIds.has(color.tokenId)) continue;
+
+		issues.push({
+			field,
+			message: color.tokenId ? (isOverride ? `The ${themeLabel} value maps to a color token that no longer exists.` : "The color token this role maps to no longer exists.") : "Map a color token to this role.",
+		});
+	}
+
+	return issues;
+};
 
 /**
  * Fields that can be saved in an invalid state. The properties panel validates

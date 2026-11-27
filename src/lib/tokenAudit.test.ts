@@ -94,6 +94,67 @@ describe("auditTokenMap", () => {
 		expect(checks([literal, variant])).not.toContain("unused-token");
 	});
 
+	it("leaves palette swatches out of the unused check", () => {
+		// A palette cell is a definition: it is only "used" once an alias maps to it,
+		// and reporting a whole palette as unused would bury the real findings.
+		const swatch = token("palette-red-500", { tokenKind: "literal", tokenType: "color", tokenValue: "#ef4444", tokenFormat: "hex", paletteRow: "Red", paletteColumn: "500" });
+
+		expect(checks([swatch])).not.toContain("unused-token");
+	});
+
+	it("counts the literal a theme binds as usage", () => {		const light = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
+		const dark = token("color.brand-dark", { tokenKind: "literal", tokenType: "color", tokenValue: "#60A5FA", tokenFormat: "hex" });
+		const alias = token("color.primary", { tokenKind: "alias", tokenAlias: "color.primary", tokenThemeLiterals: { dark: "color.brand-dark" } });
+
+		const findings = auditTokenMap([light, dark, alias, variantUsing("button", "color.primary")], [edge("color.brand", "color.primary")]);
+
+		expect(findings.some((finding) => finding.check === "unused-token" && finding.nodeIds.includes("color.brand-dark"))).toBe(false);
+	});
+
+	it("flags a theme value that points at a token that is gone", () => {
+		const light = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
+		const alias = token("color.primary", { tokenKind: "alias", tokenAlias: "color.primary", tokenThemeLiterals: { dark: "deleted" } });
+
+		const finding = auditTokenMap([light, alias], [edge("color.brand", "color.primary")]).find((candidate) => candidate.check === "theme-literal");
+
+		expect(finding?.severity).toBe("warning");
+		expect(finding?.message).toBe("color.primary's Dark value points at a token that no longer exists.");
+	});
+
+	it("flags a theme value that points at another alias", () => {
+		const light = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
+		const other = token("color.other", { tokenKind: "alias", tokenAlias: "color.other" });
+		const alias = token("color.primary", { tokenKind: "alias", tokenAlias: "color.primary", tokenThemeLiterals: { dark: "color.other" } });
+
+		const finding = auditTokenMap([light, other, alias], [edge("color.brand", "color.primary"), edge("color.brand", "color.other")]).find((candidate) => candidate.check === "theme-literal");
+
+		expect(finding?.message).toBe("color.primary's Dark value points at another alias (color.other). Point it at a literal token.");
+	});
+
+	it("names the theme when a variant's role points at a literal in that theme", () => {
+		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
+		const alias = token("color.primary", { label: "color.primary", tokenKind: "alias", tokenAlias: "color.primary" });
+		const variant: Node<ComponentNodeData> = {
+			id: "button",
+			type: "component",
+			position: { x: 0, y: 0 },
+			data: {
+				label: "button",
+				componentType: "variant",
+				description: "",
+				variantColors: [
+					{ role: "background", tokenId: "color.primary" },
+					{ role: "background", themeId: "dark", tokenId: "color.brand" },
+				],
+			},
+		};
+
+		const findings = auditTokenMap([literal, alias, variant], [edge("color.brand", "color.primary")]);
+		const finding = findings.find((candidate) => candidate.check === "alias-preferred");
+
+		expect(finding?.message).toBe("button's Background in the Dark theme maps to the literal color.brand. Map it to the alias color.primary instead.");
+	});
+
 	it("doesn't count the import group as usage", () => {
 		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
 		const group: Node<ComponentNodeData> = { id: "group", type: "component", position: { x: 0, y: 0 }, data: { label: "CSS Import", componentType: "group", description: "" } };

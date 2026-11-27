@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useReactFlow, useStore } from "@xyflow/react";
 import type { User as AuthUser } from "@supabase/supabase-js";
-import { Copy, Plus, LayoutGrid, Sparkles, ToggleLeft, ToggleRight, Save, History, Share, Check, ExternalLink, Edit2, User, LogIn, LogOut, FolderOpen, HelpCircle, EyeOff, Table2, Workflow, Lock, Unlock, ChevronLeft, ChevronRight, X, FileUp } from "lucide-react";
+import { Copy, Plus, LayoutGrid, Sparkles, ToggleLeft, ToggleRight, Save, History, Share, Check, ExternalLink, Edit2, User, LogIn, LogOut, FolderOpen, HelpCircle, EyeOff, Table2, Workflow, Lock, Unlock, ChevronLeft, ChevronRight, X, FileUp, Palette } from "lucide-react";
 import { ComponentType } from "@/types/component";
 import type { ViewMode } from "@/types/view";
 import { COMPONENT_TYPES } from "@/lib/componentTypes";
@@ -173,9 +173,9 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 	const contentRef = useRef<HTMLDivElement>(null);
 
 	// The Layout menu only exists on the canvas. If the view changes while it is
-	// open, close it. Add stays available in both views.
+	// open, close it. Add stays available in every view.
 	useEffect(() => {
-		if (viewMode !== "tokens") return;
+		if (viewMode === "canvas") return;
 		setActiveGroup((current) => (current === "layout" ? null : current));
 	}, [viewMode]);
 
@@ -195,9 +195,9 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 	const showProject = !!(user && !isAnonymous && currentProject);
 	// The panel keeps the last opened group mounted while it animates closed.
 	const basePanelGroup: DockGroupId = lastGroup === "project" && !showProject ? "add" : lastGroup;
-	// Layout only exists on the canvas, so its panel is hidden in the structured
-	// view. Add is available in both views.
-	const panelGroup: DockGroupId | null = viewMode === "tokens" && basePanelGroup === "layout" ? "add" : basePanelGroup;
+	// Layout only exists on the canvas, so its panel is hidden in the other views.
+	// Add is available in every view.
+	const panelGroup: DockGroupId | null = viewMode !== "canvas" && basePanelGroup === "layout" ? "add" : basePanelGroup;
 	const isPanelOpen = activeGroup !== null && panelGroup !== null;
 
 	// Measure the menu's natural height before paint so the container can
@@ -221,16 +221,16 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 
 	const showGroup = (group: DockGroupId) => {
 		// Layout only exists on the canvas.
-		if (viewMode === "tokens" && group === "layout") return;
+		if (viewMode !== "canvas" && group === "layout") return;
 		setLastGroup(group);
 		setActiveGroup(group);
 	};
 
 	// In the canvas view, place new nodes at the center of the visible canvas,
-	// since the menu covers the lower part of the canvas when it is open. In the
-	// structured map, open a draft in the properties panel first.
+	// since the menu covers the lower part of the canvas when it is open. The other
+	// views have no spatial canvas, so they open a draft in the properties panel.
 	const handleAdd = (type: ComponentType) => {
-		if (viewMode === "tokens") {
+		if (viewMode !== "canvas") {
 			setActiveGroup(null);
 			onStartDraft?.(type);
 			return;
@@ -329,7 +329,7 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 	const groups: { id: DockGroupId; label: string; description: string; icon: ReactNode }[] = [
 		{ id: "add", label: "Add", description: "Add a component to the project", icon: <Plus className="size-4" /> },
 		{ id: "import", label: "Import", description: "Import tokens from a CSS file", icon: <FileUp className="size-4" /> },
-		...(viewMode === "tokens" ? [] : [{ id: "layout" as DockGroupId, label: "Layout", description: "Arrange and tidy the canvas", icon: <LayoutGrid className="size-4" /> }]),
+		...(viewMode === "canvas" ? [{ id: "layout" as DockGroupId, label: "Layout", description: "Arrange and tidy the canvas", icon: <LayoutGrid className="size-4" /> }] : []),
 		...(showProject ? [{ id: "project" as DockGroupId, label: "Project", description: "Versions, sharing, and auto-save", icon: <FolderOpen className="size-4" /> }] : []),
 		{ id: "account", label: "Account", description: "Profile, theme, and sign out", icon: <User className="size-4" /> },
 	];
@@ -550,9 +550,22 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 								}}
 							/>
 							<DockButton
+								icon={<Palette className="size-4" />}
+								label="Palettes"
+								description="Color palettes: one hue per row, one shade per column"
+								selected={viewMode === "palettes"}
+								ariaPressed={viewMode === "palettes"}
+								onMouseEnter={() => setActiveGroup(null)}
+								onFocus={() => setActiveGroup(null)}
+								onClick={() => {
+									setActiveGroup(null);
+									onViewModeChange?.("palettes");
+								}}
+							/>
+							<DockButton
 								icon={isLocked ? <Lock className="size-4" /> : <Unlock className="size-4" />}
 								label={isLocked ? "Unlock editing" : "Lock editing"}
-								description="Prevent changes in both views"
+								description="Prevent changes in every view"
 								selected={isLocked}
 								ariaPressed={isLocked}
 								onMouseEnter={() => setActiveGroup(null)}

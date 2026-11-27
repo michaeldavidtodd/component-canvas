@@ -102,6 +102,7 @@ describe("projectDocument", () => {
 					tokenScope: ":root",
 					tokenTheme: "light",
 					tokenSource: "tokens.css",
+					tokenThemeLiterals: { dark: "token-2" },
 					url: "https://figma.com/file/secret",
 				}),
 			],

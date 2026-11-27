@@ -8,6 +8,7 @@ import { ComponentNode } from "./nodes/ComponentNode";
 import SimpleDeleteEdge from "./edges/SimpleDeleteEdge";
 import { NodeDock, VersionPreviewDock } from "./NodeDock";
 import { GridView } from "./GridView";
+import { PaletteView } from "./PaletteView";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 import { CssImportDialog } from "./CssImportDialog";
 
@@ -32,6 +33,8 @@ import { canAssignParent, getChildTypeOptions, getPrimaryParentId } from "@/lib/
 import { auditTokenMap, type AuditFix } from "@/lib/tokenAudit";
 import { applyOperations } from "@/lib/documentOperations";
 import { projectDocument } from "@/lib/documentProjection";
+import { DEFAULT_COLOR_THEME_ID, listColorThemes } from "@/lib/colorThemes";
+import { addPaletteColumn, addPaletteRow, createTailwindPalette, isPaletteNode } from "@/lib/colorPalettes";
 import type { ReviewFix } from "@/lib/aiReviewStream";
 import type { ProjectVersion, SharedProjectData } from "@/types/project";
 import type { ViewMode } from "@/types/view";
@@ -40,6 +43,7 @@ import { useProject } from "@/hooks/project-context";
 import { useUndoRedo } from "@/hooks/useUndoRedo";
 import { useKeyboardShortcuts, isEditableTarget, isModalOpen } from "@/hooks/useKeyboardShortcuts";
 import { useToast } from "@/hooks/use-toast";
+import { ColorThemeContext } from "@/hooks/color-theme-context";
 import { useNavigate } from "react-router-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
@@ -349,6 +353,18 @@ export const ComponentLibraryPlanner = ({
 	// The canvas is the free-form editor; the structured map is a table-like read
 	// of the same nodes and edges.
 	const [viewMode, setViewMode] = useState<ViewMode>("canvas");
+	// Color themes are a view preference. The plan stores a value per theme, and this
+	// decides which one the canvas and the structured map resolve colors in.
+	const [colorThemeId, setColorThemeId] = useState(DEFAULT_COLOR_THEME_ID);
+	const colorThemes = useMemo(() => listColorThemes((nodes as Node<ComponentNodeData>[]).map((node) => node.data)), [nodes]);
+	// A palette is hundreds of swatches, so the canvas leaves it out unless asked.
+	// The palettes view and the structured map still read the whole document.
+	const [showPaletteNodes, setShowPaletteNodes] = useState(false);
+	const paletteNodeIds = useMemo(() => new Set((nodes as Node<ComponentNodeData>[]).filter((node) => isPaletteNode(node.data)).map((node) => node.id)), [nodes]);
+	const canvasNodes = useMemo(() => (showPaletteNodes ? nodes : (nodes as Node<ComponentNodeData>[]).map((node) => (paletteNodeIds.has(node.id) ? { ...node, hidden: true } : node))), [nodes, paletteNodeIds, showPaletteNodes]);
+	// React Flow keeps an edge whose endpoints are hidden, so drop the palette edges
+	// with the palette nodes rather than leaving lines that point at nothing.
+	const canvasEdges = useMemo(() => (showPaletteNodes ? edges : edges.filter((edge) => !paletteNodeIds.has(edge.source) && !paletteNodeIds.has(edge.target))), [edges, paletteNodeIds, showPaletteNodes]);
 	// Which node types are shown in the structured map. Kept here so the filter
 	// survives switching between the canvas and the map.
 	const [visibleTypes, setVisibleTypes] = useState<Set<ComponentType>>(() => new Set(COMPONENT_TYPES.map((meta) => meta.type)));
@@ -436,10 +452,10 @@ export const ComponentLibraryPlanner = ({
 			if (next?.selected) {
 				return next.data === current.data ? current : (next as Node<ComponentNodeData>);
 			}
-			// The structured map tracks its selection separately from the node's
-			// `selected` flag, so editing a property there shouldn't clear the panel.
-			// Keep the live node as long as it still exists.
-			if (viewModeRef.current === "tokens" && next) {
+			// The structured map and the palette view track their selection separately
+			// from the node's `selected` flag, so editing a property there shouldn't
+			// clear the panel. Keep the live node as long as it still exists.
+			if (viewModeRef.current !== "canvas" && next) {
 				return next.data === current.data ? current : (next as Node<ComponentNodeData>);
 			}
 			const fallback = nodes.find((node) => node.selected);
@@ -1021,19 +1037,20 @@ export const ComponentLibraryPlanner = ({
 
 	const onLayout = useCallback(
 		(direction = "TB") => {
-			console.log("🔧 LAYOUT STARTED:", { direction, nodesCount: nodes.length, edgesCount: edges.length });
+			// Palette nodes are laid out by the palette itself and normally sit off the
+			// canvas, so the tree layout leaves them where they are instead of folding
+			// hundreds of swatches into the tree.
+			const treeNodes = nodes.filter((node) => !paletteNodeIds.has(node.id));
+			const treeEdges = edges.filter((edge) => !paletteNodeIds.has(edge.source) && !paletteNodeIds.has(edge.target));
+			const { nodes: positioned } = getLayoutedElements(treeNodes, treeEdges, direction);
+			const positionById = new Map(positioned.map((node) => [node.id, node.position]));
 
-			const { nodes: layoutedNodes, edges: layoutedEdges } = getLayoutedElements(nodes, edges, direction);
-
-			console.log("🔧 LAYOUT RESULT:", {
-				originalNodes: nodes.map((n) => ({ id: n.id, pos: n.position })),
-				newNodes: layoutedNodes.map((n) => ({ id: n.id, pos: n.position })),
-			});
-
-			setNodes([...layoutedNodes]);
-			setEdges([...layoutedEdges]);
+			setNodes(nodes.map((node) => {
+				const position = positionById.get(node.id);
+				return position ? { ...node, position } : node;
+			}));
 		},
-		[nodes, edges, setNodes, setEdges],
+		[nodes, edges, paletteNodeIds, setNodes],
 	);
 
 	const cleanupLayout = useCallback(() => {
@@ -1041,11 +1058,13 @@ export const ComponentLibraryPlanner = ({
 		const minSpacing = 200; // Minimum spacing between nodes
 
 		setNodes((nds) => {
+			// Palette cells already sit on their own grid, so they keep their places.
+			const movable = nds.filter((node) => !paletteNodeIds.has(node.id));
 			// Group nodes by approximate Y position (rows)
 			const tolerance = 100; // Y position tolerance for same row
-			const rows: { y: number; nodes: typeof nds }[] = [];
+			const rows: { y: number; nodes: typeof movable }[] = [];
 
-			nds.forEach((node) => {
+			movable.forEach((node) => {
 				const existingRow = rows.find((row) => Math.abs(row.y - node.position.y) <= tolerance);
 				if (existingRow) {
 					existingRow.nodes.push(node);
@@ -1055,7 +1074,8 @@ export const ComponentLibraryPlanner = ({
 			});
 
 			// Process each row separately
-			return nds.map((node) => {
+			const positionById = new Map<string, { x: number; y: number }>();
+			for (const node of movable) {
 				const currentRow = rows.find((row) => row.nodes.includes(node))!;
 				const rowNodes = currentRow.nodes.sort((a, b) => a.position.x - b.position.x);
 				const nodeIndex = rowNodes.findIndex((n) => n.id === node.id);
@@ -1077,14 +1097,15 @@ export const ComponentLibraryPlanner = ({
 
 				// Snap X to grid
 				newX = Math.round(newX / gridSize) * gridSize;
+				positionById.set(node.id, { x: newX, y: snappedY });
+			}
 
-				return {
-					...node,
-					position: { x: newX, y: snappedY },
-				};
+			return nds.map((node) => {
+				const position = positionById.get(node.id);
+				return position ? { ...node, position } : node;
 			});
 		});
-	}, [setNodes]);
+	}, [setNodes, paletteNodeIds]);
 
 	// Handle project data loading
 	const handleProjectLoaded = useCallback(
@@ -1195,6 +1216,34 @@ export const ComponentLibraryPlanner = ({
 	}, [showVersionHistory, versions, versionsLoading]);
 
 	const handleCloseTokenHealth = useCallback(() => setShowTokenHealth(false), []);
+
+	// Palettes are document data: starting one from Tailwind, or adding a row or
+	// column, creates the swatch tokens that the palette view and the properties
+	// panel then edit. One document update each, so undo treats them as one step.
+	const handleStartTailwindPalette = useCallback(() => {
+		const result = createTailwindPalette(nodes as Node<ComponentNodeData>[], edges);
+		setNodes(result.nodes);
+		setEdges(result.edges);
+		toast({ title: "Palette added", description: "Select a swatch to edit its color in the properties panel." });
+	}, [nodes, edges, setNodes, setEdges, toast]);
+
+	const handleAddPaletteRow = useCallback(
+		(paletteId: string) => {
+			const result = addPaletteRow(nodes as Node<ComponentNodeData>[], edges, paletteId);
+			setNodes(result.nodes);
+			setEdges(result.edges);
+		},
+		[nodes, edges, setNodes, setEdges],
+	);
+
+	const handleAddPaletteColumn = useCallback(
+		(paletteId: string) => {
+			const result = addPaletteColumn(nodes as Node<ComponentNodeData>[], edges, paletteId);
+			setNodes(result.nodes);
+			setEdges(result.edges);
+		},
+		[nodes, edges, setNodes, setEdges],
+	);
 
 	// Apply a token health fix as one undoable change. The operation engine checks
 	// parent rules and rejects the whole fix if any part of it is illegal, so a
@@ -1412,6 +1461,11 @@ export const ComponentLibraryPlanner = ({
 						restoringVersionId={restoringVersionId}
 						onExitPreview={handleCloseVersionHistory}
 						onRestoreVersion={requestRestoreVersion}
+						colorThemes={colorThemes}
+						colorThemeId={colorThemeId}
+						onColorThemeChange={setColorThemeId}
+						paletteNodesVisible={showPaletteNodes}
+						onTogglePaletteNodes={() => setShowPaletteNodes((visible) => !visible)}
 					/>
 				)}
 
@@ -1470,9 +1524,23 @@ export const ComponentLibraryPlanner = ({
 											onDeleteEdge={() => {}}
 											onReconnectEdge={() => {}}
 											visibleTypes={ALL_COMPONENT_TYPES}
+											colorThemeId={colorThemeId}
+										/>
+									) : viewMode === "palettes" ? (
+										<PaletteView
+											nodes={previewVersion.nodes as Node<ComponentNodeData>[]}
+											edges={previewEdges}
+											selectedNodeId={null}
+											onNodeSelect={() => {}}
+											onStartTailwind={() => {}}
+											onAddRow={() => {}}
+											onAddColumn={() => {}}
+											readOnly
 										/>
 									) : (
-										<VersionPreview version={previewVersion} nodeTypes={nodeTypes} />
+										<ColorThemeContext.Provider value={colorThemeId}>
+											<VersionPreview version={previewVersion} nodeTypes={nodeTypes} />
+										</ColorThemeContext.Provider>
 									)}
 									{!isSharedView && !isMobile && !isUIHidden && (
 										<VersionPreviewDock
@@ -1503,9 +1571,12 @@ export const ComponentLibraryPlanner = ({
 								)}
 
 								{viewMode === "canvas" ? (
+									/* The theme travels through context because nodes render far from the
+									   control that picks it. */
+									<ColorThemeContext.Provider value={colorThemeId}>
 									<ReactFlow
-										nodes={nodes}
-										edges={edges}
+										nodes={canvasNodes}
+										edges={canvasEdges}
 										onInit={(instance) => {
 											reactFlowRef.current = instance;
 										}}
@@ -1550,8 +1621,20 @@ export const ComponentLibraryPlanner = ({
 										{/* Keyboard shortcuts */}
 										<KeyboardShortcuts enabled={!isSharedView && !isMobile && !isCanvasLocked && !showOnboarding} uiToggleEnabled={!isSharedView && !isMobile && !showOnboarding} onAddNode={addNode} onSave={handleManualSave} onOptimizeLayout={() => onLayout("TB")} onShowHistory={handleToggleVersionHistory} onUndo={undo} onRedo={redo} onToggleUI={() => setIsUIHidden((hidden) => !hidden)} />
 									</ReactFlow>
+									</ColorThemeContext.Provider>
+								) : viewMode === "tokens" ? (
+									<GridView nodes={nodes as Node<ComponentNodeData>[]} edges={edges} selectedNodeId={selectedNode?.id ?? null} onNodeSelect={handleNodeSelect} onSwitchToCanvas={() => setViewMode("canvas")} isLocked={isCanvasLocked} onUndo={undo} onRedo={redo} onReorder={reorderNode} onDeleteEdge={deleteEdge} onReconnectEdge={reconnectEdge} onAddChild={handleStartChildDraft} visibleTypes={visibleTypes} revealNodeId={revealNodeId ?? undefined} onRevealComplete={handleRevealComplete} colorThemeId={colorThemeId} />
 								) : (
-									<GridView nodes={nodes as Node<ComponentNodeData>[]} edges={edges} selectedNodeId={selectedNode?.id ?? null} onNodeSelect={handleNodeSelect} onSwitchToCanvas={() => setViewMode("canvas")} isLocked={isCanvasLocked} onUndo={undo} onRedo={redo} onReorder={reorderNode} onDeleteEdge={deleteEdge} onReconnectEdge={reconnectEdge} onAddChild={handleStartChildDraft} visibleTypes={visibleTypes} revealNodeId={revealNodeId ?? undefined} onRevealComplete={handleRevealComplete} />
+									<PaletteView
+										nodes={nodes as Node<ComponentNodeData>[]}
+										edges={edges}
+										selectedNodeId={selectedNode?.id ?? null}
+										onNodeSelect={handleNodeSelect}
+										onStartTailwind={handleStartTailwindPalette}
+										onAddRow={handleAddPaletteRow}
+										onAddColumn={handleAddPaletteColumn}
+										readOnly={isSharedView || isCanvasLocked}
+									/>
 								)}
 
 								{/* Primary navigation: floating dock with add, layout, view, project, and account menus */}

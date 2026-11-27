@@ -6,6 +6,8 @@ import { getComponentBgClass, getComponentBorderClass, getComponentIcon, getComp
 import { formatTokenValue, getDefaultTokenFormat, isAliasToken, isColorToken, toCssColor } from "@/lib/tokenValues";
 import { EMPTY_TITLE_LAYERS, getAncestorChain, titleLayersEqual, type TitleLayer } from "@/lib/nodeHierarchy";
 import { EMPTY_VARIANT_COLOR_ROWS, resolveVariantColorRows, variantColorRowsEqual } from "@/lib/variantColors";
+import { getColorThemeLabel } from "@/lib/colorThemes";
+import { useColorTheme } from "@/hooks/color-theme-context";
 import { openExternal } from "@/lib/openExternal";
 
 /** Widest an untouched card grows before its content wraps. */
@@ -111,9 +113,12 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 	const displayName = tokenIsAlias && data.tokenAlias ? data.tokenAlias : data.label;
 	// Only literal tokens carry a value; aliases show their name in the title instead.
 	const tokenValueLabel = !tokenIsAlias && data.tokenValue ? formatTokenValue(data.tokenValue, tokenFormat) : undefined;
-	// A variant maps each color role to a token; resolve those to labels and swatches.
-	// Reading them through the store keeps the node current when a token is renamed.
-	const variantColorRows = useStore((s) => (data.componentType === "variant" && data.variantColors?.length ? resolveVariantColorRows(data.variantColors, s.nodeLookup, s.edges) : EMPTY_VARIANT_COLOR_ROWS), variantColorRowsEqual);
+	// A variant maps each color role to a token; resolve those to labels and swatches
+	// for the theme the canvas is previewing. Reading them through the store keeps
+	// the node current when a token is renamed or a theme value changes.
+	const colorTheme = useColorTheme();
+	const colorThemeLabel = getColorThemeLabel(colorTheme);
+	const variantColorRows = useStore((s) => (data.componentType === "variant" && data.variantColors?.length ? resolveVariantColorRows(data.variantColors, s.nodeLookup, s.edges, colorTheme) : EMPTY_VARIANT_COLOR_ROWS), variantColorRowsEqual);
 
 	const addNode = useCallback(
 		(side: "top" | "bottom") => {
@@ -303,9 +308,13 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 				{data.description && <p className="text-xs text-muted-foreground wrap-break-word">{data.description}</p>}
 
 				{/* A variant maps its color roles to tokens, so the node shows which token
-				    each role uses, in the register the token's own name takes. */}
+				    each role uses in the theme it is previewing. */}
 				{data.componentType === "variant" && variantColorRows.length > 0 && (
 					<div className="mt-2 flex flex-col gap-1 border-t-2 border-muted-foreground/10 pt-1 text-xs text-muted-foreground">
+						<div className="flex items-baseline justify-between gap-2">
+							<span>Colors</span>
+							<span>{colorThemeLabel}</span>
+						</div>
 						{variantColorRows.map((row, index) => (
 							<div key={index} className="flex items-center gap-2">
 								<span className="size-3 shrink-0 rounded-sm border border-border" style={{ backgroundColor: row.swatch ?? "transparent" }} aria-hidden="true" />

@@ -27,6 +27,7 @@ export interface ProjectedNode {
 	tokenTheme?: string;
 	tokenSource?: string;
 	variantColors?: VariantColor[];
+	tokenThemeLiterals?: Record<string, string>;
 }
 
 /** An edge as it is sent: the relationship only, without presentation. */
@@ -59,6 +60,7 @@ export const PROJECTED_NODE_FIELDS = [
 	"tokenTheme",
 	"tokenSource",
 	"variantColors",
+	"tokenThemeLiterals",
 ] as const satisfies readonly (keyof ComponentNodeData)[];
 
 /**

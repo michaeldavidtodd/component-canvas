@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Node } from "@xyflow/react";
 
 import type { ComponentNodeData } from "@/types/component";
-import { addVariantColor, getVariantColorLabel, listAssignableColorTokens, removeVariantColor, resolveVariantColorRows, updateVariantColor } from "@/lib/variantColors";
+import { addVariantColor, clearVariantColorOverride, getBaseVariantColors, getVariantColorLabel, listAssignableColorTokens, removeVariantColor, resolveVariantColorRows, setVariantColorToken, updateVariantColor } from "@/lib/variantColors";
 
 const tokenNode = (id: string, data: Partial<ComponentNodeData> = {}): Node<ComponentNodeData> => ({
 	id,
@@ -35,7 +35,7 @@ describe("resolveVariantColorRows", () => {
 	it("resolves the token and the color it stands for", () => {
 		const rows = resolveVariantColorRows([{ role: "background", tokenId: "brand" }], nodeLookup, []);
 
-		expect(rows).toEqual([{ label: "Background", tokenLabel: "Brand", isAlias: false, swatch: "#3B82F6", status: "ok" }]);
+		expect(rows).toEqual([{ label: "Background", tokenId: "brand", tokenLabel: "Brand", isAlias: false, swatch: "#3B82F6", status: "ok", overridden: false }]);
 	});
 
 	it("resolves an alias through the token it points at", () => {
@@ -168,15 +168,158 @@ describe("updateVariantColor", () => {
 	});
 });
 
-describe("removeVariantColor", () => {
-	it("removes the entry at the index", () => {
+describe("resolveVariantColorRows for a theme", () => {
+	const nodeLookup = new Map([
+		["light", tokenNode("light", { label: "Brand Light", tokenValue: "#3B82F6", tokenFormat: "hex" })],
+		["dark", tokenNode("dark", { label: "Brand Dark", tokenValue: "#60A5FA", tokenFormat: "hex" })],
+		["alias", tokenNode("alias", { label: "brand.primary", tokenKind: "alias", tokenAlias: "brand.primary", tokenThemeLiterals: { dark: "dark" } })],
+	]);
+	const edges = [{ id: "e", source: "light", target: "alias" }];
+
+	it("inherits the default theme's token", () => {
+		const rows = resolveVariantColorRows([{ role: "background", tokenId: "light" }], nodeLookup, edges, "dark");
+
+		expect(rows[0].tokenId).toBe("light");
+		expect(rows[0].overridden).toBe(false);
+	});
+
+	it("uses the theme's own token when it sets one", () => {
+		const colors = [
+			{ role: "background" as const, tokenId: "light" },
+			{ role: "background" as const, themeId: "dark", tokenId: "dark" },
+		];
+
+		const rows = resolveVariantColorRows(colors, nodeLookup, edges, "dark");
+
+		expect(rows[0].tokenId).toBe("dark");
+		expect(rows[0].tokenLabel).toBe("Brand Dark");
+		expect(rows[0].swatch).toBe("#60A5FA");
+		expect(rows[0].overridden).toBe(true);
+	});
+
+	it("keeps the theme's token out of the default theme", () => {
+		const colors = [
+			{ role: "background" as const, tokenId: "light" },
+			{ role: "background" as const, themeId: "dark", tokenId: "dark" },
+		];
+
+		const rows = resolveVariantColorRows(colors, nodeLookup, edges, "light");
+
+		expect(rows[0].tokenId).toBe("light");
+		expect(rows[0].overridden).toBe(false);
+	});
+
+	it("resolves a role through the token the alias binds for that theme", () => {
+		const rows = resolveVariantColorRows([{ role: "background", tokenId: "alias" }], nodeLookup, edges, "dark");
+
+		expect(rows[0].swatch).toBe("#60A5FA");
+		expect(rows[0].isAlias).toBe(true);
+	});
+
+	it("ignores an override for a role the variant doesn't set", () => {
+		const rows = resolveVariantColorRows([{ role: "border", themeId: "dark", tokenId: "dark" }], nodeLookup, edges, "dark");
+
+		expect(rows).toEqual([]);
+	});
+});
+
+describe("base and theme entries", () => {
+	it("collects the entries that define the roles", () => {
+		const colors = [
+			{ role: "background" as const, tokenId: "light" },
+			{ role: "background" as const, themeId: "dark", tokenId: "dark" },
+		];
+
+		expect(getBaseVariantColors(colors).map((color) => color.tokenId)).toEqual(["light"]);
+	});
+
+	it("edits the role itself for the default theme", () => {
+		const colors = setVariantColorToken([{ role: "background", tokenId: "" }], 0, "brand");
+
+		expect(colors).toEqual([{ role: "background", tokenId: "brand" }]);
+	});
+
+	it("adds a theme's own token without touching the role", () => {
+		const colors = setVariantColorToken([{ role: "background", tokenId: "brand" }], 0, "brand-dark", "dark");
+
+		expect(colors).toEqual([
+			{ role: "background", tokenId: "brand" },
+			{ role: "background", themeId: "dark", tokenId: "brand-dark" },
+		]);
+	});
+
+	it("updates the token a theme already sets", () => {
+		const colors = setVariantColorToken(
+			[
+				{ role: "background" as const, tokenId: "brand" },
+				{ role: "background" as const, themeId: "dark", tokenId: "brand-dark" },
+			],
+			0,
+			"brand-darker",
+			"dark",
+		);
+
+		expect(colors).toEqual([
+			{ role: "background", tokenId: "brand" },
+			{ role: "background", themeId: "dark", tokenId: "brand-darker" },
+		]);
+	});
+
+	it("keeps a custom role's name on the theme entry it adds", () => {
+		const colors = setVariantColorToken([{ role: "other", customRole: "accent", tokenId: "brand" }], 0, "brand-dark", "dark");
+
+		expect(colors[1]).toEqual({ role: "other", customRole: "accent", themeId: "dark", tokenId: "brand-dark" });
+	});
+
+	it("drops a theme's entry when its override is cleared", () => {
+		const colors = clearVariantColorOverride(
+			[
+				{ role: "background" as const, tokenId: "brand" },
+				{ role: "background" as const, themeId: "dark", tokenId: "brand-dark" },
+			],
+			0,
+			"dark",
+		);
+
+		expect(colors).toEqual([{ role: "background", tokenId: "brand" }]);
+	});
+
+	it("renames the theme entries with the role they override", () => {
+		const colors = updateVariantColor(
+			[
+				{ role: "background" as const, tokenId: "brand" },
+				{ role: "background" as const, themeId: "dark", tokenId: "brand-dark" },
+			],
+			0,
+			{ role: "border" },
+		);
+
+		expect(colors).toEqual([
+			{ role: "border", tokenId: "brand" },
+			{ role: "border", themeId: "dark", tokenId: "brand-dark" },
+		]);
+	});
+
+	it("removes the theme entries with the role they override", () => {
 		const colors = removeVariantColor(
 			[
-				{ role: "background", tokenId: "brand" },
-				{ role: "border", tokenId: "border-subtle" },
+				{ role: "background" as const, tokenId: "brand" },
+				{ role: "border" as const, tokenId: "border" },
+				{ role: "background" as const, themeId: "dark", tokenId: "brand-dark" },
 			],
 			0,
 		);
-		expect(colors).toEqual([{ role: "border", tokenId: "border-subtle" }]);
+
+		expect(colors).toEqual([{ role: "border", tokenId: "border" }]);
+	});
+
+	it("picks the next role from the roles, not the theme entries", () => {
+		const colors = addVariantColor([
+			{ role: "background", tokenId: "brand" },
+			{ role: "background", themeId: "dark", tokenId: "brand-dark" },
+		]);
+
+		expect(colors[colors.length - 1]).toEqual({ role: "foreground", tokenId: "" });
 	});
 });
+

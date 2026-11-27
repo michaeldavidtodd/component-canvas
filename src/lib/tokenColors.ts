@@ -1,6 +1,7 @@
 import type { Edge, Node } from "@xyflow/react";
 
 import type { ComponentNodeData, TokenType } from "@/types/component";
+import { DEFAULT_COLOR_THEME_ID, isDefaultColorTheme } from "@/lib/colorThemes";
 import { getDefaultTokenFormat, isAliasToken, isColorToken, toCssColor } from "@/lib/tokenValues";
 
 /** The minimum a node has to look like for the resolution helpers below. */
@@ -29,11 +30,22 @@ export interface TokenColorResolution {
 }
 
 /**
+ * The token an alias follows in a theme: its own binding for that theme, or the
+ * token its edge points at. The edge is the default theme's binding, so a theme
+ * that sets nothing follows the graph.
+ */
+export const getAliasTargetId = (data: ComponentNodeData, tokenId: string, parentIdByNodeId: ReadonlyMap<string, string>, themeId: string = DEFAULT_COLOR_THEME_ID): string | undefined =>
+	(isDefaultColorTheme(themeId) ? undefined : data.tokenThemeLiterals?.[themeId]) ?? parentIdByNodeId.get(tokenId);
+
+/**
  * Follow a token down its alias chain to the literal that holds the value.
  * Alias tokens carry only a name, so this is what tells a caller whether a token
  * resolves to a color at all. Null when the chain dead-ends or loops.
+ *
+	 * A theme changes which token an alias follows; the rest of the walk is the
+ * same, and the literal it reaches is where the value is read.
  */
-export const resolveTokenColor = (tokenId: string, nodeLookup: NodeLookupLike, parentIdByNodeId: ReadonlyMap<string, string>): TokenColorResolution | null => {
+export const resolveTokenColor = (tokenId: string, nodeLookup: NodeLookupLike, parentIdByNodeId: ReadonlyMap<string, string>, themeId: string = DEFAULT_COLOR_THEME_ID): TokenColorResolution | null => {
 	const seen = new Set<string>();
 	let currentId: string | undefined = tokenId;
 
@@ -51,33 +63,33 @@ export const resolveTokenColor = (tokenId: string, nodeLookup: NodeLookupLike, p
 			return { literalId: currentId, tokenType: data.tokenType, swatch: toCssColor(data.tokenValue, format) };
 		}
 
-		currentId = parentIdByNodeId.get(currentId);
+		currentId = getAliasTargetId(data, currentId, parentIdByNodeId, themeId);
 	}
 
 	return null;
 };
 
 /** The CSS color a token stands for, or null when it doesn't resolve to one. */
-export const resolveTokenSwatch = (tokenId: string, nodeLookup: NodeLookupLike, parentIdByNodeId: ReadonlyMap<string, string>): string | null => {
-	const resolution = resolveTokenColor(tokenId, nodeLookup, parentIdByNodeId);
+export const resolveTokenSwatch = (tokenId: string, nodeLookup: NodeLookupLike, parentIdByNodeId: ReadonlyMap<string, string>, themeId: string = DEFAULT_COLOR_THEME_ID): string | null => {
+	const resolution = resolveTokenColor(tokenId, nodeLookup, parentIdByNodeId, themeId);
 	return resolution && isColorToken(resolution.tokenType) ? resolution.swatch : null;
 };
 
 /**
  * Resolve a swatch color for every token node.
  *
- * Literal color tokens use their own value; aliases follow their incoming edge
- * to the token they reference, which lets the map show the color an alias
- * resolves to.
+ * Literal color tokens use their own value; aliases follow what they reference
+ * for the theme being shown, which lets the map show the color a token resolves
+ * to in that theme.
  */
-export const buildTokenSwatchMap = (nodes: Node<ComponentNodeData>[], edges: Edge[]): Map<string, string> => {
+export const buildTokenSwatchMap = (nodes: Node<ComponentNodeData>[], edges: Edge[], themeId: string = DEFAULT_COLOR_THEME_ID): Map<string, string> => {
 	const nodeLookup = new Map(nodes.map((node) => [node.id, node]));
 	const parentIdByNodeId = buildTokenParentMap(edges);
 
 	const swatches = new Map<string, string>();
 	for (const node of nodes) {
 		if (node.data.componentType !== "token") continue;
-		const color = resolveTokenSwatch(node.id, nodeLookup, parentIdByNodeId);
+		const color = resolveTokenSwatch(node.id, nodeLookup, parentIdByNodeId, themeId);
 		if (color) swatches.set(node.id, color);
 	}
 

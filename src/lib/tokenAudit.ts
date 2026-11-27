@@ -3,8 +3,10 @@ import type { Edge, Node } from "@xyflow/react";
 import type { ComponentNodeData } from "@/types/component";
 import type { Operation } from "@/lib/documentOperations";
 import { getNodeValidationIssues } from "@/lib/nodeValidation";
+import { getColorThemeLabel } from "@/lib/colorThemes";
+import { listPaletteSwatchIds } from "@/lib/colorPalettes";
 import { getDefaultTokenFormat, isAliasToken } from "@/lib/tokenValues";
-import { getVariantColorLabel, listAssignableColorTokens } from "@/lib/variantColors";
+import { getVariantColorLabel, isThemeOverride, listAssignableColorTokens } from "@/lib/variantColors";
 
 /** How serious a finding is. Errors make a token invalid; warnings suggest cleanup; info is context. */
 export type AuditSeverity = "error" | "warning" | "info";
@@ -14,6 +16,7 @@ export type AuditCheckId =
 	| "invalid-value"
 	| "unresolved-alias"
 	| "alias-chain"
+	| "theme-literal"
 	| "unused-token"
 	| "alias-preferred"
 	| "duplicate-value"
@@ -83,7 +86,8 @@ const findLiteralAncestor = (start: TokenNode, tokenById: Map<string, TokenNode>
 
 /**
  * Every token something else points at: the source of a token reference, a
- * token named as a parent, or a token a variant's color role maps to.
+ * token named as a parent, a literal a theme binding resolves to, or a token a
+ * variant's color role maps to.
  */
 const findUsedTokenIds = (nodes: TokenNode[], edges: Edge[], tokenIds: ReadonlySet<string>): Set<string> => {
 	const used = new Set<string>();
@@ -94,6 +98,7 @@ const findUsedTokenIds = (nodes: TokenNode[], edges: Edge[], tokenIds: ReadonlyS
 
 	for (const node of nodes) {
 		if (node.data.parentId) used.add(node.data.parentId);
+		for (const literalId of Object.values(node.data.tokenThemeLiterals ?? {})) used.add(literalId);
 		for (const color of node.data.variantColors ?? []) {
 			if (color.tokenId) used.add(color.tokenId);
 		}
@@ -119,6 +124,10 @@ export const auditTokenMap = (nodes: TokenNode[], edges: Edge[] = []): AuditFind
 	const tokenById = new Map(tokens.map((node) => [node.id, node]));
 	const tokenIds = new Set(tokenById.keys());
 	const usedTokenIds = findUsedTokenIds(nodes, edges, tokenIds);
+	// A palette swatch is a definition, not a reference: it is only "used" once
+	// something maps to it. Reporting the whole palette as unused would bury the
+	// findings that matter.
+	const paletteSwatchIds = listPaletteSwatchIds(nodes);
 
 	for (const node of tokens) {
 		const data = node.data;
@@ -162,7 +171,25 @@ export const auditTokenMap = (nodes: TokenNode[], edges: Edge[] = []): AuditFind
 			}
 		}
 
-		if (!usedTokenIds.has(node.id)) {
+		// A color alias names a literal per theme. A binding that dangles, or one
+		// that follows another alias, leaves that theme without a usable value.
+		for (const [themeId, literalId] of Object.entries(data.tokenThemeLiterals ?? {})) {
+			const target = tokenById.get(literalId);
+			if (target && !isAliasToken(target.data.tokenKind)) continue;
+
+			const themeLabel = getColorThemeLabel(themeId);
+			findings.push({
+				check: "theme-literal",
+				severity: "warning",
+				message: target
+					? `${data.label}'s ${themeLabel} value points at another alias (${target.data.label}). Point it at a literal token.`
+					: `${data.label}'s ${themeLabel} value points at a token that no longer exists.`,
+				tokenNames: target ? [data.label, target.data.label] : [data.label],
+				nodeIds: target ? [node.id, target.id] : [node.id],
+			});
+		}
+
+		if (!usedTokenIds.has(node.id) && !paletteSwatchIds.has(node.id)) {
 			findings.push({
 				check: "unused-token",
 				severity: "warning",
@@ -190,12 +217,13 @@ export const auditTokenMap = (nodes: TokenNode[], edges: Edge[] = []): AuditFind
 			if (!token || token.isAlias) continue;
 
 			const alias = aliasLabelByLiteralId.get(token.literalId);
+			const theme = isThemeOverride(color) ? ` in the ${getColorThemeLabel(color.themeId ?? "")} theme` : "";
 			findings.push({
 				check: "alias-preferred",
 				severity: "info",
 				message: alias
-					? `${node.data.label}'s ${getVariantColorLabel(color)} maps to the literal ${token.label}. Map it to the alias ${alias} instead.`
-					: `${node.data.label}'s ${getVariantColorLabel(color)} maps straight to the literal ${token.label}. Add an alias for it and map the role to that.`,
+					? `${node.data.label}'s ${getVariantColorLabel(color)}${theme} maps to the literal ${token.label}. Map it to the alias ${alias} instead.`
+					: `${node.data.label}'s ${getVariantColorLabel(color)}${theme} maps straight to the literal ${token.label}. Add an alias for it and map the role to that.`,
 				tokenNames: [token.label],
 				nodeIds: [node.id, token.id],
 			});
@@ -206,6 +234,9 @@ export const auditTokenMap = (nodes: TokenNode[], edges: Edge[] = []): AuditFind
 	for (const node of tokens) {
 		const data = node.data;
 		if (isAliasToken(data.tokenKind) || !data.tokenValue) continue;
+		// Two hues meeting at the same value is the shape of a palette, not a
+		// duplicate to clean up.
+		if (paletteSwatchIds.has(node.id)) continue;
 		const key = `${data.tokenType ?? ""}::${resolveFormat(data) ?? ""}::${data.tokenValue.trim()}`;
 		const group = byValue.get(key);
 		if (group) group.push(node);

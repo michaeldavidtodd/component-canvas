@@ -5,7 +5,8 @@ import { AlertTriangle, Columns3, GripVertical, Plus, X } from "lucide-react";
 import type { ComponentNodeData, ComponentType } from "@/types/component";
 import { getComponentBorderClass, getComponentTypeMeta, getNodeTypeLabel } from "@/lib/componentTypes";
 import { formatTokenValue, getDefaultTokenFormat, isAliasToken } from "@/lib/tokenValues";
-import { listAssignableColorTokens } from "@/lib/variantColors";
+import { getBaseVariantColors, listAssignableColorTokens, resolveVariantColorRows } from "@/lib/variantColors";
+import { DEFAULT_COLOR_THEME_ID } from "@/lib/colorThemes";
 import { buildTokenLayout, TOKEN_COLUMN_MAX_WIDTH, TOKEN_COLUMN_MIN_WIDTH, TOKEN_HEADER_HEIGHT, TOKEN_NODE_HEIGHT, TOKEN_ROW_HEIGHT, type TokenLayoutItem, type TokenLayoutLink } from "@/lib/tokenLayout";
 import { buildTokenSwatchMap } from "@/lib/tokenColors";
 import { getNodeValidationIssues } from "@/lib/nodeValidation";
@@ -33,6 +34,8 @@ interface GridViewProps {
 	onRevealComplete?: () => void;
 	/** Start a draft beneath the hovered parent, using the chosen child type. */
 	onAddChild?: (parent: Node<ComponentNodeData>, type: ComponentType) => void;
+	/** Color theme the chips resolve colors in. */
+	colorThemeId?: string;
 }
 
 type LinkEndpoint = "source" | "target";
@@ -98,6 +101,8 @@ interface TokenChipProps {
 	isDragging: boolean;
 	/** Resolved swatch color per token node id, including aliases. */
 	swatchByNodeId: ReadonlyMap<string, string>;
+	/** Swatch a variant shows: its leading color role in the previewed theme. */
+	variantSwatch?: string;
 	/** Color tokens a variant role can map to, for validation. */
 	colorTokenIds: ReadonlySet<string>;
 	onSelect: (node: Node<ComponentNodeData>, occurrenceId: string) => void;
@@ -108,7 +113,7 @@ interface TokenChipProps {
 	onAddChild?: (parent: Node<ComponentNodeData>, type: ComponentType) => void;
 }
 
-const TokenChip = memo(({ item, selected, dimmed, isLocked, isDragging, swatchByNodeId, colorTokenIds, onSelect, onHover, onReorder, onDragStart, onDragEnd, onAddChild }: TokenChipProps) => {
+const TokenChip = memo(({ item, selected, dimmed, isLocked, isDragging, swatchByNodeId, variantSwatch, colorTokenIds, onSelect, onHover, onReorder, onDragStart, onDragEnd, onAddChild }: TokenChipProps) => {
 	const data = item.node.data;
 	const meta = getComponentTypeMeta(data.componentType);
 	const Icon = meta.icon;
@@ -121,12 +126,9 @@ const TokenChip = memo(({ item, selected, dimmed, isLocked, isDragging, swatchBy
 	const issues = getNodeValidationIssues(item.node, colorTokenIds);
 	const issueSummary = issues.map((issue) => `${issue.field}: ${issue.message}`).join("; ");
 	const typeLabel = isToken ? getNodeTypeLabel(data.componentType, data.tokenKind) : meta.label;
-	// A variant shows the swatch of the token its background role maps to, or of
-	// its first role when it sets no background.
-	const variantColors = data.componentType === "variant" ? (data.variantColors ?? []) : [];
-	const leadingRole = variantColors.find((color) => color.role === "background") ?? variantColors[0];
-	const swatchTokenId = isToken ? item.node.id : leadingRole?.tokenId;
-	const chipSwatch = swatchTokenId ? (swatchByNodeId.get(swatchTokenId) ?? null) : null;
+	// A token shows the color it resolves to. A variant shows its leading color role
+	// (background when it sets one) in the theme the map is previewing.
+	const chipSwatch = isToken ? (swatchByNodeId.get(item.node.id) ?? null) : (variantSwatch ?? null);
 	// Every child type this node could produce, and whether the rules allow it.
 	const childOptions = getChildTypeOptions(item.node);
 	const allowedChildren = childOptions.filter((option) => option.allowed);
@@ -292,7 +294,7 @@ TokenChip.displayName = "TokenChip";
  * compact orthogonal lines over a rigid grid, so the map stays readable as the
  * number of tokens and usages grows.
  */
-export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchToCanvas, isLocked = false, onUndo, onRedo, onReorder, onDeleteEdge, onReconnectEdge, onAddChild, visibleTypes, revealNodeId = null, onRevealComplete }: GridViewProps) => {
+export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchToCanvas, isLocked = false, onUndo, onRedo, onReorder, onDeleteEdge, onReconnectEdge, onAddChild, visibleTypes, revealNodeId = null, onRevealComplete, colorThemeId = DEFAULT_COLOR_THEME_ID }: GridViewProps) => {
 	const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
 	const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
 	const [draggedNodeId, setDraggedNodeId] = useState<string | null>(null);
@@ -369,8 +371,29 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 	}, [layout.totalWidth, handleGridScroll]);
 
 	// Resolve swatches once per graph so alias tokens can show the color they
-	// point at, not just their own (empty) value.
-	const swatchByNodeId = useMemo(() => buildTokenSwatchMap(nodes, edges), [nodes, edges]);
+	// point at in the previewed theme, not just their (empty) own value.
+	const swatchByNodeId = useMemo(() => buildTokenSwatchMap(nodes, edges, colorThemeId), [nodes, edges, colorThemeId]);
+
+	// A variant's chip shows its leading color role for the theme. Resolving here
+	// keeps the chip a plain value prop instead of a per-chip resolution.
+	const variantSwatchByNodeId = useMemo(() => {
+		const nodeLookup = new Map(nodes.map((node) => [node.id, node]));
+		const swatches = new Map<string, string>();
+
+		for (const node of nodes) {
+			if (node.data.componentType !== "variant") continue;
+
+			const colors = node.data.variantColors ?? [];
+			if (colors.length === 0) continue;
+
+			const base = getBaseVariantColors(colors);
+			const leadingIndex = base.findIndex((color) => color.role === "background");
+			const swatch = resolveVariantColorRows(colors, nodeLookup, edges, colorThemeId)[Math.max(0, leadingIndex)]?.swatch;
+			if (swatch) swatches.set(node.id, swatch);
+		}
+
+		return swatches;
+	}, [nodes, edges, colorThemeId]);
 
 	// A variant role must map to a token that resolves to a color, aliases included,
 	// so the chips can flag a mapping whose token was deleted or changed type.
@@ -985,6 +1008,7 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 								isLocked={isLocked}
 								isDragging={item.id === draggedItemId}
 								swatchByNodeId={swatchByNodeId}
+								variantSwatch={variantSwatchByNodeId.get(item.node.id)}
 								colorTokenIds={colorTokenIds}
 								onSelect={onNodeSelect}
 								onHover={handleChipHover}

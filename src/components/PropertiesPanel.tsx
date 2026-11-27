@@ -13,8 +13,21 @@ import { Check, ChevronsUpDown, FileText, Plus, Trash2, X } from "lucide-react";
 import { COMPONENT_TYPES, getComponentTypeMeta } from "@/lib/componentTypes";
 import { getAncestorChain, type TitleLayer } from "@/lib/nodeHierarchy";
 import { buildTokenLayout } from "@/lib/tokenLayout";
-import { getParentRule, isParentTypeAllowed, toggleParent, variantNeedsMainComponent } from "@/lib/parentRules";
-import { addVariantColor, getVariantColorLabel, removeVariantColor, updateVariantColor, VARIANT_COLOR_ROLE_OPTIONS } from "@/lib/variantColors";
+import { getParentRule, isContainmentParent, isParentTypeAllowed, toggleParent, variantNeedsMainComponent } from "@/lib/parentRules";
+import {
+	addVariantColor,
+	clearVariantColorOverride,
+	getBaseVariantColors,
+	getThemeVariantColors,
+	removeVariantColor,
+	resolveVariantColorRows,
+	setVariantColorToken,
+	updateVariantColor,
+	VARIANT_COLOR_ROLE_OPTIONS,
+} from "@/lib/variantColors";
+import { DEFAULT_COLOR_THEME_ID, getColorThemeLabel, isDefaultColorTheme, listColorThemes } from "@/lib/colorThemes";
+import { buildTokenParentMap, resolveTokenColor } from "@/lib/tokenColors";
+import { isPaletteSwatch } from "@/lib/colorPalettes";
 import { ColorTokenPicker } from "@/components/ColorTokenPicker";
 import { Card, CardContent } from "./ui/card";
 import { Field } from "./ui/field";
@@ -66,6 +79,17 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 	// A variant that uses a token still needs the main component it belongs to,
 	// so a draft can't be created until one is assigned.
 	const needsMainComponent = draft && selectedNode?.data.componentType === "variant" && variantNeedsMainComponent(currentParents);
+
+	// Themes are document-wide: the built-ins plus anything this project plans in.
+	const colorThemes = useMemo(() => listColorThemes(nodes.map((node) => node.data)), [nodes]);
+	const nodeLookup = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
+	// Tokens resolve through their edge in the default theme, so the edge is what a
+	// theme value row shows for that theme. A draft has none yet.
+	const tokenParentMap = useMemo(() => (selectedNode && !draft && selectedNode.data.componentType === "token" ? buildTokenParentMap(edges) : null), [selectedNode, edges, draft]);
+	const tokenParentId = tokenParentMap && selectedNode ? tokenParentMap.get(selectedNode.id) : undefined;
+	// What the token resolves to, which is how an alias without a type of its own
+	// still counts as a color.
+	const tokenResolvedType = useMemo(() => (tokenParentMap && selectedNode ? resolveTokenColor(selectedNode.id, nodeLookup, tokenParentMap)?.tokenType : undefined), [tokenParentMap, selectedNode, nodeLookup]);
 
 	// The structured map is needed to order the picker and to choose which parent
 	// to show when the picker is closed. Compute it when either is needed.
@@ -274,12 +298,48 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 		onUpdateNode(selectedNode.id, { variantColors: addVariantColor(variantColors) });
 	};
 
-	const handleVariantColorChange = (index: number, patch: { role?: VariantColorRole; customRole?: string; tokenId?: string }) => {
+	const handleVariantColorChange = (index: number, patch: { role?: VariantColorRole; customRole?: string }) => {
 		onUpdateNode(selectedNode.id, { variantColors: updateVariantColor(variantColors, index, patch) });
+	};
+
+	const handleVariantColorToken = (index: number, themeId: string, tokenId: string) => {
+		onUpdateNode(selectedNode.id, { variantColors: setVariantColorToken(variantColors, index, tokenId, themeId) });
+	};
+
+	const handleClearVariantColorOverride = (index: number, themeId: string) => {
+		onUpdateNode(selectedNode.id, { variantColors: clearVariantColorOverride(variantColors, index, themeId) });
 	};
 
 	const handleRemoveVariantColor = (index: number) => {
 		onUpdateNode(selectedNode.id, { variantColors: removeVariantColor(variantColors, index) });
+	};
+
+	// A color alias resolves to a literal per theme. The default theme's literal is
+	// the token's parent edge, so editing it re-parents the token; the other themes
+	// are stored on the node, which leaves the canvas edge meaningful.
+	const handleThemeLiteralChange = (themeId: string, literalId: string) => {
+		const containmentParentIds = currentParents.filter(isContainmentParent).map((parent) => parent.id);
+
+		if (isDefaultColorTheme(themeId)) {
+			onSetParents(selectedNode.id, [...containmentParentIds, literalId]);
+			return;
+		}
+
+		onUpdateNode(selectedNode.id, { tokenThemeLiterals: { ...selectedNode.data.tokenThemeLiterals, [themeId]: literalId } });
+	};
+
+	const handleClearThemeLiteral = (themeId: string) => {
+		if (isDefaultColorTheme(themeId)) {
+			onSetParents(
+				selectedNode.id,
+				currentParents.filter(isContainmentParent).map((parent) => parent.id),
+			);
+			return;
+		}
+
+		const next = { ...selectedNode.data.tokenThemeLiterals };
+		delete next[themeId];
+		onUpdateNode(selectedNode.id, { tokenThemeLiterals: Object.keys(next).length > 0 ? next : undefined });
 	};
 
 	// Token type options
@@ -344,6 +404,19 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 
 	// Variants carry their own colors; every other type has none.
 	const variantColors = selectedNode.data.componentType === "variant" ? (selectedNode.data.variantColors ?? []) : [];
+	// Roles are defined once, for the default theme; every other theme inherits them.
+	const baseVariantColors = getBaseVariantColors(variantColors);
+
+	// A color alias binds one literal per theme. Any other token type is the same in
+	// every theme, so the field only appears where a theme can change the value. A
+	// draft has no edges yet, so it assigns its default literal through the parent
+	// picker instead.
+	const showsThemeValues = !draft && selectedNode.data.componentType === "token" && tokenIsAlias && (isColorToken(tokenType) || isColorToken(tokenResolvedType));
+	// A palette cell is a definition, so it stays a literal. An alias is what names
+	// a role and points at one of these, which is the other direction.
+	const isPaletteLiteralSwatch = selectedNode.data.componentType === "token" && isPaletteSwatch(selectedNode.data) && !tokenIsAlias;
+	const themeLiterals = selectedNode.data.tokenThemeLiterals ?? {};
+	const defaultThemeLabel = getColorThemeLabel(DEFAULT_COLOR_THEME_ID);
 
 	return (
 		<Card className="flex-1 p-2 xl:p-6 flex flex-col gap-4">
@@ -469,48 +542,90 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 				</Field>
 
 				{/* Color roles. Tokens no longer connect to components, so a variant maps
-				    each role to the color token it uses. Roles are hairlined rows rather
-				    than nested cards, so the field stays one control surface. */}
+				    each role to the color token it uses. Roles are defined once, for the
+				    default theme, and grouped by theme: every other theme follows the default
+				    mapping until it sets its own token. Rows are hairlined, not nested cards,
+				    so each theme stays one control surface. */}
 				{selectedNode.data.componentType === "variant" && (
 					<Field>
 						<Label className="text-sm font-medium">Colors</Label>
-						{variantColors.length > 0 && (
-							<div className="flex flex-col divide-y divide-border">
-								{variantColors.map((color, index) => {
-									const label = getVariantColorLabel(color);
-									return (
-										<div key={index} className="flex flex-col gap-1.5 pt-1.5 pb-2 first:pt-0.5">
-											<div className="flex items-center gap-1">
-												<Select value={color.role} onValueChange={(value) => handleVariantColorChange(index, { role: value as VariantColorRole })}>
-													<SelectTrigger aria-label="Color role" className="flex-1">
-														<SelectValue />
-													</SelectTrigger>
-													<SelectContent>
-														{VARIANT_COLOR_ROLE_OPTIONS.map((option) => (
-															<SelectItem key={option.value} value={option.value}>
-																{option.label}
-															</SelectItem>
-														))}
-													</SelectContent>
-												</Select>
-												<Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${label} color`} onClick={() => handleRemoveVariantColor(index)} className="text-muted-foreground hover:bg-background hover:text-foreground">
-													<X className="size-4" />
-												</Button>
-											</div>
-											{color.role === "other" && (
-												<Input value={color.customRole ?? ""} onChange={(e) => handleVariantColorChange(index, { customRole: e.target.value })} placeholder="Custom role, e.g. accent" aria-label="Custom color role" />
-											)}
-											<ColorTokenPicker value={color.tokenId} nodes={nodes} edges={edges} onSelect={(tokenId) => handleVariantColorChange(index, { tokenId })} ariaLabel={`${label} color token`} />
+						<div className="flex flex-col gap-3">
+							{colorThemes.map((theme) => {
+								const isDefault = isDefaultColorTheme(theme.id);
+								// A theme with nothing to inherit is left out rather than shown empty.
+								if (!isDefault && baseVariantColors.length === 0) return null;
+
+								const rows = resolveVariantColorRows(variantColors, nodeLookup, edges, theme.id);
+								const overrideCount = getThemeVariantColors(variantColors, theme.id).length;
+
+								return (
+									<div key={theme.id} className="flex flex-col gap-1">
+										<div className="flex items-baseline justify-between gap-2">
+											<span className="text-xs font-medium text-foreground">
+												{theme.label}
+												{isDefault && <span className="ml-1 font-normal text-muted-foreground">default</span>}
+											</span>
+											{!isDefault && overrideCount > 0 && <span className="text-xs text-muted-foreground">{overrideCount} set</span>}
 										</div>
-									);
-								})}
-							</div>
-						)}
-						<Button type="button" variant="ghost" size="sm" onClick={handleAddVariantColor} className="justify-start gap-1.5 text-muted-foreground hover:text-foreground">
-							<Plus className="size-4" />
-							Add color
-						</Button>
-						<p className="text-xs text-muted-foreground">Each role maps to a color token; prefer aliases over literals. Choose Other to name a role the preset list doesn't cover.</p>
+
+										{rows.length > 0 && (
+											<div className="flex flex-col divide-y divide-border">
+												{rows.map((row, index) => {
+													const base = baseVariantColors[index];
+													return (
+														<div key={`${theme.id}-${index}`} className="flex flex-col gap-1.5 pt-1.5 pb-2 first:pt-0.5">
+															<div className="flex items-center gap-1">
+																{isDefault ? (
+																	<Select value={base.role} onValueChange={(value) => handleVariantColorChange(index, { role: value as VariantColorRole })}>
+																		<SelectTrigger aria-label="Color role" className="flex-1">
+																			<SelectValue />
+																		</SelectTrigger>
+																		<SelectContent>
+																			{VARIANT_COLOR_ROLE_OPTIONS.map((option) => (
+																				<SelectItem key={option.value} value={option.value}>
+																					{option.label}
+																				</SelectItem>
+																			))}
+																		</SelectContent>
+																	</Select>
+																) : (
+																	<span className="flex min-h-9 flex-1 items-center px-1 text-sm text-muted-foreground">{row.label}</span>
+																)}
+																{isDefault ? (
+																	<Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${row.label} color`} onClick={() => handleRemoveVariantColor(index)} className="text-muted-foreground hover:bg-background hover:text-foreground">
+																		<X className="size-4" />
+																	</Button>
+																) : row.overridden ? (
+																	<Button type="button" variant="ghost" size="icon-sm" aria-label={`Use the ${defaultThemeLabel} token for ${row.label}`} title={`Follow the ${defaultThemeLabel} theme`} onClick={() => handleClearVariantColorOverride(index, theme.id)} className="text-muted-foreground hover:bg-background hover:text-foreground">
+																		<X className="size-4" />
+																	</Button>
+																) : (
+																	<span className="shrink-0 text-xs text-muted-foreground">inherits {defaultThemeLabel}</span>
+																)}
+															</div>
+															{isDefault && base.role === "other" && (
+																<Input value={base.customRole ?? ""} onChange={(e) => handleVariantColorChange(index, { customRole: e.target.value })} placeholder="Custom role, e.g. accent" aria-label="Custom color role" />
+															)}
+															{/* A theme that sets its own token picks one here; an inherited row picks
+															    one too, which is how the theme gets its own. */}
+															<ColorTokenPicker value={row.tokenId} nodes={nodes} edges={edges} onSelect={(tokenId) => handleVariantColorToken(index, theme.id, tokenId)} ariaLabel={`${row.label} color token in the ${theme.label} theme`} muted={!isDefault && !row.overridden} />
+														</div>
+													);
+												})}
+											</div>
+										)}
+
+										{isDefault && (
+											<Button type="button" variant="ghost" size="sm" onClick={handleAddVariantColor} className="justify-start gap-1.5 text-muted-foreground hover:text-foreground">
+												<Plus className="size-4" />
+												Add color
+											</Button>
+										)}
+									</div>
+								);
+							})}
+						</div>
+						<p className="text-xs text-muted-foreground">Each role maps to a color token; prefer aliases over literals. A theme follows the default theme's token until it sets its own.</p>
 					</Field>
 				)}
 
@@ -573,21 +688,27 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 								<div className="w-0.5 h-6 mx-auto bg-secondary" />
 								<Field>
 									<Label className="text-sm font-medium text-muted-foreground">Token Kind</Label>
-									<ToggleGroup
-										type="single"
-										value={tokenKind}
-										onValueChange={(value) => {
-											if (value) handleTokenKindChange(value as TokenKind);
-										}}
-										className="w-[calc(100%-0.5rem)]! mx-1 mt-1 p-1 bg-background border rounded-full "
-									>
-										{TOKEN_KIND_OPTIONS.map((option) => (
-											<ToggleGroupItem key={option.value} value={option.value} size="sm" className="flex-1">
-												{option.label}
-											</ToggleGroupItem>
-										))}
-									</ToggleGroup>
-									{tokenKindOption && <p className="py-1 text-xs text-muted-foreground">{tokenKindOption.description}</p>}
+									{isPaletteLiteralSwatch ? (
+										<div className="mt-1 rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">Palette swatches are literals. An alias is what points at one.</div>
+									) : (
+										<>
+											<ToggleGroup
+												type="single"
+												value={tokenKind}
+												onValueChange={(value) => {
+													if (value) handleTokenKindChange(value as TokenKind);
+												}}
+												className="w-[calc(100%-0.5rem)]! mx-1 mt-1 p-1 bg-background border rounded-full "
+											>
+												{TOKEN_KIND_OPTIONS.map((option) => (
+													<ToggleGroupItem key={option.value} value={option.value} size="sm" className="flex-1">
+														{option.label}
+													</ToggleGroupItem>
+												))}
+											</ToggleGroup>
+											{tokenKindOption && <p className="py-1 text-xs text-muted-foreground">{tokenKindOption.description}</p>}
+										</>
+									)}
 								</Field>
 							</>
 						)}
@@ -602,6 +723,46 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 									<Input id="token-alias" value={selectedNode.data.tokenAlias || ""} onChange={(e) => handleTokenAliasChange(e.target.value)} placeholder="color.brand.primary" className="font-mono" />
 									<p className="text-xs text-muted-foreground">Alias tokens are named after the token they reference</p>
 								</Field>
+
+								{/* A color alias resolves to one literal per theme, so the same name can
+								    follow the light value and the dark one. */}
+								{showsThemeValues && (
+									<>
+										<div className="w-0.5 h-6 mx-auto bg-secondary" />
+										<Field>
+											<Label className="text-sm font-medium text-muted-foreground">Theme Values</Label>
+											<div className="flex flex-col divide-y divide-border">
+												{colorThemes.map((theme) => {
+													const isDefault = isDefaultColorTheme(theme.id);
+													const ownLiteralId = themeLiterals[theme.id];
+													// A theme without its own literal follows the default one, so that
+													// is what the row shows — quietly, because it isn't stored here.
+													const literalId = isDefault ? (tokenParentId ?? "") : (ownLiteralId ?? tokenParentId ?? "");
+
+													return (
+														<div key={theme.id} className="flex flex-col gap-1.5 pt-1.5 pb-2 first:pt-0.5">
+															<div className="flex items-center justify-between gap-2">
+																<span className="text-xs font-medium text-foreground">
+																	{theme.label}
+																	{isDefault && <span className="ml-1 font-normal text-muted-foreground">default</span>}
+																</span>
+																{isDefault ? null : ownLiteralId ? (
+																	<Button type="button" variant="ghost" size="icon-sm" aria-label={`Clear the ${theme.label} value`} title={`Follow the ${defaultThemeLabel} theme`} onClick={() => handleClearThemeLiteral(theme.id)} className="text-muted-foreground hover:bg-background hover:text-foreground">
+																		<X className="size-4" />
+																	</Button>
+																) : (
+																	<span className="text-xs text-muted-foreground">follows {defaultThemeLabel}</span>
+																)}
+															</div>
+															<ColorTokenPicker value={literalId} nodes={nodes} edges={edges} onSelect={(literalTokenId) => handleThemeLiteralChange(theme.id, literalTokenId)} ariaLabel={`${theme.label} literal`} literalsOnly muted={!isDefault && !ownLiteralId} />
+														</div>
+													);
+												})}
+											</div>
+											<p className="text-xs text-muted-foreground">Each theme resolves the alias to a token literal. The default theme is the token this alias points at on the canvas.</p>
+										</Field>
+									</>
+								)}
 							</>
 						)}
 

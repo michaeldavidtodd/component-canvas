@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Node } from "@xyflow/react";
+import type { Edge, Node } from "@xyflow/react";
 
 import { PropertiesPanel } from "@/components/PropertiesPanel";
 import type { ComponentNodeData } from "@/types/component";
@@ -16,13 +16,13 @@ const node = (id: string, data: Partial<ComponentNodeData>): Node<ComponentNodeD
 
 const colorToken = (id: string, data: Partial<ComponentNodeData> = {}): Node<ComponentNodeData> => node(id, { label: id, componentType: "token", tokenType: "color", tokenKind: "literal", tokenValue: "#3B82F6", tokenFormat: "hex", ...data });
 
-const render = (data: Partial<ComponentNodeData>, others: Node<ComponentNodeData>[] = []): string => {
+const render = (data: Partial<ComponentNodeData>, others: Node<ComponentNodeData>[] = [], edges: Edge[] = []): string => {
 	const selectedNode = node("node-1", data);
 	return renderToStaticMarkup(
 		<PropertiesPanel
 			selectedNode={selectedNode}
 			nodes={[selectedNode, ...others]}
-			edges={[]}
+			edges={edges}
 			visibleTypes={new Set([selectedNode.data.componentType])}
 			onUpdateNode={noop}
 			onDeleteNode={noop}
@@ -66,5 +66,54 @@ describe("PropertiesPanel colors", () => {
 		const html = render({ componentType: "token", tokenType: "spacing", tokenKind: "literal", tokenValue: "16", tokenFormat: "px" });
 
 		expect(html).toContain("Spacing Type");
+	});
+
+	it("groups a variant's colors by theme", () => {
+		const html = render({ variantColors: [{ role: "background", tokenId: "token-1" }] }, [colorToken("token-1", { label: "Primary Color" })]);
+
+		expect(html).toContain("Light");
+		expect(html).toContain("Dark");
+		expect(html).toContain("inherits Light");
+		expect(html.match(/Primary Color/g)).toHaveLength(2);
+	});
+
+	it("shows a theme's own token in that theme's group", () => {
+		const html = render(
+			{
+				variantColors: [
+					{ role: "background", tokenId: "token-1" },
+					{ role: "background", themeId: "dark", tokenId: "token-2" },
+				],
+			},
+			[colorToken("token-1", { label: "Primary Color" }), colorToken("token-2", { label: "Primary Dark" })],
+		);
+
+		expect(html).toContain("1 set");
+		expect(html).toContain("Primary Dark");
+		expect(html).toContain("Use the Light token for Background");
+	});
+
+	it("gives a color alias a literal per theme", () => {
+		const literal = colorToken("literal-1", { label: "Brand Blue" });
+		const html = render({ componentType: "token", tokenType: "color", tokenKind: "alias", tokenAlias: "brand.primary" }, [literal], [{ id: "e", source: "literal-1", target: "node-1" }]);
+
+		expect(html).toContain("Theme Values");
+		expect(html).toContain("follows Light");
+		// One picker per theme, plus the parent chip that shows the default literal.
+		expect(html.match(/Brand Blue/g)?.length).toBeGreaterThanOrEqual(2);
+	});
+
+	it("leaves the theme values off a token that isn't a color alias", () => {
+		const html = render({ componentType: "token", tokenType: "spacing", tokenKind: "alias", tokenAlias: "space.md" });
+
+		expect(html).not.toContain("Theme Values");
+	});
+
+	it("keeps a palette swatch a literal", () => {
+		const swatch = render({ componentType: "token", tokenType: "color", tokenKind: "literal", tokenValue: "#3B82F6", tokenFormat: "hex", paletteRow: "Red", paletteColumn: "500" });
+		const free = render({ componentType: "token", tokenType: "color", tokenKind: "literal", tokenValue: "#3B82F6", tokenFormat: "hex" });
+
+		expect(swatch).toContain("Palette swatches are literals");
+		expect(free).not.toContain("Palette swatches are literals");
 	});
 });

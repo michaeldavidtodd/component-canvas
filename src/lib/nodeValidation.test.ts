@@ -81,4 +81,40 @@ describe("getNodeValidationIssues for variant colors", () => {
 	it("skips the check when the caller has no token list", () => {
 		expect(getNodeValidationIssues(variantNode(["deleted"]))).toEqual([]);
 	});
+
+	it("names the theme a value is wrong in", () => {
+		const variant: Node<ComponentNodeData> = {
+			id: "v",
+			type: "component",
+			position: { x: 0, y: 0 },
+			data: {
+				label: "Primary",
+				componentType: "variant",
+				description: "",
+				variantColors: [
+					{ role: "background", tokenId: "brand" },
+					{ role: "background", themeId: "dark", tokenId: "deleted" },
+				],
+			},
+		};
+
+		const issues = getNodeValidationIssues(variant, colorTokenIds);
+
+		expect(issues).toHaveLength(1);
+		expect(issues[0].field).toBe("Background color (Dark)");
+		expect(issues[0].message).toContain("Dark value");
+	});
+
+	it("flags a theme value for a role the variant doesn't set", () => {
+		const variant: Node<ComponentNodeData> = {
+			id: "v",
+			type: "component",
+			position: { x: 0, y: 0 },
+			data: { label: "Primary", componentType: "variant", description: "", variantColors: [{ role: "border", themeId: "dark", tokenId: "brand" }] },
+		};
+
+		const issues = getNodeValidationIssues(variant, colorTokenIds);
+
+		expect(issues[0].message).toContain("role the variant doesn't set");
+	});
 });

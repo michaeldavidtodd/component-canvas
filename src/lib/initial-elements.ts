@@ -112,6 +112,8 @@ export const initialNodes = [
 	},
 	// Aliases are the layer a variant role should point at: the role names what
 	// the color means, and the literal stays the one place the value is written.
+	// Each alias also names the literal it resolves to per theme, which is how a
+	// variant follows the light and dark values without a second mapping.
 	{
 		id: "9",
 		type: "component",
@@ -124,6 +126,7 @@ export const initialNodes = [
 			tokenType: "color",
 			tokenKind: "alias",
 			tokenAlias: "brand.primary",
+			tokenThemeLiterals: { dark: "11" },
 		},
 	},
 	{
@@ -138,6 +141,39 @@ export const initialNodes = [
 			tokenType: "color",
 			tokenKind: "alias",
 			tokenAlias: "surface.default",
+			tokenThemeLiterals: { dark: "12" },
+		},
+	},
+	// The dark values an alias resolves to. They are literals like any other, so
+	// the value is still written once and the alias is what changes per theme.
+	{
+		id: "11",
+		type: "component",
+		position: { x: 600, y: 460 },
+		style: { width: 200, height: 80 },
+		data: {
+			label: "Primary Color Dark",
+			componentType: "token",
+			description: "Primary brand color in the dark theme",
+			tokenType: "color",
+			tokenKind: "literal",
+			tokenValue: "#60A5FA",
+			tokenFormat: "hex",
+		},
+	},
+	{
+		id: "12",
+		type: "component",
+		position: { x: 850, y: 460 },
+		style: { width: 200, height: 80 },
+		data: {
+			label: "Surface Dark",
+			componentType: "token",
+			description: "Neutral surface color in the dark theme",
+			tokenType: "color",
+			tokenKind: "literal",
+			tokenValue: "#1E293B",
+			tokenFormat: "hex",
 		},
 	},
 ];

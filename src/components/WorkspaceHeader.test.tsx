@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { Node } from "@xyflow/react";
+
+import { WorkspaceHeader } from "@/components/WorkspaceHeader";
+import type { ComponentNodeData } from "@/types/component";
+import type { ViewMode } from "@/types/view";
+
+const noop = () => {};
+
+const paletteNode: Node<ComponentNodeData> = {
+	id: "palette",
+	type: "component",
+	position: { x: 0, y: 0 },
+	data: { label: "Tailwind", componentType: "group", description: "", paletteRows: ["Red"], paletteColumns: ["50"] },
+};
+
+const swatchNode: Node<ComponentNodeData> = {
+	id: "red-50",
+	type: "component",
+	position: { x: 0, y: 0 },
+	data: { label: "Red 50", componentType: "token", description: "", tokenType: "color", tokenKind: "literal", paletteRow: "Red", paletteColumn: "50" },
+};
+
+const plainNode: Node<ComponentNodeData> = {
+	id: "brand",
+	type: "component",
+	position: { x: 0, y: 0 },
+	data: { label: "brand.primary", componentType: "token", description: "", tokenKind: "alias", tokenAlias: "brand.primary" },
+};
+
+const render = (options: { nodes?: Node<ComponentNodeData>[]; viewMode?: ViewMode; paletteNodesVisible?: boolean } = {}): string =>
+	renderToStaticMarkup(
+		<WorkspaceHeader
+			viewMode={options.viewMode ?? "canvas"}
+			nodes={options.nodes ?? []}
+			visibleTypes={new Set()}
+			onToggleType={noop}
+			onSwitchToCanvas={noop}
+			canUndo={false}
+			canRedo={false}
+			onUndo={noop}
+			onRedo={noop}
+			paletteNodesVisible={options.paletteNodesVisible}
+			onTogglePaletteNodes={noop}
+		/>,
+	);
+
+describe("WorkspaceHeader palette toggle", () => {
+	it("offers the toggle while the document holds a palette", () => {
+		const html = render({ nodes: [paletteNode, swatchNode, plainNode] });
+
+		expect(html).toContain("Palette nodes");
+		expect(html).toContain('aria-pressed="false"');
+		expect(html).toContain("Show palette nodes on the canvas");
+	});
+
+	it("reads as pressed once palette nodes are shown", () => {
+		const html = render({ nodes: [paletteNode, swatchNode], paletteNodesVisible: true });
+
+		expect(html).toContain('aria-pressed="true"');
+		expect(html).toContain("Hide palette nodes on the canvas");
+	});
+
+	it("stays out of the way when there is no palette", () => {
+		const html = render({ nodes: [plainNode] });
+
+		expect(html).not.toContain("Palette nodes");
+	});
+
+	it("belongs to the canvas, which is the view it changes", () => {
+		const html = render({ nodes: [paletteNode, swatchNode], viewMode: "tokens" });
+
+		expect(html).not.toContain("Palette nodes");
+	});
+});
