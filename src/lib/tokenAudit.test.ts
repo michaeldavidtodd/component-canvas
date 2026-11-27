@@ -11,11 +11,16 @@ const token = (id: string, data: Partial<ComponentNodeData> = {}): Node<Componen
 	data: { label: id, componentType: "token", description: "", ...data },
 });
 
-const consumer = (id: string): Node<ComponentNodeData> => ({
+const variantUsing = (id: string, ...tokenIds: string[]): Node<ComponentNodeData> => ({
 	id,
 	type: "component",
 	position: { x: 0, y: 0 },
-	data: { label: id, componentType: "variant", description: "" },
+	data: {
+		label: id,
+		componentType: "variant",
+		description: "",
+		variantColors: tokenIds.map((tokenId, index) => ({ role: index === 0 ? ("background" as const) : ("border" as const), tokenId })),
+	},
 });
 
 const edge = (source: string, target: string): Edge => ({ id: `${source}->${target}`, source, target });
@@ -23,9 +28,10 @@ const edge = (source: string, target: string): Edge => ({ id: `${source}->${targ
 const checks = (nodes: Node<ComponentNodeData>[], edges: Edge[] = []) => auditTokenMap(nodes, edges).map((finding) => finding.check);
 
 describe("auditTokenMap", () => {
-	it("reports nothing for a healthy token", () => {
+	it("reports nothing for a healthy token chain", () => {
 		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
-		expect(checks([literal, consumer("variant")], [edge("color.brand", "variant")])).toEqual([]);
+		const alias = token("color.primary", { tokenKind: "alias", tokenAlias: "color.primary" });
+		expect(checks([literal, alias, variantUsing("button", "color.primary")], [edge("color.brand", "color.primary")])).toEqual([]);
 	});
 
 	it("flags an invalid literal value", () => {
@@ -64,9 +70,34 @@ describe("auditTokenMap", () => {
 		expect(chained?.nodeIds).toContain("color.b");
 	});
 
-	it("flags a token nothing depends on", () => {
+	it("flags an intermediate alias nothing points at", () => {
 		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
-		expect(checks([literal])).toContain("unused-token");
+		const alias = token("color.primary", { tokenKind: "alias", tokenAlias: "color.primary" });
+		const findings = auditTokenMap([literal, alias], [edge("color.brand", "color.primary")]);
+		expect(findings.some((finding) => finding.check === "unused-token" && finding.nodeIds.includes("color.primary"))).toBe(true);
+	});
+
+	it("words the unused finding around who uses the token", () => {
+		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
+		const finding = auditTokenMap([literal]).find((candidate) => candidate.check === "unused-token");
+		expect(finding?.message).toBe("color.brand isn't used by any variant or token.");
+	});
+
+	it("counts a variant's color role as usage", () => {
+		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
+		const variant: Node<ComponentNodeData> = {
+			id: "variant",
+			type: "component",
+			position: { x: 0, y: 0 },
+			data: { label: "Primary", componentType: "variant", description: "", variantColors: [{ role: "background", tokenId: "color.brand" }] },
+		};
+		expect(checks([literal, variant])).not.toContain("unused-token");
+	});
+
+	it("doesn't count the import group as usage", () => {
+		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
+		const group: Node<ComponentNodeData> = { id: "group", type: "component", position: { x: 0, y: 0 }, data: { label: "CSS Import", componentType: "group", description: "" } };
+		expect(checks([literal, group], [edge("group", "color.brand")])).toContain("unused-token");
 	});
 
 	it("counts a parentId reference as usage", () => {
@@ -74,6 +105,32 @@ describe("auditTokenMap", () => {
 		const alias = token("color.alias", { tokenKind: "alias", tokenAlias: "color.brand", parentId: "color.brand" });
 		const findings = auditTokenMap([literal, alias]);
 		expect(findings.some((finding) => finding.check === "unused-token" && finding.nodeIds.includes("color.brand"))).toBe(false);
+	});
+
+	it("points a role bound to a literal at the alias that exists", () => {
+		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
+		const alias = token("color.primary", { label: "color.primary", tokenKind: "alias", tokenAlias: "color.primary" });
+		const findings = auditTokenMap([literal, alias, variantUsing("button", "color.brand")], [edge("color.brand", "color.primary")]);
+		const finding = findings.find((candidate) => candidate.check === "alias-preferred");
+
+		expect(finding?.severity).toBe("info");
+		expect(finding?.message).toBe("button's Background maps to the literal color.brand. Map it to the alias color.primary instead.");
+	});
+
+	it("asks for an alias when the literal has none to point at", () => {
+		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
+		const findings = auditTokenMap([literal, variantUsing("button", "color.brand")]);
+		const finding = findings.find((candidate) => candidate.check === "alias-preferred");
+
+		expect(finding?.message).toContain("Add an alias for it");
+	});
+
+	it("says nothing when the role maps to an alias", () => {
+		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
+		const alias = token("color.primary", { tokenKind: "alias", tokenAlias: "color.primary" });
+		const findings = auditTokenMap([literal, alias, variantUsing("button", "color.primary")], [edge("color.brand", "color.primary")]);
+
+		expect(findings.some((candidate) => candidate.check === "alias-preferred")).toBe(false);
 	});
 
 	it("flags duplicate literal values", () => {

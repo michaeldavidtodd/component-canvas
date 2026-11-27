@@ -5,6 +5,7 @@ import { Plus, ExternalLink } from "lucide-react";
 import { getComponentBgClass, getComponentBorderClass, getComponentIcon, getComponentTextClass, getEdgeColor, getChildComponentType, getNodeTypeLabel } from "@/lib/componentTypes";
 import { formatTokenValue, getDefaultTokenFormat, isAliasToken, isColorToken, toCssColor } from "@/lib/tokenValues";
 import { EMPTY_TITLE_LAYERS, getAncestorChain, titleLayersEqual, type TitleLayer } from "@/lib/nodeHierarchy";
+import { EMPTY_VARIANT_COLOR_ROWS, resolveVariantColorRows, variantColorRowsEqual } from "@/lib/variantColors";
 import { openExternal } from "@/lib/openExternal";
 
 export const ComponentNode = memo(({ data, selected, id, selectable, isConnectable }: NodeProps<Node<ComponentNodeData>>) => {
@@ -46,6 +47,9 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 	const displayName = tokenIsAlias && data.tokenAlias ? data.tokenAlias : data.label;
 	// Only literal tokens carry a value; aliases show their name in the title instead.
 	const tokenValueLabel = !tokenIsAlias && data.tokenValue ? formatTokenValue(data.tokenValue, tokenFormat) : undefined;
+	// A variant maps each color role to a token; resolve those to labels and swatches.
+	// Reading them through the store keeps the node current when a token is renamed.
+	const variantColorRows = useStore((s) => (data.componentType === "variant" && data.variantColors?.length ? resolveVariantColorRows(data.variantColors, s.nodeLookup, s.edges) : EMPTY_VARIANT_COLOR_ROWS), variantColorRowsEqual);
 
 	const addNode = useCallback(
 		(side: "top" | "bottom") => {
@@ -67,9 +71,10 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 			};
 
 			// Adding below builds the hierarchy downward, so the child's type follows
-			// from its parent. Adding above creates a new root main component.
+			// from its parent. Adding above creates a new root main component, or the
+			// literal a token points at, since tokens only connect to tokens.
 			const currentType = currentNode.data.componentType as ComponentType;
-			const newType: ComponentType = side === "bottom" ? getChildComponentType(currentType) : "main-component";
+			const newType: ComponentType = side === "bottom" ? getChildComponentType(currentType) : currentType === "token" ? "token" : "main-component";
 
 			// Create new node with selected: true and proper dimensions
 			const newNode = {
@@ -82,8 +87,9 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 					label: "New Node",
 					componentType: newType,
 					description: "",
-					// Child tokens default to an alias so they reference an existing token.
-					...(newType === "token" ? { tokenKind: "alias" as const } : {}),
+					// A child token references its parent; a token added above is the
+					// literal this node points at.
+					...(newType === "token" ? { tokenKind: side === "top" ? ("literal" as const) : ("alias" as const) } : {}),
 				},
 			};
 
@@ -218,6 +224,22 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 			</div>
 
 			{data.description && <p className="text-xs text-muted-foreground wrap-break-word">{data.description}</p>}
+
+			{/* A variant maps its color roles to tokens, so the node shows which token
+			    each role uses, in the register the token's own name takes. */}
+			{data.componentType === "variant" && variantColorRows.length > 0 && (
+				<div className="mt-2 flex flex-col gap-1 border-t-2 border-muted-foreground/10 pt-1 text-xs text-muted-foreground">
+					{variantColorRows.map((row, index) => (
+						<div key={index} className="flex items-center gap-2">
+							<span className="size-3 shrink-0 rounded-sm border border-border" style={{ backgroundColor: row.swatch ?? "transparent" }} aria-hidden="true" />
+							<span className="truncate">{row.label}</span>
+							<span className={`ml-auto min-w-0 truncate ${row.isAlias ? "font-mono " : ""}${row.status === "missing" ? "text-destructive" : row.status === "unmapped" ? "text-muted-foreground" : "text-foreground"}`}>
+								{row.tokenLabel ?? (row.status === "missing" ? "Missing token" : "No token")}
+							</span>
+						</div>
+					))}
+				</div>
+			)}
 
 			{data.componentType === "token" && data.tokenType && (
 				<div className="mt-2 pt-1 border-t-2 border-muted-foreground/10 text-xs text-muted-foreground">

@@ -45,3 +45,40 @@ describe("getNodeValidationIssues", () => {
 		expect(getNodeValidationIssues(tokenNode({ tokenKind: "literal", tokenType: "spacing", tokenValue: "16" }))).toEqual([]);
 	});
 });
+
+describe("getNodeValidationIssues for variant colors", () => {
+	const variantNode = (tokenIds: string[]): Node<ComponentNodeData> => ({
+		id: "v",
+		type: "component",
+		position: { x: 0, y: 0 },
+		data: {
+			label: "Primary",
+			componentType: "variant",
+			description: "",
+			variantColors: tokenIds.map((tokenId, index) => ({ role: index === 0 ? ("background" as const) : ("border" as const), tokenId })),
+		},
+	});
+	const colorTokenIds = new Set(["brand"]);
+
+	it("accepts a role mapped to a color token", () => {
+		expect(getNodeValidationIssues(variantNode(["brand"]), colorTokenIds)).toEqual([]);
+	});
+
+	it("flags a role whose token no longer exists", () => {
+		const issues = getNodeValidationIssues(variantNode(["deleted"]), colorTokenIds);
+
+		expect(issues).toHaveLength(1);
+		expect(issues[0].field).toBe("Background color");
+		expect(issues[0].message).toContain("no longer exists");
+	});
+
+	it("flags a role that has no token yet", () => {
+		const issues = getNodeValidationIssues(variantNode([""]), colorTokenIds);
+
+		expect(issues[0].message).toBe("Map a color token to this role.");
+	});
+
+	it("skips the check when the caller has no token list", () => {
+		expect(getNodeValidationIssues(variantNode(["deleted"]))).toEqual([]);
+	});
+});

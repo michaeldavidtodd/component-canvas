@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { formatTokenValue, isValidTokenValue, toCssColor } from "@/lib/tokenValues";
+import { formatTokenValue, getTokenKindLabel, isValidTokenValue, toCssColor } from "@/lib/tokenValues";
+
+describe("getTokenKindLabel", () => {
+	it("names both token kinds", () => {
+		expect(getTokenKindLabel("alias")).toBe("Alias");
+		expect(getTokenKindLabel("literal")).toBe("Literal");
+	});
+
+	it("reads an unset kind as a literal", () => {
+		expect(getTokenKindLabel(undefined)).toBe("Literal");
+	});
+});
 
 describe("isValidTokenValue", () => {
 	it("rejects empty values", () => {

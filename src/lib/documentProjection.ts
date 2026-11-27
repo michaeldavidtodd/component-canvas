@@ -1,6 +1,6 @@
 import type { Edge, Node } from "@xyflow/react";
 
-import type { ComponentNodeData, ComponentType, TokenKind, TokenSubType, TokenType, TokenValueFormat } from "@/types/component";
+import type { ComponentNodeData, ComponentType, TokenKind, TokenSubType, TokenType, TokenValueFormat, VariantColor } from "@/types/component";
 
 /**
  * A node as it is sent to the AI provider.
@@ -26,6 +26,7 @@ export interface ProjectedNode {
 	tokenScope?: string;
 	tokenTheme?: string;
 	tokenSource?: string;
+	variantColors?: VariantColor[];
 }
 
 /** An edge as it is sent: the relationship only, without presentation. */
@@ -57,6 +58,7 @@ export const PROJECTED_NODE_FIELDS = [
 	"tokenScope",
 	"tokenTheme",
 	"tokenSource",
+	"variantColors",
 ] as const satisfies readonly (keyof ComponentNodeData)[];
 
 /**

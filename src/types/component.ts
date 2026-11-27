@@ -2,8 +2,6 @@ export type ComponentType = "main-component" | "variant" | "sub-component" | "to
 
 export type TokenType = "color" | "spacing" | "corner-radius" | "size" | "shadow" | "font" | "ratio";
 export type TokenSubType =
-	| "background"
-	| "foreground" // for color
 	| "padding"
 	| "margin"
 	| "gap" // for spacing
@@ -32,6 +30,23 @@ export type TokenValueFormat = ColorFormat | DimensionUnit | CompositeFormat;
 
 /** Whether a token holds a concrete value or references another token. */
 export type TokenKind = "literal" | "alias";
+
+/** The color roles a variant can set. `other` carries a custom name. */
+export type VariantColorRole = "background" | "foreground" | "border" | "other";
+
+/**
+ * A color role a variant fills with a token.
+ *
+ * The variant maps the role to a color token rather than copying a value, so the
+ * plan says which token the role uses and the token stays the source of truth.
+ */
+export interface VariantColor {
+	role: VariantColorRole;
+	/** Role name when `role` is "other", e.g. "accent". Unused for the fixed roles. */
+	customRole?: string;
+	/** Id of the color token this role maps to. */
+	tokenId: string;
+}
 
 export interface ComponentNodeData extends Record<string, unknown> {
 	label: string;
@@ -67,4 +82,6 @@ export interface ComponentNodeData extends Record<string, unknown> {
 	  tokenSource?: string;
 	  /** Original CSS custom property name, without the leading `--`. */
 	  tokenName?: string;
+	  /** Colors the variant sets, one entry per role. Variant nodes only. */
+	  variantColors?: VariantColor[];
 	}

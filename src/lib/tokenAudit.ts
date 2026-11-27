@@ -4,6 +4,7 @@ import type { ComponentNodeData } from "@/types/component";
 import type { Operation } from "@/lib/documentOperations";
 import { getNodeValidationIssues } from "@/lib/nodeValidation";
 import { getDefaultTokenFormat, isAliasToken } from "@/lib/tokenValues";
+import { getVariantColorLabel, listAssignableColorTokens } from "@/lib/variantColors";
 
 /** How serious a finding is. Errors make a token invalid; warnings suggest cleanup; info is context. */
 export type AuditSeverity = "error" | "warning" | "info";
@@ -14,6 +15,7 @@ export type AuditCheckId =
 	| "unresolved-alias"
 	| "alias-chain"
 	| "unused-token"
+	| "alias-preferred"
 	| "duplicate-value"
 	| "mixed-formats";
 
@@ -80,6 +82,27 @@ const findLiteralAncestor = (start: TokenNode, tokenById: Map<string, TokenNode>
 };
 
 /**
+ * Every token something else points at: the source of a token reference, a
+ * token named as a parent, or a token a variant's color role maps to.
+ */
+const findUsedTokenIds = (nodes: TokenNode[], edges: Edge[], tokenIds: ReadonlySet<string>): Set<string> => {
+	const used = new Set<string>();
+
+	for (const edge of edges) {
+		if (tokenIds.has(edge.source)) used.add(edge.source);
+	}
+
+	for (const node of nodes) {
+		if (node.data.parentId) used.add(node.data.parentId);
+		for (const color of node.data.variantColors ?? []) {
+			if (color.tokenId) used.add(color.tokenId);
+		}
+	}
+
+	return used;
+};
+
+/**
  * Run the deterministic token checks.
  *
  * These are the facts an AI review needs to be grounded in. Each finding is
@@ -94,18 +117,8 @@ export const auditTokenMap = (nodes: TokenNode[], edges: Edge[] = []): AuditFind
 	const findings: AuditFinding[] = [];
 	const tokens = nodes.filter((node) => node.data.componentType === "token");
 	const tokenById = new Map(tokens.map((node) => [node.id, node]));
-
-	// Usage counts both edge connections and explicit `parentId` links, so a token
-	// that is only referenced through a saved parent relationship isn't reported
-	// as unused.
-	const outgoingCount = new Map<string, number>();
-	for (const edge of edges) {
-		outgoingCount.set(edge.source, (outgoingCount.get(edge.source) ?? 0) + 1);
-	}
-	for (const node of nodes) {
-		const parentId = node.data.parentId;
-		if (parentId) outgoingCount.set(parentId, (outgoingCount.get(parentId) ?? 0) + 1);
-	}
+	const tokenIds = new Set(tokenById.keys());
+	const usedTokenIds = findUsedTokenIds(nodes, edges, tokenIds);
 
 	for (const node of tokens) {
 		const data = node.data;
@@ -149,14 +162,42 @@ export const auditTokenMap = (nodes: TokenNode[], edges: Edge[] = []): AuditFind
 			}
 		}
 
-		if ((outgoingCount.get(node.id) ?? 0) === 0) {
+		if (!usedTokenIds.has(node.id)) {
 			findings.push({
 				check: "unused-token",
 				severity: "warning",
-				message: `${data.label} isn't used by any component or token.`,
+				message: `${data.label} isn't used by any variant or token.`,
 				tokenNames: [data.label],
 				nodeIds: [node.id],
 				fix: { summary: `Remove ${data.label}`, operations: [{ op: "deleteNode", nodeId: node.id }] },
+			});
+		}
+	}
+
+	// Roles that point straight at a literal. An alias keeps the role meaningful
+	// when the value behind it changes, so name the alias to use when one exists.
+	const assignableById = new Map(listAssignableColorTokens(nodes, edges).map((token) => [token.id, token]));
+	const aliasLabelByLiteralId = new Map<string, string>();
+	for (const token of assignableById.values()) {
+		if (token.isAlias && !aliasLabelByLiteralId.has(token.literalId)) aliasLabelByLiteralId.set(token.literalId, token.label);
+	}
+
+	for (const node of nodes) {
+		if (node.data.componentType !== "variant") continue;
+
+		for (const color of node.data.variantColors ?? []) {
+			const token = assignableById.get(color.tokenId);
+			if (!token || token.isAlias) continue;
+
+			const alias = aliasLabelByLiteralId.get(token.literalId);
+			findings.push({
+				check: "alias-preferred",
+				severity: "info",
+				message: alias
+					? `${node.data.label}'s ${getVariantColorLabel(color)} maps to the literal ${token.label}. Map it to the alias ${alias} instead.`
+					: `${node.data.label}'s ${getVariantColorLabel(color)} maps straight to the literal ${token.label}. Add an alias for it and map the role to that.`,
+				tokenNames: [token.label],
+				nodeIds: [node.id, token.id],
 			});
 		}
 	}

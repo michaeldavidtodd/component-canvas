@@ -5,6 +5,7 @@ import { AlertTriangle, Columns3, GripVertical, Plus, X } from "lucide-react";
 import type { ComponentNodeData, ComponentType } from "@/types/component";
 import { getComponentBorderClass, getComponentTypeMeta, getNodeTypeLabel } from "@/lib/componentTypes";
 import { formatTokenValue, getDefaultTokenFormat, isAliasToken } from "@/lib/tokenValues";
+import { listAssignableColorTokens } from "@/lib/variantColors";
 import { buildTokenLayout, TOKEN_COLUMN_MAX_WIDTH, TOKEN_COLUMN_MIN_WIDTH, TOKEN_HEADER_HEIGHT, TOKEN_NODE_HEIGHT, TOKEN_ROW_HEIGHT, type TokenLayoutItem, type TokenLayoutLink } from "@/lib/tokenLayout";
 import { buildTokenSwatchMap } from "@/lib/tokenColors";
 import { getNodeValidationIssues } from "@/lib/nodeValidation";
@@ -95,8 +96,10 @@ interface TokenChipProps {
 	dimmed: boolean;
 	isLocked: boolean;
 	isDragging: boolean;
-	/** Resolved swatch color for color tokens, including aliases. */
-	swatchColor: string | null;
+	/** Resolved swatch color per token node id, including aliases. */
+	swatchByNodeId: ReadonlyMap<string, string>;
+	/** Color tokens a variant role can map to, for validation. */
+	colorTokenIds: ReadonlySet<string>;
 	onSelect: (node: Node<ComponentNodeData>, occurrenceId: string) => void;
 	onHover: (nodeId: string | null) => void;
 	onReorder: (siblingIds: string[], draggedId: string, targetId: string) => void;
@@ -105,7 +108,7 @@ interface TokenChipProps {
 	onAddChild?: (parent: Node<ComponentNodeData>, type: ComponentType) => void;
 }
 
-const TokenChip = memo(({ item, selected, dimmed, isLocked, isDragging, swatchColor, onSelect, onHover, onReorder, onDragStart, onDragEnd, onAddChild }: TokenChipProps) => {
+const TokenChip = memo(({ item, selected, dimmed, isLocked, isDragging, swatchByNodeId, colorTokenIds, onSelect, onHover, onReorder, onDragStart, onDragEnd, onAddChild }: TokenChipProps) => {
 	const data = item.node.data;
 	const meta = getComponentTypeMeta(data.componentType);
 	const Icon = meta.icon;
@@ -115,9 +118,15 @@ const TokenChip = memo(({ item, selected, dimmed, isLocked, isDragging, swatchCo
 	const tokenFormat = data.tokenFormat ?? (data.tokenType ? getDefaultTokenFormat(data.tokenType) : undefined);
 	const displayName = isAlias && data.tokenAlias ? data.tokenAlias : data.label;
 	const valueLabel = isToken && !isAlias && data.tokenValue ? formatTokenValue(data.tokenValue, tokenFormat) : undefined;
-	const issues = getNodeValidationIssues(item.node);
+	const issues = getNodeValidationIssues(item.node, colorTokenIds);
 	const issueSummary = issues.map((issue) => `${issue.field}: ${issue.message}`).join("; ");
 	const typeLabel = isToken ? getNodeTypeLabel(data.componentType, data.tokenKind) : meta.label;
+	// A variant shows the swatch of the token its background role maps to, or of
+	// its first role when it sets no background.
+	const variantColors = data.componentType === "variant" ? (data.variantColors ?? []) : [];
+	const leadingRole = variantColors.find((color) => color.role === "background") ?? variantColors[0];
+	const swatchTokenId = isToken ? item.node.id : leadingRole?.tokenId;
+	const chipSwatch = swatchTokenId ? (swatchByNodeId.get(swatchTokenId) ?? null) : null;
 	// Every child type this node could produce, and whether the rules allow it.
 	const childOptions = getChildTypeOptions(item.node);
 	const allowedChildren = childOptions.filter((option) => option.allowed);
@@ -192,7 +201,7 @@ const TokenChip = memo(({ item, selected, dimmed, isLocked, isDragging, swatchCo
 				))}
 				<span className="font-medium text-foreground">{displayName}</span>
 			</span>
-			{swatchColor && <span className="size-3.5 shrink-0 rounded-[3px] border border-border" style={{ backgroundColor: swatchColor }} aria-hidden="true" />}
+			{chipSwatch && <span className="size-3.5 shrink-0 rounded-[3px] border border-border" style={{ backgroundColor: chipSwatch }} aria-hidden="true" />}
 			{valueLabel && <span className="max-w-[35%] min-w-0 shrink truncate font-mono text-[10px] text-muted-foreground">{valueLabel}</span>}
 			{issues.length > 0 && (
 				<span title={issueSummary} className="flex size-4 shrink-0 items-center justify-center text-destructive" aria-hidden="true">
@@ -362,6 +371,10 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 	// Resolve swatches once per graph so alias tokens can show the color they
 	// point at, not just their own (empty) value.
 	const swatchByNodeId = useMemo(() => buildTokenSwatchMap(nodes, edges), [nodes, edges]);
+
+	// A variant role must map to a token that resolves to a color, aliases included,
+	// so the chips can flag a mapping whose token was deleted or changed type.
+	const colorTokenIds = useMemo(() => new Set(listAssignableColorTokens(nodes, edges).map((token) => token.id)), [nodes, edges]);
 
 	useEffect(() => {
 		// Debounce so a drag doesn't hit localStorage on every pointer move.
@@ -964,7 +977,22 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 						</svg>
 
 						{layout.items.map((item) => (
-							<TokenChip key={item.id} item={item} selected={item.node.id === selectedNodeId} dimmed={!!activeNeighbors && !activeNeighbors.has(item.node.id) && item.node.id !== draggedNodeId && item.node.id !== dropTargetId} isLocked={isLocked} isDragging={item.id === draggedItemId} swatchColor={swatchByNodeId.get(item.node.id) ?? null} onSelect={onNodeSelect} onHover={handleChipHover} onReorder={onReorder} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onAddChild={onAddChild} />
+							<TokenChip
+								key={item.id}
+								item={item}
+								selected={item.node.id === selectedNodeId}
+								dimmed={!!activeNeighbors && !activeNeighbors.has(item.node.id) && item.node.id !== draggedNodeId && item.node.id !== dropTargetId}
+								isLocked={isLocked}
+								isDragging={item.id === draggedItemId}
+								swatchByNodeId={swatchByNodeId}
+								colorTokenIds={colorTokenIds}
+								onSelect={onNodeSelect}
+								onHover={handleChipHover}
+								onReorder={onReorder}
+								onDragStart={handleDragStart}
+								onDragEnd={handleDragEnd}
+								onAddChild={onAddChild}
+							/>
 						))}
 
 						{/* Connection controls: a delete button at the midpoint and a

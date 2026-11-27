@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Edge, Node } from "@xyflow/react";
-import { ComponentNodeData, ComponentType, TokenKind, TokenType, TokenSubType, TokenValueFormat } from "@/types/component";
+import { ComponentNodeData, ComponentType, TokenKind, TokenType, TokenSubType, TokenValueFormat, VariantColorRole } from "@/types/component";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,9 +14,11 @@ import { COMPONENT_TYPES, getComponentTypeMeta } from "@/lib/componentTypes";
 import { getAncestorChain, type TitleLayer } from "@/lib/nodeHierarchy";
 import { buildTokenLayout } from "@/lib/tokenLayout";
 import { getParentRule, isParentTypeAllowed, toggleParent, variantNeedsMainComponent } from "@/lib/parentRules";
+import { addVariantColor, getVariantColorLabel, removeVariantColor, updateVariantColor, VARIANT_COLOR_ROLE_OPTIONS } from "@/lib/variantColors";
+import { ColorTokenPicker } from "@/components/ColorTokenPicker";
 import { Card, CardContent } from "./ui/card";
 import { Field } from "./ui/field";
-import { getDefaultTokenFormat, getTokenFormatOptions, isAliasToken, isColorToken, isValidTokenValue, TOKEN_KIND_OPTIONS, toCssColor } from "@/lib/tokenValues";
+import { getDefaultTokenFormat, getTokenFormatOptions, getTokenKindLabel, isAliasToken, isColorToken, isValidTokenValue, TOKEN_KIND_OPTIONS, toCssColor } from "@/lib/tokenValues";
 
 interface PropertiesPanelProps {
 	selectedNode: Node<ComponentNodeData> | null;
@@ -157,8 +159,7 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 			ancestorsById.set(node.id, ancestors);
 
 			const isToken = node.data.componentType === "token";
-			const isAlias = isToken && isAliasToken(node.data.tokenKind);
-			const tokenKindLabel = isToken ? (isAlias ? "Alias" : "Literal") : null;
+			const tokenKindLabel = isToken ? getTokenKindLabel(node.data.tokenKind) : null;
 			prefixById.set(node.id, [tokenKindLabel, ...ancestors.map((layer) => layer.label)].filter(Boolean).join(" / "));
 		}
 
@@ -268,6 +269,19 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 		onUpdateNode(selectedNode.id, { tokenAlias: value, label: value });
 	};
 
+	// Variant colors travel as one list on the node, so every edit rewrites it.
+	const handleAddVariantColor = () => {
+		onUpdateNode(selectedNode.id, { variantColors: addVariantColor(variantColors) });
+	};
+
+	const handleVariantColorChange = (index: number, patch: { role?: VariantColorRole; customRole?: string; tokenId?: string }) => {
+		onUpdateNode(selectedNode.id, { variantColors: updateVariantColor(variantColors, index, patch) });
+	};
+
+	const handleRemoveVariantColor = (index: number) => {
+		onUpdateNode(selectedNode.id, { variantColors: removeVariantColor(variantColors, index) });
+	};
+
 	// Token type options
 	const tokenTypeOptions: { value: TokenType; label: string }[] = [
 		{ value: "color", label: "Color" },
@@ -279,14 +293,10 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 		{ value: "ratio", label: "Ratio" },
 	];
 
-	// Dynamic sub-type options based on selected token type
+	// Dynamic sub-type options based on selected token type. Color tokens have
+	// none: a variant's color roles say what a color is for, not the token.
 	const getTokenSubTypeOptions = (tokenType: TokenType): { value: TokenSubType; label: string }[] => {
 		switch (tokenType) {
-			case "color":
-				return [
-					{ value: "background", label: "Background" },
-					{ value: "foreground", label: "Foreground" },
-				];
 			case "spacing":
 				return [
 					{ value: "padding", label: "Padding" },
@@ -331,6 +341,9 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 	const { groups: groupedParentCandidates, ancestorsById } = parentGroups;
 	const displayParentMeta = displayParent ? getComponentTypeMeta(displayParent.data.componentType) : null;
 	const DisplayParentIcon = displayParentMeta?.icon;
+
+	// Variants carry their own colors; every other type has none.
+	const variantColors = selectedNode.data.componentType === "variant" ? (selectedNode.data.variantColors ?? []) : [];
 
 	return (
 		<Card className="flex-1 p-2 xl:p-6 flex flex-col gap-4">
@@ -411,7 +424,7 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 															const isToken = node.data.componentType === "token";
 															const isAlias = isToken && isAliasToken(node.data.tokenKind);
 															const displayName = isAlias && node.data.tokenAlias ? node.data.tokenAlias : node.data.label;
-															const tokenKindLabel = isToken ? (isAlias ? "Alias" : "Literal") : null;
+															const tokenKindLabel = isToken ? getTokenKindLabel(node.data.tokenKind) : null;
 															const searchPrefix = [tokenKindLabel, ancestorLabels].filter(Boolean).join(" ");
 															const isSelected = currentParents.some((parent) => parent.id === node.id);
 															return (
@@ -455,6 +468,52 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 					<Textarea id="component-description" value={selectedNode.data.description} onChange={(e) => handleDescriptionChange(e.target.value)} placeholder="Describe this component's purpose and usage" className="mt-1 min-h-20 resize-none" />
 				</Field>
 
+				{/* Color roles. Tokens no longer connect to components, so a variant maps
+				    each role to the color token it uses. Roles are hairlined rows rather
+				    than nested cards, so the field stays one control surface. */}
+				{selectedNode.data.componentType === "variant" && (
+					<Field>
+						<Label className="text-sm font-medium">Colors</Label>
+						{variantColors.length > 0 && (
+							<div className="flex flex-col divide-y divide-border">
+								{variantColors.map((color, index) => {
+									const label = getVariantColorLabel(color);
+									return (
+										<div key={index} className="flex flex-col gap-1.5 pt-1.5 pb-2 first:pt-0.5">
+											<div className="flex items-center gap-1">
+												<Select value={color.role} onValueChange={(value) => handleVariantColorChange(index, { role: value as VariantColorRole })}>
+													<SelectTrigger aria-label="Color role" className="flex-1">
+														<SelectValue />
+													</SelectTrigger>
+													<SelectContent>
+														{VARIANT_COLOR_ROLE_OPTIONS.map((option) => (
+															<SelectItem key={option.value} value={option.value}>
+																{option.label}
+															</SelectItem>
+														))}
+													</SelectContent>
+												</Select>
+												<Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${label} color`} onClick={() => handleRemoveVariantColor(index)} className="text-muted-foreground hover:bg-background hover:text-foreground">
+													<X className="size-4" />
+												</Button>
+											</div>
+											{color.role === "other" && (
+												<Input value={color.customRole ?? ""} onChange={(e) => handleVariantColorChange(index, { customRole: e.target.value })} placeholder="Custom role, e.g. accent" aria-label="Custom color role" />
+											)}
+											<ColorTokenPicker value={color.tokenId} nodes={nodes} edges={edges} onSelect={(tokenId) => handleVariantColorChange(index, { tokenId })} ariaLabel={`${label} color token`} />
+										</div>
+									);
+								})}
+							</div>
+						)}
+						<Button type="button" variant="ghost" size="sm" onClick={handleAddVariantColor} className="justify-start gap-1.5 text-muted-foreground hover:text-foreground">
+							<Plus className="size-4" />
+							Add color
+						</Button>
+						<p className="text-xs text-muted-foreground">Each role maps to a color token; prefer aliases over literals. Choose Other to name a role the preset list doesn't cover.</p>
+					</Field>
+				)}
+
 				{/* URL field for main components */}
 				{selectedNode.data.componentType === "main-component" && (
 					<Field>
@@ -491,7 +550,7 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 								<div className="w-0.5 h-6 mx-auto bg-secondary" />
 								<Field>
 									<Label htmlFor="token-subtype" className="text-sm font-medium text-muted-foreground">
-										{selectedNode.data.tokenType === "color" ? "Color Usage" : selectedNode.data.tokenType === "spacing" ? "Spacing Type" : selectedNode.data.tokenType === "size" ? "Size Type" : "Subtype"}
+										{selectedNode.data.tokenType === "spacing" ? "Spacing Type" : selectedNode.data.tokenType === "size" ? "Size Type" : "Subtype"}
 									</Label>
 									<Select value={selectedNode.data.tokenSubType || ""} onValueChange={handleTokenSubTypeChange}>
 										<SelectTrigger className="mt-1">

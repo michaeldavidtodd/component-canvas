@@ -48,9 +48,8 @@ describe("canAssignParent", () => {
 		expect(canAssignParent(node("variant", "variant"), node("main-b", "main-component"), [first]).allowed).toBe(false);
 	});
 
-	it("allows unlimited token parents on a variant", () => {
-		const tokens = [node("t1", "token", "literal"), node("t2", "token", "literal")];
-		expect(canAssignParent(node("variant", "variant"), node("t3", "token", "literal"), tokens).allowed).toBe(true);
+	it("rejects a token parent on a variant", () => {
+		expect(canAssignParent(node("variant", "variant"), node("t1", "token", "literal"), []).allowed).toBe(false);
 	});
 
 	it("caps sub components at one parent", () => {
@@ -62,6 +61,23 @@ describe("canAssignParent", () => {
 		const first = node("t1", "token", "literal");
 		expect(canAssignParent(node("alias", "token", "alias"), first, []).allowed).toBe(true);
 		expect(canAssignParent(node("alias", "token", "alias"), node("t2", "token", "literal"), [first]).allowed).toBe(false);
+	});
+
+	it("allows a token literal several token parents", () => {
+		const first = node("t1", "token", "literal");
+		expect(canAssignParent(node("t2", "token", "literal"), node("t3", "token", "alias"), [first]).allowed).toBe(true);
+	});
+
+	it("keeps tokens away from component parents", () => {
+		expect(canAssignParent(node("t1", "token", "literal"), node("main", "main-component"), []).allowed).toBe(false);
+		expect(canAssignParent(node("t1", "token", "literal"), node("variant", "variant"), []).allowed).toBe(false);
+	});
+
+	it("lets the import group contain a token without using its reference slots", () => {
+		const group = node("group", "group");
+		const alias = node("alias", "token", "alias");
+		expect(canAssignParent(alias, group, []).allowed).toBe(true);
+		expect(canAssignParent(alias, node("t1", "token", "literal"), [group]).allowed).toBe(true);
 	});
 
 	it("rejects a parent for a group", () => {
@@ -79,8 +95,16 @@ describe("isParentTypeAllowed", () => {
 		expect(isParentTypeAllowed(node("main", "main-component"), node("token", "token", "literal"))).toBe(false);
 	});
 
-	it("accepts a token parent for a variant", () => {
-		expect(isParentTypeAllowed(node("variant", "variant"), node("token", "token", "literal"))).toBe(true);
+	it("rejects a token parent for a variant", () => {
+		expect(isParentTypeAllowed(node("variant", "variant"), node("token", "token", "literal"))).toBe(false);
+	});
+
+	it("accepts a token parent for a token", () => {
+		expect(isParentTypeAllowed(node("alias", "token", "alias"), node("literal", "token", "literal"))).toBe(true);
+	});
+
+	it("rejects a variant parent for a token", () => {
+		expect(isParentTypeAllowed(node("literal", "token", "literal"), node("variant", "variant"))).toBe(false);
 	});
 });
 
@@ -97,9 +121,9 @@ describe("getChildTypeOptions", () => {
 		expect(token?.allowed).toBe(true);
 	});
 
-	it("marks a variant beneath a token as needing a main component", () => {
+	it("marks a variant beneath a token as impossible", () => {
 		const variant = getChildTypeOptions(node("literal", "token", "literal")).find((option) => option.type === "variant");
-		expect(variant?.allowed).toBe(true);
+		expect(variant?.allowed).toBe(false);
 		expect(variant?.requiresMainComponent).toBe(true);
 	});
 });
@@ -112,26 +136,33 @@ describe("getChildDraft", () => {
 		expect(draft.requiresMainComponent).toBe(false);
 	});
 
-	it("creates a variant beneath a token alias", () => {
+	it("creates a literal token beneath a token alias", () => {
 		const draft = getChildDraft(node("alias", "token", "alias"));
+		expect(draft.type).toBe("token");
+		expect(draft.allowed).toBe(true);
+	});
+
+	it("creates a variant beneath a main component", () => {
+		const draft = getChildDraft(node("main", "main-component"));
 		expect(draft.type).toBe("variant");
 		expect(draft.allowed).toBe(true);
-		expect(draft.requiresMainComponent).toBe(true);
+		expect(draft.requiresMainComponent).toBe(false);
 	});
 });
 
 describe("variantNeedsMainComponent", () => {
-	it("is true when a variant has token parents but no main component", () => {
-		expect(variantNeedsMainComponent([node("t", "token", "literal")])).toBe(true);
+	it("is true when a variant has no main component parent", () => {
+		expect(variantNeedsMainComponent([])).toBe(true);
 	});
 
 	it("is false once a main component is present", () => {
-		expect(variantNeedsMainComponent([node("main", "main-component"), node("t", "token", "literal")])).toBe(false);
+		expect(variantNeedsMainComponent([node("main", "main-component")])).toBe(false);
 	});
 });
 
 describe("getPrimaryParentId", () => {
-	it("prefers a structural parent over a token parent", () => {
+	it("prefers a structural parent over another kind", () => {
+		// Only reachable in documents saved before tokens stopped parenting variants.
 		expect(getPrimaryParentId([node("t", "token", "literal"), node("main", "main-component")])).toBe("main");
 	});
 
@@ -150,10 +181,23 @@ describe("toggleParent", () => {
 		expect(toggleParent(node("variant", "variant"), main, [main])).toEqual([]);
 	});
 
-	it("appends an additional token parent to a variant", () => {
-		const main = node("main", "main-component");
-		const token = node("t", "token", "literal");
-		expect(toggleParent(node("variant", "variant"), token, [main])).toEqual([main, token]);
+	it("appends a second token parent to a literal token", () => {
+		const first = node("t1", "token", "literal");
+		const second = node("t2", "token", "literal");
+		expect(toggleParent(node("alias", "token", "alias"), second, [first])).toEqual([second]);
+		expect(toggleParent(node("literal", "token", "literal"), second, [first])).toEqual([first, second]);
+	});
+
+	it("keeps the container a node was imported into", () => {
+		const group = node("group", "group");
+		const token = node("t1", "token", "literal");
+		expect(toggleParent(node("alias", "token", "alias"), token, [group])).toEqual([group, token]);
+	});
+
+	it("adds a container without dropping the reference parent", () => {
+		const group = node("group", "group");
+		const token = node("t1", "token", "literal");
+		expect(toggleParent(node("alias", "token", "alias"), group, [token])).toEqual([token, group]);
 	});
 
 	it("replaces the parent when the rule allows only one", () => {

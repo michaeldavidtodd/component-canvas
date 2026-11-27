@@ -92,13 +92,13 @@ describe("projectDocument", () => {
 					description: "Primary brand color",
 					parentId: "parent-1",
 					order: 2,
-					tokenType: "color",
-					tokenSubType: "background",
+					tokenType: "size",
+					tokenSubType: "dimensions",
 					tokenKind: "literal",
-					tokenValue: "#3B82F6",
-					tokenFormat: "hex",
+					tokenValue: "16",
+					tokenFormat: "px",
 					tokenAlias: "brand",
-					tokenName: "--color-brand",
+					tokenName: "--size-brand",
 					tokenScope: ":root",
 					tokenTheme: "light",
 					tokenSource: "tokens.css",
@@ -108,7 +108,15 @@ describe("projectDocument", () => {
 			[],
 		).nodes;
 
-		expect(Object.keys(projected).sort()).toEqual(["componentType", "description", "id", "label", ...PROJECTED_NODE_FIELDS].sort());
+		// `variantColors` belongs to variants, so the token fixture can't set it.
+		expect(Object.keys(projected).sort()).toEqual(["componentType", "description", "id", "label", ...PROJECTED_NODE_FIELDS.filter((field) => field !== "variantColors")].sort());
+	});
+
+	it("forwards the colors a variant maps to tokens", () => {
+		const variantColors = [{ role: "background" as const, tokenId: "token-1" }];
+		const [projected] = projectDocument([node("variant-1", { label: "Primary", componentType: "variant", variantColors })], []).nodes;
+
+		expect(projected.variantColors).toEqual(variantColors);
 	});
 });
 

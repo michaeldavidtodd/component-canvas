@@ -213,7 +213,7 @@ const orthogonalPath = (startX: number, startY: number, endX: number, endY: numb
  *
  * Each visible root starts a block. The block's rows are its leaves, so a
  * main component → five variants chain occupies two columns and five rows, and
- * a literal → alias → five variants chain occupies three columns and five rows.
+ * a literal → five aliases chain occupies two columns and five rows.
  * Internal nodes are vertically centred over their descendants. A second root
  * starts on the next free row, exactly like a table.
  *

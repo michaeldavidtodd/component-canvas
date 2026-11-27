@@ -34,7 +34,7 @@ export const TokenHealth = ({ findings, onSelectNode, onApplyFix, onClose }: Tok
 			<div className="flex flex-1 items-center justify-center p-6 text-center">
 				<div>
 					<p className="text-sm font-medium text-foreground">Token structure looks healthy</p>
-					<p className="mt-1 text-xs text-muted-foreground">No invalid values, dangling aliases, or unused tokens.</p>
+					<p className="mt-1 text-xs text-muted-foreground">No invalid values, dangling aliases, unused tokens, or color roles bound to literals.</p>
 				</div>
 			</div>
 		) : (

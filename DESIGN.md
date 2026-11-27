@@ -578,11 +578,12 @@ stage 16px). Never pill a card, and never square off a dock button.
 - **Meaning:** the 2px border is the type signal and is colourless at rest (`--border`); selecting a node paints the border in its type colour; a variant whose parent main is selected gets `ring-2` in Main Violet instead.
 - **Contents:** type label 12px capitalised in the type colour, a `rounded-md` icon tile filled with the type colour and `text-background` icon, the node name (Inter 500 14px, mono when it is an alias), an optional description at 12px muted.
 - **Token nodes:** a `border-t-2 muted-foreground/10` footer with the token type • sub-type on the left and, for literals, a 12px swatch plus the mono value on the right.
+- **Variant nodes:** the same hairline footer, one row per color role: a 12px `rounded-sm` swatch, the role in muted Inter, and the token it maps to on the right — Inter for a literal, DM Mono for an alias, since an alias is its name. An unmapped or dangling mapping reads muted or destructive at 12px rather than adding a badge.
 - **Handles:** a 12px circle at each of the top and bottom centre, filled `--border`; hovering either one reveals the 24px `+` that adds a parent above or a child below. The marketing card keeps those positions and draws the circle `#0B1220` with a `#2A3750` stroke, the dark card's equivalent of that fill.
 
 ### Grid Chip (app, structured map)
 - **Form:** a 36px row chip in a 48px row, `rounded-lg bg-workspace` with `1px --border` and `px-2`.
-- **Contents:** a `size-5 rounded-md` type tile, the name at 12px (mono for an alias, structural ancestors muted before the current name), a literal's value in DM Mono 10px muted, and a `GripVertical` grip. Selection rings the chip; a dragged chip takes the type border.
+- **Contents:** a `size-5 rounded-md` type tile, the name at 12px (mono for an alias, structural ancestors muted before the current name), a swatch for a color token or for a variant's background role, a literal's value in DM Mono 10px muted, and a `GripVertical` grip. Selection rings the chip; a dragged chip takes the type border.
 - **Header:** a 44px row of Inter 500 12px column labels, each with a `rounded-full bg-muted` count pill at 10px, closed by a `border-b --border` rule that scrolls in step with the grid.
 
 ### Inputs

@@ -3,7 +3,7 @@
  * in a Web Worker. `componentTypes.ts` re-exports these for the UI.
  */
 
-export type ConnectionKind = "componentVariant" | "tokenUsage" | "group" | "default";
+export type ConnectionKind = "componentVariant" | "tokenReference" | "group" | "default";
 
 export interface ConnectionTypeMeta {
 	id: ConnectionKind;
@@ -26,9 +26,9 @@ export const CONNECTION_TYPES: Record<ConnectionKind, ConnectionTypeMeta> = {
 		swatchClass: "bg-component-main",
 		stroke: "hsl(var(--component-main))",
 	},
-	tokenUsage: {
-		id: "tokenUsage",
-		label: "Token Usage",
+	tokenReference: {
+		id: "tokenReference",
+		label: "Token Reference",
 		swatchClass: "bg-component-token",
 		stroke: "hsl(var(--component-token))",
 	},
@@ -53,7 +53,7 @@ export const getConnectionType = (sourceType: string, targetType: string): Conne
 	const isVariantPair = (sourceType === "main-component" && targetType === "variant") || (sourceType === "variant" && targetType === "main-component");
 
 	if (isVariantPair) return CONNECTION_TYPES.componentVariant;
-	if (sourceType === "token" || targetType === "token") return CONNECTION_TYPES.tokenUsage;
+	if (sourceType === "token" && targetType === "token") return CONNECTION_TYPES.tokenReference;
 	if (sourceType === "group" || targetType === "group") return CONNECTION_TYPES.group;
 	return CONNECTION_TYPES.default;
 };

@@ -16,7 +16,7 @@ Component Canvas is a planning tool for design-system architecture. It lets a de
 
 ## Positioning
 
-Component Canvas is *modeled after* Figma's component structure — main component → variant hierarchies and literal → alias → usage token chains — so a plan built here replicates cleanly into Figma and/or code. It does **not** integrate with Figma: there is no plugin, sync, or file import, and no surface may claim or imply one. The claim is structural fidelity, not connectivity. Generic canvases (FigJam, Miro) and spreadsheets can hold a diagram of a system but encode none of its semantics: typed nodes, hierarchy levels, token formats, and validation are the difference a neighboring product cannot truthfully copy.
+Component Canvas is *modeled after* Figma's component structure — main component → variant hierarchies and literal → alias token chains, with each variant mapping the color roles it sets to tokens — so a plan built here replicates cleanly into Figma and/or code. It does **not** integrate with Figma: there is no plugin, sync, or file import, and no surface may claim or imply one. The claim is structural fidelity, not connectivity. Generic canvases (FigJam, Miro) and spreadsheets can hold a diagram of a system but encode none of its semantics: typed nodes, hierarchy levels, token formats, and validation are the difference a neighboring product cannot truthfully copy.
 
 ## Operating Context
 
@@ -25,9 +25,9 @@ Used in design-system planning and audit workflows alongside Figma and code: map
 ## Capabilities and Constraints
 
 - Canvas view: free-form node editor (React Flow) for components and connections.
-- Structured map: table-like grid; columns are hierarchy levels (main component → variant; literal → alias → usage), rows are leaves; column resizing, row reordering, header filters by node type.
+- Structured map: table-like grid; columns are hierarchy levels (main component → variant; literal → alias), rows are leaves; column resizing, row reordering, header filters by node type.
 - Semantic node types with fixed per-type colors: main (purple), variant (cyan), sub (green), token (yellow), instance (orange).
-- Color tokens show swatches; saved tokens are validated for their format and flagged when invalid.
+- Color tokens show swatches, and variants map their background, foreground, border, and custom color roles to color tokens. Any token that resolves to a color is assignable, aliases included, and a role bound straight to a literal is called out in the review. Saved values are validated for their format and flagged when invalid.
 - Undo/redo, lock editing, version history.
 - Auth: email/password sign-up and sign-in, plus an anonymous guest mode that does not save. **Sign-up is open and free.**
 - Sharing: read-only share links (`/share/:token`).

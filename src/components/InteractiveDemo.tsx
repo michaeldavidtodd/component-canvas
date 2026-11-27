@@ -72,6 +72,7 @@ const initialNodes: Node[] = [
 			componentType: "variant" as ComponentType,
 			description: "Primary variant with brand colors",
 			parentId: "button-main",
+			variantColors: [{ role: "background", tokenId: "brand-blue" }],
 		},
 	},
 	{
@@ -84,6 +85,7 @@ const initialNodes: Node[] = [
 			componentType: "variant" as ComponentType,
 			description: "Secondary variant for less prominent actions",
 			parentId: "button-main",
+			variantColors: [{ role: "background", tokenId: "surface" }],
 		},
 	},
 	// Third level - Sub-components and Tokens
@@ -108,9 +110,37 @@ const initialNodes: Node[] = [
 			componentType: "token" as ComponentType,
 			description: "Primary brand color token",
 			tokenType: "color",
-			tokenSubType: "background",
 			tokenKind: "literal",
 			tokenValue: "#3B82F6",
+			tokenFormat: "hex",
+		},
+	},
+	{
+		id: "brand-blue",
+		type: "component",
+		position: { x: 300, y: 440 },
+		style: { width: 200, height: 80 },
+		data: {
+			label: "brand.primary",
+			componentType: "token" as ComponentType,
+			description: "Semantic alias that points at the brand color",
+			tokenType: "color",
+			tokenKind: "alias",
+			tokenAlias: "brand.primary",
+		},
+	},
+	{
+		id: "surface",
+		type: "component",
+		position: { x: 550, y: 440 },
+		style: { width: 200, height: 80 },
+		data: {
+			label: "Surface",
+			componentType: "token" as ComponentType,
+			description: "Neutral surface color token",
+			tokenType: "color",
+			tokenKind: "literal",
+			tokenValue: "#E2E8F0",
 			tokenFormat: "hex",
 		},
 	},
@@ -166,7 +196,7 @@ const initialEdges: Edge[] = [
 		type: "default",
 		style: { stroke: "hsl(258 100% 68%)", strokeWidth: 2 },
 	},
-	// Variants to sub-components and tokens
+	// Variants to sub-components and instances
 	{
 		id: "e3",
 		source: "button-primary",
@@ -175,20 +205,12 @@ const initialEdges: Edge[] = [
 		style: { stroke: "hsl(216 8% 45%)", strokeWidth: 2 },
 	},
 	{
-		id: "e4",
-		source: "button-primary",
-		target: "primary-color",
-		type: "default",
-		style: { stroke: "hsl(45 100% 68%)", strokeWidth: 2 },
-	},
-	{
 		id: "e5",
 		source: "button-secondary",
 		target: "button-text",
 		type: "default",
 		style: { stroke: "hsl(216 8% 45%)", strokeWidth: 2 },
 	},
-	// Variants to instances
 	{
 		id: "e6",
 		source: "button-primary",
@@ -202,6 +224,14 @@ const initialEdges: Edge[] = [
 		target: "button-instance-2",
 		type: "default",
 		style: { stroke: "hsl(216 8% 45%)", strokeWidth: 2 },
+	},
+	// Token hierarchy: a literal token and the alias that references it
+	{
+		id: "e4",
+		source: "primary-color",
+		target: "brand-blue",
+		type: "default",
+		style: { stroke: "hsl(45 100% 68%)", strokeWidth: 2 },
 	},
 ];
 

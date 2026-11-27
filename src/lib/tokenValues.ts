@@ -66,6 +66,12 @@ export const TOKEN_KIND_OPTIONS: readonly TokenKindOption[] = [
 /** Alias tokens carry a name instead of a value + format. */
 export const isAliasToken = (kind?: TokenKind): boolean => kind === "alias";
 
+/**
+ * Short label for a token kind, e.g. "Alias". Used wherever the two kinds sit
+ * side by side, so a picker and a chip can never call them different things.
+ */
+export const getTokenKindLabel = (kind?: TokenKind): string => TOKEN_KIND_OPTIONS.find((option) => option.value === kind)?.label ?? TOKEN_KIND_OPTIONS[0].label;
+
 export const isColorFormat = (format?: TokenValueFormat): format is ColorFormat => !!format && (COLOR_FORMATS as readonly string[]).includes(format);
 
 export const isCompositeFormat = (format?: TokenValueFormat): format is CompositeFormat => !!format && COMPOSITE_FORMAT_OPTIONS.some((option) => option.value === format);

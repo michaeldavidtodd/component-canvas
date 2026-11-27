@@ -47,8 +47,6 @@ const COLOR_NAME_HINT = /(^|[-_])(color|colour|background|foreground|surface|can
 const RADIUS_NAME_HINT = /(^|[-_])(radius|corner|rounded)([-_]|$)/i;
 const SPACING_NAME_HINT = /(^|[-_])(spacing|space|gap|padding|margin|gutter|inset)([-_]|$)/i;
 const SIZE_NAME_HINT = /(^|[-_])(size|width|height|font-size|text-size|line-height|letter-spacing|avatar|icon|breakpoint)([-_]|$)/i;
-const BACKGROUND_HINT = /(^|[-_])(background|bg|surface|canvas|workspace|card|popover)([-_]|$)/i;
-const FOREGROUND_HINT = /(^|[-_])(foreground|fg|text|content|label|stroke|icon)([-_]|$)/i;
 const PADDING_HINT = /(^|[-_])padding([-_]|$)/i;
 const MARGIN_HINT = /(^|[-_])margin([-_]|$)/i;
 const GAP_HINT = /(^|[-_])(gap|gutter)([-_]|$)/i;
@@ -60,12 +58,6 @@ const LINE_HEIGHT_NAME_HINT = /(^|[-_])(line-height|leading)([-_]|$)/i;
 // `--text-*--line-height`-style modifiers, which are handled elsewhere.
 const TEXT_SIZE_NAME_HINT = /(^|[-_])text-(?!shadow)[a-z0-9]+$/i;
 
-const inferColorSubType = (name: string): TokenSubType | undefined => {
-	if (BACKGROUND_HINT.test(name)) return "background";
-	if (FOREGROUND_HINT.test(name)) return "foreground";
-	return undefined;
-};
-
 const inferSpacingSubType = (name: string): TokenSubType | undefined => {
 	if (PADDING_HINT.test(name)) return "padding";
 	if (MARGIN_HINT.test(name)) return "margin";
@@ -73,9 +65,14 @@ const inferSpacingSubType = (name: string): TokenSubType | undefined => {
 	return undefined;
 };
 
+/**
+ * Infer a token's type (and, where it carries one, its sub-type) from its name,
+ * `@property` syntax, and value notation. Colors have no sub-type: what a color
+ * is used for is recorded on the variant that applies it.
+ */
 const inferType = (name: string, syntax?: string, format?: TokenValueFormat): { tokenType?: TokenType; tokenSubType?: TokenSubType } => {
 	const normalizedSyntax = syntax?.toLowerCase();
-	if (normalizedSyntax?.includes("color")) return { tokenType: "color", tokenSubType: inferColorSubType(name) };
+	if (normalizedSyntax?.includes("color")) return { tokenType: "color" };
 	if (normalizedSyntax?.includes("length") || normalizedSyntax?.includes("percentage")) return { tokenType: "size", tokenSubType: "dimensions" };
 
 	if (format === "shadow") return { tokenType: "shadow", tokenSubType: "elevation" };
@@ -86,13 +83,13 @@ const inferType = (name: string, syntax?: string, format?: TokenValueFormat): { 
 		if (FONT_WEIGHT_NAME_HINT.test(name)) return { tokenType: "font", tokenSubType: "font-weight" };
 	}
 
-	if (format && COLOR_FORMAT_SET.has(format)) return { tokenType: "color", tokenSubType: inferColorSubType(name) };
+	if (format && COLOR_FORMAT_SET.has(format)) return { tokenType: "color" };
 	if (RADIUS_NAME_HINT.test(name)) return { tokenType: "corner-radius" };
 	if (SPACING_NAME_HINT.test(name)) return { tokenType: "spacing", tokenSubType: inferSpacingSubType(name) };
 	if (LINE_HEIGHT_NAME_HINT.test(name)) return { tokenType: "size", tokenSubType: "line-height" };
 	if (TEXT_SIZE_NAME_HINT.test(name)) return { tokenType: "size", tokenSubType: "font-size" };
 	if (SIZE_NAME_HINT.test(name)) return { tokenType: "size", tokenSubType: "dimensions" };
-	if (COLOR_NAME_HINT.test(name)) return { tokenType: "color", tokenSubType: inferColorSubType(name) };
+	if (COLOR_NAME_HINT.test(name)) return { tokenType: "color" };
 	if (format && DIMENSION_UNIT_SET.has(format)) return { tokenType: "size", tokenSubType: "dimensions" };
 	return {};
 };
