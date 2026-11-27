@@ -18,9 +18,15 @@ export const BELOW_TREE_GAP = 80;
 const DEFAULT_NODE_WIDTH = 200;
 const DEFAULT_NODE_HEIGHT = 80;
 
+/**
+ * Size of the node as it is actually rendered: React Flow's measurement first,
+ * then an explicit resize, with the legacy style size as a last fallback.
+ */
 export const getNodeSize = (node: Node): { width: number; height: number } => {
-	const width = typeof node.style?.width === "number" ? node.style.width : node.measured?.width ?? DEFAULT_NODE_WIDTH;
-	const height = typeof node.style?.height === "number" ? node.style.height : node.measured?.height ?? DEFAULT_NODE_HEIGHT;
+	const styleWidth = typeof node.style?.width === "number" ? node.style.width : DEFAULT_NODE_WIDTH;
+	const styleHeight = typeof node.style?.height === "number" ? node.style.height : DEFAULT_NODE_HEIGHT;
+	const width = node.measured?.width ?? node.width ?? styleWidth;
+	const height = node.measured?.height ?? node.height ?? styleHeight;
 	return { width, height };
 };
 
