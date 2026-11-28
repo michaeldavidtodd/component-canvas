@@ -2,7 +2,6 @@ import { useCallback, useState, useEffect, useMemo, useRef, type MouseEvent as R
 import { ReactFlow, ReactFlowProvider, useNodesState, useEdgesState, addEdge, Connection, Edge, Background, Controls, MiniMap, Node, SelectionMode, useReactFlow, useStore } from "@xyflow/react";
 import type { ReactFlowInstance } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import dagre from "@dagrejs/dagre";
 
 import { ComponentNode } from "./nodes/ComponentNode";
 import SimpleDeleteEdge from "./edges/SimpleDeleteEdge";
@@ -24,6 +23,7 @@ import { OnboardingFlow } from "./OnboardingFlow";
 import { ComponentNodeData, ComponentType } from "@/types/component";
 import { COMPONENT_TYPES, CONNECTION_TYPES, getComponentColor, getEdgeColor } from "@/lib/componentTypes";
 import { FIT_VIEW_OPTIONS, MIN_ZOOM, getBelowTreePlacement } from "@/lib/canvas";
+import { getLayoutedElements, type LayoutDirection } from "@/lib/graphLayout";
 import { normalizeEdges } from "@/lib/edges";
 import { normalizeNodes } from "@/lib/nodes";
 import { disposeCssImportWorker, runCssImport } from "@/lib/cssImportWorker";
@@ -54,51 +54,10 @@ import { cn } from "@/lib/utils";
 // type filters used by the editable grid.
 const ALL_COMPONENT_TYPES: ReadonlySet<ComponentType> = new Set(COMPONENT_TYPES.map((meta) => meta.type));
 
-const nodeWidth = 172;
-const nodeHeight = 36;
-
 interface DraftNode {
 	node: Node<ComponentNodeData>;
 	parentIds: string[];
 }
-
-const getLayoutedElements = (nodes: Node[], edges: Edge[], direction = "TB") => {
-	// Create a fresh graph instance each time
-	const dagreGraph = new dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
-
-	// Configure dagre for hierarchical layout
-	dagreGraph.setGraph({
-		rankdir: direction,
-		ranksep: 150, // Vertical spacing between levels
-		nodesep: 80, // Horizontal spacing between nodes (reduced from 120)
-		edgesep: 20, // Edge separation
-		marginx: 50, // Margin around the graph
-		marginy: 50,
-	});
-
-	nodes.forEach((node) => {
-		dagreGraph.setNode(node.id, { width: nodeWidth, height: nodeHeight });
-	});
-
-	edges.forEach((edge) => {
-		dagreGraph.setEdge(edge.source, edge.target);
-	});
-
-	dagre.layout(dagreGraph);
-
-	const newNodes = nodes.map((node) => {
-		const nodeWithPosition = dagreGraph.node(node.id);
-		return {
-			...node,
-			position: {
-				x: nodeWithPosition.x - nodeWidth / 2,
-				y: nodeWithPosition.y - nodeHeight / 2,
-			},
-		};
-	});
-
-	return { nodes: newNodes, edges };
-};
 
 // Start with empty arrays to avoid loading default content
 const layoutedNodes: Node[] = [];
@@ -140,7 +99,7 @@ const ConnectionRuleTooltip = ({ hover }: { hover: { nodeId: string; reason: str
 };
 
 // Component for auto layout functionality
-const AutoLayoutHandler = ({ autoSmartLayout, onLayout, skipNextRef }: { autoSmartLayout: boolean; onLayout: (direction?: string) => void; skipNextRef?: React.MutableRefObject<boolean> }) => {
+const AutoLayoutHandler = ({ autoSmartLayout, onLayout, skipNextRef }: { autoSmartLayout: boolean; onLayout: (direction?: LayoutDirection) => void; skipNextRef?: React.MutableRefObject<boolean> }) => {
 	const reactFlowInstance = useReactFlow();
 	const lastNodeCountRef = useRef(0);
 
@@ -1010,7 +969,7 @@ export const ComponentLibraryPlanner = ({
 	);
 
 	const onLayout = useCallback(
-		(direction = "TB") => {
+		(direction: LayoutDirection = "TB") => {
 			console.log("🔧 LAYOUT STARTED:", { direction, nodesCount: nodes.length, edgesCount: edges.length });
 
 			const { nodes: layoutedNodes, edges: layoutedEdges } = getLayoutedElements(nodes, edges, direction);

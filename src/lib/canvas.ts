@@ -18,10 +18,25 @@ export const BELOW_TREE_GAP = 80;
 const DEFAULT_NODE_WIDTH = 200;
 const DEFAULT_NODE_HEIGHT = 80;
 
+/** First usable size in the list. React Flow reports 0 before a node mounts. */
+const firstPositive = (candidates: (number | undefined)[], fallback: number): number => {
+	for (const candidate of candidates) {
+		if (typeof candidate === "number" && Number.isFinite(candidate) && candidate > 0) return candidate;
+	}
+	return fallback;
+};
+
+/**
+ * The box React Flow renders for a node. A node the user resized carries an
+ * explicit `style` size; otherwise the last measured size is used.
+ */
 export const getNodeSize = (node: Node): { width: number; height: number } => {
-	const width = typeof node.style?.width === "number" ? node.style.width : node.measured?.width ?? DEFAULT_NODE_WIDTH;
-	const height = typeof node.style?.height === "number" ? node.style.height : node.measured?.height ?? DEFAULT_NODE_HEIGHT;
-	return { width, height };
+	const styleWidth = typeof node.style?.width === "number" ? node.style.width : undefined;
+	const styleHeight = typeof node.style?.height === "number" ? node.style.height : undefined;
+	return {
+		width: firstPositive([styleWidth, node.measured?.width], DEFAULT_NODE_WIDTH),
+		height: firstPositive([styleHeight, node.measured?.height], DEFAULT_NODE_HEIGHT),
+	};
 };
 
 export interface BelowTreePlacement {
