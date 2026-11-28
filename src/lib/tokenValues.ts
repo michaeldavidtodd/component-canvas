@@ -58,16 +58,27 @@ export interface TokenKindOption {
 	description: string;
 }
 
+/**
+ * The kinds a token can be, in the order the panel offers them. Semantic comes
+ * first because it is the layer a plan is built on: a role maps to an alias, and
+ * an alias maps to the literals underneath it.
+ */
 export const TOKEN_KIND_OPTIONS: readonly TokenKindOption[] = [
-	{ value: "literal", label: "Literal", description: "A concrete value with a unit" },
-	{ value: "alias", label: "Alias", description: "A reference to another token by name" },
+	{ value: "semantic", label: "Semantic", description: "A name segment that maps to a literal per theme" },
+	{ value: "literal", label: "Literal", description: "A raw value with a unit" },
 ];
 
-/** Alias tokens carry a name instead of a value + format. */
-export const isAliasToken = (kind?: TokenKind): boolean => kind === "alias";
+/** The kind a token takes when nothing has been chosen, e.g. a fresh node. */
+export const DEFAULT_TOKEN_KIND: TokenKind = TOKEN_KIND_OPTIONS[0].value;
+
+/** Semantic tokens name a literal instead of holding a value. */
+export const isSemanticToken = (kind?: TokenKind): boolean => (kind ?? DEFAULT_TOKEN_KIND) === "semantic";
+
+/** Literal tokens hold the value itself. */
+export const isLiteralToken = (kind?: TokenKind): boolean => !isSemanticToken(kind);
 
 /**
- * Short label for a token kind, e.g. "Alias". Used wherever the two kinds sit
+ * Short label for a token kind, e.g. "Semantic". Used wherever the two kinds sit
  * side by side, so a picker and a chip can never call them different things.
  */
 export const getTokenKindLabel = (kind?: TokenKind): string => TOKEN_KIND_OPTIONS.find((option) => option.value === kind)?.label ?? TOKEN_KIND_OPTIONS[0].label;

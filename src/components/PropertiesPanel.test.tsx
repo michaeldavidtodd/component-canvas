@@ -93,18 +93,25 @@ describe("PropertiesPanel colors", () => {
 		expect(html).toContain("Use the Light token for Background");
 	});
 
-	it("gives a color alias a literal per theme", () => {
+	it("gives a semantic token a literal per theme", () => {
 		const literal = colorToken("literal-1", { label: "Brand Blue" });
-		const html = render({ componentType: "token", tokenType: "color", tokenKind: "alias", tokenAlias: "brand.primary" }, [literal], [{ id: "e", source: "literal-1", target: "node-1" }]);
+		const html = render({ componentType: "token", tokenType: "color", tokenKind: "semantic", tokenSegment: "primary", label: "primary", tokenThemeLiterals: { light: "literal-1" } }, [literal]);
 
 		expect(html).toContain("Theme Values");
 		expect(html).toContain("follows Light");
-		// One picker per theme, plus the parent chip that shows the default literal.
-		expect(html.match(/Brand Blue/g)?.length).toBeGreaterThanOrEqual(2);
+		expect(html).toContain("Brand Blue");
 	});
 
-	it("leaves the theme values off a token that isn't a color alias", () => {
-		const html = render({ componentType: "token", tokenType: "spacing", tokenKind: "alias", tokenAlias: "space.md" });
+	it("names a semantic token by its segment and derived alias", () => {
+		const parent = colorToken("parent-1", { label: "primary", tokenSegment: "primary", tokenKind: "semantic" });
+		const html = render({ componentType: "token", tokenType: "color", tokenKind: "semantic", tokenSegment: "foreground", label: "foreground", tokenThemeLiterals: { light: "parent-1" } }, [parent], [{ id: "e", source: "parent-1", target: "node-1" }]);
+
+		expect(html).toContain("Segment");
+		expect(html).toContain("primary.foreground");
+	});
+
+	it("leaves the theme values off a token that isn't a color semantic", () => {
+		const html = render({ componentType: "token", tokenType: "spacing", tokenKind: "semantic", tokenSegment: "md", label: "md" });
 
 		expect(html).not.toContain("Theme Values");
 	});

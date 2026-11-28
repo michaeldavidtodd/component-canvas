@@ -52,5 +52,11 @@ export const formatScope = (scope: string): string => {
 	return trimmed;
 };
 
-/** Stable identity used to merge a re-import with an existing token. */
-export const getTokenIdentityKey = (source: string | undefined, scope: string | undefined, name: string | undefined): string => `${source ?? ""}::${scope ?? ""}::${name ?? ""}`;
+/**
+ * Stable identity of a CSS variable within one import.
+ *
+ * A variable is the unit a stylesheet defines and a plan maps: `--brand`
+ * declared in `:root` and again in `.dark` is one variable with a value per
+ * theme, so the declaration's scope is not part of its identity.
+ */
+export const getVariableIdentityKey = (source: string | undefined, name: string | undefined): string => `${source ?? ""}::${name ?? ""}`;

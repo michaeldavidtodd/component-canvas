@@ -3,9 +3,11 @@ import type { Edge, Node } from "@xyflow/react";
 import type { ComponentNodeData } from "@/types/component";
 import type { Operation } from "@/lib/documentOperations";
 import { getNodeValidationIssues } from "@/lib/nodeValidation";
-import { getColorThemeLabel } from "@/lib/colorThemes";
+import { DEFAULT_COLOR_THEME_ID, getColorThemeLabel, listColorThemes } from "@/lib/colorThemes";
 import { listPaletteSwatchIds } from "@/lib/colorPalettes";
-import { getDefaultTokenFormat, isAliasToken } from "@/lib/tokenValues";
+import { getDefaultTokenFormat, isSemanticToken } from "@/lib/tokenValues";
+import { listBranchTokenIds } from "@/lib/semanticTokens";
+import { resolveTokenColor } from "@/lib/tokenColors";
 import { getVariantColorLabel, isThemeOverride, listAssignableColorTokens } from "@/lib/variantColors";
 
 /** How serious a finding is. Errors make a token invalid; warnings suggest cleanup; info is context. */
@@ -14,11 +16,9 @@ export type AuditSeverity = "error" | "warning" | "info";
 /** Stable ids so the token health panel and the agent can refer to a check. */
 export type AuditCheckId =
 	| "invalid-value"
-	| "unresolved-alias"
-	| "alias-chain"
-	| "theme-literal"
+	| "unused-theme-value"
 	| "unused-token"
-	| "alias-preferred"
+	| "semantic-preferred"
 	| "duplicate-value"
 	| "mixed-formats";
 
@@ -53,41 +53,13 @@ type TokenNode = Node<ComponentNodeData>;
 
 const SEVERITY_RANK: Record<AuditSeverity, number> = { error: 0, warning: 1, info: 2 };
 
-/**
- * Resolve a node's parent the same way the canvas and grid do: an explicit
- * `parentId` wins (including `null` for a detached node), otherwise the first
- * incoming edge.
- */
-const getParentId = (node: TokenNode, edges: Edge[]): string | null | undefined => {
-	if (node.data.parentId !== undefined) return node.data.parentId;
-	return edges.find((edge) => edge.target === node.id)?.source;
-};
-
 /** The format a literal token is expressed in, falling back to its type's default. */
 const resolveFormat = (data: ComponentNodeData): string | undefined =>
 	data.tokenFormat ?? (data.tokenType ? getDefaultTokenFormat(data.tokenType) : undefined);
 
 /**
- * Walk up from an alias to the first literal it eventually resolves to. Returns
- * undefined when the chain dead-ends or loops, so a fix is only offered when there
- * is a literal to point at.
- */
-const findLiteralAncestor = (start: TokenNode, tokenById: Map<string, TokenNode>, edges: Edge[]): TokenNode | undefined => {
-	const seen = new Set<string>();
-	let current: TokenNode | undefined = start;
-	while (current && !seen.has(current.id)) {
-		seen.add(current.id);
-		if (!isAliasToken(current.data.tokenKind)) return current;
-		const parentId = getParentId(current, edges);
-		current = parentId ? tokenById.get(parentId) : undefined;
-	}
-	return undefined;
-};
-
-/**
- * Every token something else points at: the source of a token reference, a
- * token named as a parent, a literal a theme binding resolves to, or a token a
- * variant's color role maps to.
+ * Every token something else points at: a token used as a parent, a literal a
+ * theme value maps to, or a token a variant's color role maps to.
  */
 const findUsedTokenIds = (nodes: TokenNode[], edges: Edge[], tokenIds: ReadonlySet<string>): Set<string> => {
 	const used = new Set<string>();
@@ -114,9 +86,9 @@ const findUsedTokenIds = (nodes: TokenNode[], edges: Edge[], tokenIds: ReadonlyS
  * computed from the document, so the agent explains and proposes fixes rather
  * than inventing problems. Findings are ordered by severity, most serious first.
  *
- * Aliases resolve by edge, not by name: an alias's parent is the token it points
- * at. That means an alias with no parent is the dangling case, and an alias whose
- * parent is another alias is a chain.
+ * The token model behind them: semantic tokens chain into an alias and map that
+ * alias to a literal per theme, so an alias with no default value resolves to
+ * nothing, and values parked on a branch segment are never read.
  */
 export const auditTokenMap = (nodes: TokenNode[], edges: Edge[] = []): AuditFinding[] => {
 	const findings: AuditFinding[] = [];
@@ -128,64 +100,39 @@ export const auditTokenMap = (nodes: TokenNode[], edges: Edge[] = []): AuditFind
 	// something maps to it. Reporting the whole palette as unused would bury the
 	// findings that matter.
 	const paletteSwatchIds = listPaletteSwatchIds(nodes);
+	// A segment with children contributes a name, not a value: anything mapped on
+	// it can never be read.
+	const branchIds = listBranchTokenIds(tokens, edges);
+	// Roles map to tokens, so a deleted token can't be told from a missing one
+	// without the assignable set.
+	const assignableById = new Map(listAssignableColorTokens(nodes, edges).map((token) => [token.id, token]));
+	const colorTokenIds = new Set(assignableById.keys());
+	const themeIds = listColorThemes(nodes.map((node) => node.data)).map((theme) => theme.id);
 
 	for (const node of tokens) {
 		const data = node.data;
 
-		for (const issue of getNodeValidationIssues(node)) {
+		for (const issue of getNodeValidationIssues(node, { colorTokenIds, tokenLookup: tokenById, branchTokenIds: branchIds })) {
 			findings.push({
 				check: "invalid-value",
 				severity: "error",
-				message: `${data.label}: ${issue.message}`,
+				// The field names which theme a mapping belongs to, so it has to be in
+				// the message; a value issue is about the only field a literal has.
+				message: issue.field === "Value" ? `${data.label}: ${issue.message}` : `${data.label} (${issue.field}): ${issue.message}`,
 				tokenNames: [data.label],
 				nodeIds: [node.id],
 			});
 		}
 
-		if (isAliasToken(data.tokenKind)) {
-			const parentId = getParentId(node, edges);
-			const parent = parentId ? tokenById.get(parentId) : undefined;
-			if (!parent) {
-				findings.push({
-					check: "unresolved-alias",
-					severity: "warning",
-					message: `${data.label} is an alias with no token to resolve to.`,
-					tokenNames: [data.label],
-					nodeIds: [node.id],
-				});
-			} else if (isAliasToken(parent.data.tokenKind)) {
-				const literal = findLiteralAncestor(parent, tokenById, edges);
-				findings.push({
-					check: "alias-chain",
-					severity: "warning",
-					message: `${data.label} points to another alias (${parent.data.label}). Point aliases at a literal token.`,
-					tokenNames: [data.label, parent.data.label],
-					nodeIds: [node.id, parent.id],
-					fix: literal
-						? {
-								summary: `Point ${data.label} at ${literal.data.label}`,
-								operations: [{ op: "setParents", nodeId: node.id, parentIds: [literal.id] }],
-							}
-						: undefined,
-				});
-			}
-		}
-
-		// A color alias names a literal per theme. A binding that dangles, or one
-		// that follows another alias, leaves that theme without a usable value.
-		for (const [themeId, literalId] of Object.entries(data.tokenThemeLiterals ?? {})) {
-			const target = tokenById.get(literalId);
-			if (target && !isAliasToken(target.data.tokenKind)) continue;
-
-			const themeLabel = getColorThemeLabel(themeId);
+		const themeValues = Object.entries(data.tokenThemeLiterals ?? {});
+		if (themeValues.length > 0 && branchIds.has(node.id)) {
 			findings.push({
-				check: "theme-literal",
+				check: "unused-theme-value",
 				severity: "warning",
-				message: target
-					? `${data.label}'s ${themeLabel} value points at another alias (${target.data.label}). Point it at a literal token.`
-					: `${data.label}'s ${themeLabel} value points at a token that no longer exists.`,
-				tokenNames: target ? [data.label, target.data.label] : [data.label],
-				nodeIds: target ? [node.id, target.id] : [node.id],
+				message: `${data.label} has segments beneath it, so its ${themeValues.map(([themeId]) => getColorThemeLabel(themeId)).join(" and ")} value is never read. Map values on its leaves instead.`,
+				tokenNames: [data.label],
+				nodeIds: [node.id],
+				fix: { summary: `Clear ${data.label}'s values`, operations: [{ op: "updateNode", nodeId: node.id, data: { tokenThemeLiterals: undefined } }] },
 			});
 		}
 
@@ -201,12 +148,18 @@ export const auditTokenMap = (nodes: TokenNode[], edges: Edge[] = []): AuditFind
 		}
 	}
 
-	// Roles that point straight at a literal. An alias keeps the role meaningful
-	// when the value behind it changes, so name the alias to use when one exists.
-	const assignableById = new Map(listAssignableColorTokens(nodes, edges).map((token) => [token.id, token]));
-	const aliasLabelByLiteralId = new Map<string, string>();
+	// Roles that point straight at a literal. A semantic alias keeps the role
+	// meaningful when the value changes and follows the theme, so name the alias to
+	// use when one exists — the one resolving to that literal in that theme.
+	const semanticByThemeLiteralId = new Map<string, string>();
 	for (const token of assignableById.values()) {
-		if (token.isAlias && !aliasLabelByLiteralId.has(token.literalId)) aliasLabelByLiteralId.set(token.literalId, token.label);
+		if (!token.isSemantic) continue;
+		for (const themeId of themeIds) {
+			const resolution = resolveTokenColor(token.id, tokenById, themeId);
+			if (!resolution) continue;
+			const key = `${themeId}::${resolution.literalId}`;
+			if (!semanticByThemeLiteralId.has(key)) semanticByThemeLiteralId.set(key, token.label);
+		}
 	}
 
 	for (const node of nodes) {
@@ -214,16 +167,17 @@ export const auditTokenMap = (nodes: TokenNode[], edges: Edge[] = []): AuditFind
 
 		for (const color of node.data.variantColors ?? []) {
 			const token = assignableById.get(color.tokenId);
-			if (!token || token.isAlias) continue;
+			if (!token || token.isSemantic) continue;
 
-			const alias = aliasLabelByLiteralId.get(token.literalId);
-			const theme = isThemeOverride(color) ? ` in the ${getColorThemeLabel(color.themeId ?? "")} theme` : "";
+			const themeId = color.themeId ?? DEFAULT_COLOR_THEME_ID;
+			const alias = semanticByThemeLiteralId.get(`${themeId}::${token.literalId}`);
+			const theme = isThemeOverride(color) ? ` in the ${getColorThemeLabel(themeId)} theme` : "";
 			findings.push({
-				check: "alias-preferred",
+				check: "semantic-preferred",
 				severity: "info",
 				message: alias
-					? `${node.data.label}'s ${getVariantColorLabel(color)}${theme} maps to the literal ${token.label}. Map it to the alias ${alias} instead.`
-					: `${node.data.label}'s ${getVariantColorLabel(color)}${theme} maps straight to the literal ${token.label}. Add an alias for it and map the role to that.`,
+					? `${node.data.label}'s ${getVariantColorLabel(color)}${theme} maps to the literal ${token.label}. Map it to the semantic ${alias} instead.`
+					: `${node.data.label}'s ${getVariantColorLabel(color)}${theme} maps straight to the literal ${token.label}. Add a semantic token for it and map the role to that.`,
 				tokenNames: [token.label],
 				nodeIds: [node.id, token.id],
 			});
@@ -233,7 +187,7 @@ export const auditTokenMap = (nodes: TokenNode[], edges: Edge[] = []): AuditFind
 	const byValue = new Map<string, TokenNode[]>();
 	for (const node of tokens) {
 		const data = node.data;
-		if (isAliasToken(data.tokenKind) || !data.tokenValue) continue;
+		if (isSemanticToken(data.tokenKind) || !data.tokenValue) continue;
 		// Two hues meeting at the same value is the shape of a palette, not a
 		// duplicate to clean up.
 		if (paletteSwatchIds.has(node.id)) continue;
@@ -256,7 +210,7 @@ export const auditTokenMap = (nodes: TokenNode[], edges: Edge[] = []): AuditFind
 	const formatsByType = new Map<string, Set<string>>();
 	for (const node of tokens) {
 		const data = node.data;
-		if (isAliasToken(data.tokenKind) || !data.tokenType) continue;
+		if (isSemanticToken(data.tokenKind) || !data.tokenType) continue;
 		const format = resolveFormat(data);
 		if (!format) continue;
 		const formats = formatsByType.get(data.tokenType) ?? new Set<string>();

@@ -1,15 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { formatTokenValue, getTokenKindLabel, isValidTokenValue, toCssColor } from "@/lib/tokenValues";
+import { DEFAULT_TOKEN_KIND, formatTokenValue, getTokenKindLabel, isLiteralToken, isSemanticToken, isValidTokenValue, TOKEN_KIND_OPTIONS, toCssColor } from "@/lib/tokenValues";
 
-describe("getTokenKindLabel", () => {
+describe("token kinds", () => {
+	it("offers semantic first, so it is the default", () => {
+		expect(TOKEN_KIND_OPTIONS.map((option) => option.value)).toEqual(["semantic", "literal"]);
+		expect(DEFAULT_TOKEN_KIND).toBe("semantic");
+	});
+
 	it("names both token kinds", () => {
-		expect(getTokenKindLabel("alias")).toBe("Alias");
+		expect(getTokenKindLabel("semantic")).toBe("Semantic");
 		expect(getTokenKindLabel("literal")).toBe("Literal");
 	});
 
-	it("reads an unset kind as a literal", () => {
-		expect(getTokenKindLabel(undefined)).toBe("Literal");
+	it("reads an unset kind as the default, semantic", () => {
+		expect(getTokenKindLabel(undefined)).toBe("Semantic");
+		expect(isSemanticToken(undefined)).toBe(true);
+		expect(isLiteralToken(undefined)).toBe(false);
 	});
 });
 

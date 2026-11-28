@@ -26,8 +26,13 @@ const plainNode: Node<ComponentNodeData> = {
 	id: "brand",
 	type: "component",
 	position: { x: 0, y: 0 },
-	data: { label: "brand.primary", componentType: "token", description: "", tokenKind: "alias", tokenAlias: "brand.primary" },
+	data: { label: "brand.primary", componentType: "token", description: "", tokenKind: "semantic", tokenSegment: "brand.primary" },
 };
+
+const THEMES = [
+	{ id: "light", label: "Light" },
+	{ id: "dark", label: "Dark" },
+];
 
 const render = (options: { nodes?: Node<ComponentNodeData>[]; viewMode?: ViewMode; paletteNodesVisible?: boolean } = {}): string =>
 	renderToStaticMarkup(
@@ -41,16 +46,34 @@ const render = (options: { nodes?: Node<ComponentNodeData>[]; viewMode?: ViewMod
 			canRedo={false}
 			onUndo={noop}
 			onRedo={noop}
+			colorThemes={THEMES}
+			colorThemeId="light"
+			onColorThemeChange={noop}
 			paletteNodesVisible={options.paletteNodesVisible}
 			onTogglePaletteNodes={noop}
 		/>,
 	);
 
+describe("WorkspaceHeader theme switch", () => {
+	it("stays out of the canvas, which draws every theme at once", () => {
+		const html = render({ viewMode: "canvas" });
+
+		expect(html).not.toContain("Preview theme");
+	});
+
+	it("previews a theme in the structured map", () => {
+		const html = render({ viewMode: "tokens" });
+
+		expect(html).toContain("Preview theme");
+		expect(html).toContain("Dark");
+	});
+});
+
 describe("WorkspaceHeader palette toggle", () => {
 	it("offers the toggle while the document holds a palette", () => {
 		const html = render({ nodes: [paletteNode, swatchNode, plainNode] });
 
-		expect(html).toContain("Palette nodes");
+		expect(html).toContain("Include color palette");
 		expect(html).toContain('aria-pressed="false"');
 		expect(html).toContain("Show palette nodes on the canvas");
 	});

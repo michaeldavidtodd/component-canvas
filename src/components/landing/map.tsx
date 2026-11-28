@@ -37,7 +37,7 @@ export const SYSTEM_NODES: MapNodeDef[] = [
 	{ id: 'btn-hover', kind: 'variant', kindLabel: 'Variant', name: 'state / hover', meta: 'Hover state', w: 196, chipW: 190 },
 	{ id: 'btn-icon', kind: 'sub', kindLabel: 'Sub Component', name: 'Leading icon', meta: 'Icon slot', w: 190, chipW: 190 },
 	{ id: 'tok-500', kind: 'token', kindLabel: 'Token Literal', name: 'radius.base', meta: 'corner-radius', tokenValue: '4px', w: 210, chipW: 210 },
-	{ id: 'tok-alias', kind: 'token', kindLabel: 'Token Alias', name: 'radius.button', mono: true, meta: 'corner-radius', w: 214, chipW: 180 },
+	        { id: 'tok-alias', kind: 'token', kindLabel: 'Token Semantic', name: 'radius.button', mono: true, meta: 'corner-radius', w: 214, chipW: 180 },
 	{ id: 'tok-usage', kind: 'variant', kindLabel: 'Variant', name: 'Button / Default', meta: 'corner-radius', w: 196, chipW: 150 },
 	{ id: 'inst-nav', kind: 'instance', kindLabel: 'Instance', name: 'Navbar button', meta: 'Usage · navigation', w: 196, chipW: 190 },
 ];
@@ -226,7 +226,7 @@ const COLUMNS = [
 	{ x: 250, label: 'Variants', count: 2, w: 190 },
 	{ x: 460, label: 'Sub', count: 1, w: 190 },
 	{ x: 670, label: 'Literals', count: 1, w: 210 },
-	{ x: 900, label: 'Aliases', count: 1, w: 180 },
+	        { x: 900, label: 'Semantics', count: 1, w: 180 },
 	{ x: 1088, label: 'Usage', count: 1, w: 150 },
 ];
 

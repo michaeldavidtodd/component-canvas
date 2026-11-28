@@ -65,7 +65,7 @@ describe("listColorPalettes", () => {
 	it("keeps a swatch in its palette when something else points at it", () => {
 		const result = seeded();
 		const [firstSwatch] = result.nodes.filter((entry) => entry.data.componentType === "token");
-		const alias = node("alias", { label: "brand.primary", componentType: "token", tokenKind: "alias", tokenAlias: "brand.primary" });
+		const alias = node("alias", { label: "brand.primary", componentType: "token", tokenKind: "semantic", tokenSegment: "brand.primary", tokenThemeLiterals: { light: firstSwatch.id } });
 		const aliasEdge: Edge = { id: "alias-edge", source: "alias", target: firstSwatch.id };
 
 		const [palette] = listColorPalettes([...result.nodes, alias], [...result.edges, aliasEdge]);

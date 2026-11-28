@@ -3,7 +3,7 @@ import type { Edge, Node } from "@xyflow/react";
 import type { ComponentNodeData, ComponentType } from "@/types/component";
 import { getEdgeColor } from "@/lib/componentTypes";
 import { getAncestorChain, type TitleLayer } from "@/lib/nodeHierarchy";
-import { isAliasToken } from "@/lib/tokenValues";
+import { isSemanticToken } from "@/lib/tokenValues";
 
 /**
  * Geometry for the structured map. The layout module owns these values so the
@@ -116,8 +116,8 @@ const getColumnLabel = (nodes: Node<ComponentNodeData>[]): string => {
 
 	const type = [...types][0];
 	if (type === "token") {
-		const kinds = new Set(nodes.map((node) => (isAliasToken(node.data.tokenKind) ? "alias" : "literal")));
-		if (kinds.size === 1) return kinds.has("alias") ? "Aliases" : "Literals";
+		const kinds = new Set(nodes.map((node) => (isSemanticToken(node.data.tokenKind) ? "semantic" : "literal")));
+		if (kinds.size === 1) return kinds.has("semantic") ? "Semantics" : "Literals";
 		return "Tokens";
 	}
 
@@ -174,11 +174,12 @@ const compareRoots = (a: Node<ComponentNodeData>, b: Node<ComponentNodeData>): n
 	const rankDiff = (TYPE_RANK[a.data.componentType] ?? 99) - (TYPE_RANK[b.data.componentType] ?? 99);
 	if (rankDiff !== 0) return rankDiff;
 
-	// Keep literals above aliases when both are token roots.
+	// Keep literals above semantics when both are token roots: the value is the
+	// thing the alias layer is built on.
 	if (a.data.componentType === "token" && b.data.componentType === "token") {
-		const aAlias = isAliasToken(a.data.tokenKind) ? 1 : 0;
-		const bAlias = isAliasToken(b.data.tokenKind) ? 1 : 0;
-		if (aAlias !== bAlias) return aAlias - bAlias;
+		const aSemantic = isSemanticToken(a.data.tokenKind) ? 1 : 0;
+		const bSemantic = isSemanticToken(b.data.tokenKind) ? 1 : 0;
+		if (aSemantic !== bSemantic) return aSemantic - bSemantic;
 	}
 
 	return compareNodePositions(a, b);
@@ -213,7 +214,7 @@ const orthogonalPath = (startX: number, startY: number, endX: number, endY: numb
  *
  * Each visible root starts a block. The block's rows are its leaves, so a
  * main component → five variants chain occupies two columns and five rows, and
- * a literal → five aliases chain occupies two columns and five rows.
+ * a `brand` → `primary` → `foreground` chain occupies three columns and one row.
  * Internal nodes are vertically centred over their descendants. A second root
  * starts on the next free row, exactly like a table.
  *

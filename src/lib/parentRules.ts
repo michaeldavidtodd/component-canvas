@@ -1,6 +1,6 @@
 import type { ComponentNodeData, ComponentType, TokenKind } from "@/types/component";
 import { getChildComponentType } from "@/lib/componentTypes";
-import { isAliasToken } from "@/lib/tokenValues";
+import { isSemanticToken } from "@/lib/tokenValues";
 
 /** Minimal node shape needed to evaluate parent rules. */
 export interface ParentNode {
@@ -20,7 +20,7 @@ export interface ParentRule {
 	allowed: Partial<Record<ComponentType, number>>;
 	maxTotal: number;
 	/** If set, only tokens of this kind are allowed as parents. */
-	tokenKind?: "literal" | "alias";
+	tokenKind?: TokenKind;
 }
 
 /** Node types that drive the structural breadcrumb. */
@@ -59,19 +59,25 @@ export const SUB_COMPONENT_RULE: ParentRule = {
 
 /**
  * Tokens only connect to tokens, so the token hierarchy stays self-contained.
- * Literals are the leaves, aliases point at them, and either can sit in the
- * group its stylesheet was imported into.
+ *
+ * A literal is a value nobody points at: it sits in the group it was imported
+ * into or in a palette, and semantic tokens map to it per theme.
  */
 export const TOKEN_LITERAL_RULE: ParentRule = {
-	description: "Literal tokens can be referenced by any number of tokens.",
-	allowed: { token: Infinity, group: 1 },
-	maxTotal: Infinity,
+	description: "A literal token holds a value, so it can only sit inside a group.",
+	allowed: { group: 1 },
+	maxTotal: 1,
 };
 
-export const TOKEN_ALIAS_RULE: ParentRule = {
-	description: "Token aliases reference one token.",
+/**
+ * A semantic token extends one parent segment, and that is what builds the
+ * alias: `brand` → `primary` → `foreground` reads as brand.primary.foreground.
+ */
+export const TOKEN_SEMANTIC_RULE: ParentRule = {
+	description: "A semantic token extends one parent segment.",
 	allowed: { token: 1, group: 1 },
 	maxTotal: 1,
+	tokenKind: "semantic",
 };
 
 export const GROUP_RULE: ParentRule = {
@@ -95,7 +101,7 @@ export const getParentRule = (child: ComponentNodeData): ParentRule => {
 		case "sub-component":
 			return SUB_COMPONENT_RULE;
 		case "token":
-			return isAliasToken(child.tokenKind) ? TOKEN_ALIAS_RULE : TOKEN_LITERAL_RULE;
+			return isSemanticToken(child.tokenKind) ? TOKEN_SEMANTIC_RULE : TOKEN_LITERAL_RULE;
 		case "instance":
 			return INSTANCE_RULE;
 		case "group":
@@ -110,7 +116,7 @@ export const isParentTypeAllowed = (child: ParentNode, parent: ParentNode): bool
 	const rule = getParentRule(child.data);
 	const maxForType = rule.allowed[parent.data.componentType] ?? 0;
 	if (maxForType === 0) return false;
-	if (rule.tokenKind && parent.data.componentType === "token" && isAliasToken(parent.data.tokenKind) !== (rule.tokenKind === "alias")) return false;
+	if (rule.tokenKind && parent.data.componentType === "token" && isSemanticToken(parent.data.tokenKind) !== isSemanticToken(rule.tokenKind)) return false;
 	return true;
 };
 
@@ -151,9 +157,9 @@ export interface ChildDraftCheck {
 }
 
 /**
- * Resolve the child a hovered parent would produce. Adding below a token builds
- * the token hierarchy downward: a literal produces an alias that references it,
- * and an alias produces the literal it can point at.
+ * Resolve the child a hovered parent would produce. Adding below builds the
+ * hierarchy downward: a semantic token extends the alias with a new segment,
+ * and a group produces the literals it holds.
  */
 export const getChildDraft = (parent: ParentNode): ChildDraftCheck => {
 	const type = getChildComponentType(parent.data.componentType);
@@ -194,13 +200,13 @@ export interface ChildTypeOption {
 
 const CHILD_CANDIDATE_TYPES: ComponentType[] = ["main-component", "variant", "sub-component", "token", "instance"];
 
-/** The token kind a new child token takes: the opposite of its token parent. */
-const tokenKindBeneath = (parent: ParentNode): TokenKind => (parent.data.componentType === "token" && isAliasToken(parent.data.tokenKind) ? "literal" : "alias");
+/** The token kind a new child token takes: a token extends the alias, a group holds literals. */
+const tokenKindBeneath = (parent: ParentNode): TokenKind => (parent.data.componentType === "token" ? "semantic" : "literal");
 
 /**
  * Enumerate every child type that could be created beneath `parent`, with its
- * availability. Token children take the kind that keeps the token hierarchy
- * intact: an alias beneath a literal, and a literal beneath an alias.
+ * availability. Token children continue the hierarchy: a token gains a segment
+ * beneath it, and a group gains a literal.
  */
 export const getChildTypeOptions = (parent: ParentNode): ChildTypeOption[] => {
 	return CHILD_CANDIDATE_TYPES.map((type) => {

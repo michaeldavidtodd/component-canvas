@@ -56,7 +56,7 @@ export const isPaletteNode = (data: ComponentNodeData): boolean => isPaletteSwat
 /**
  * The palettes a document defines, in canvas order.
  *
- * Membership is read from the containment edges, so a swatch that an alias also
+ * Membership is read from the containment edges, so a swatch that a semantic token also
  * points at stays in its palette.
  */
 export const listColorPalettes = (nodes: Node<ComponentNodeData>[], edges: Edge[]): ColorPalette[] => {

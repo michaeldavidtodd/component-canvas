@@ -3,15 +3,34 @@ import { Handle, Position, useReactFlow, useStore, NodeResizeControl, ResizeCont
 import { ComponentType, ComponentNodeData } from "@/types/component";
 import { Plus, ExternalLink } from "lucide-react";
 import { getComponentBgClass, getComponentBorderClass, getComponentIcon, getComponentTextClass, getEdgeColor, getChildComponentType, getNodeTypeLabel } from "@/lib/componentTypes";
-import { formatTokenValue, getDefaultTokenFormat, isAliasToken, isColorToken, toCssColor } from "@/lib/tokenValues";
+import { formatTokenValue, getDefaultTokenFormat, isColorToken, isSemanticToken, toCssColor } from "@/lib/tokenValues";
 import { EMPTY_TITLE_LAYERS, getAncestorChain, titleLayersEqual, type TitleLayer } from "@/lib/nodeHierarchy";
-import { EMPTY_VARIANT_COLOR_ROWS, resolveVariantColorRows, variantColorRowsEqual } from "@/lib/variantColors";
-import { getColorThemeLabel } from "@/lib/colorThemes";
-import { useColorTheme } from "@/hooks/color-theme-context";
+import type { VariantColorRow } from "@/lib/variantColors";
+import { mergeVariantColorThemes, resolveVariantColorRows, variantColorRowsEqual } from "@/lib/variantColors";
+import { DEFAULT_COLOR_THEME_ID } from "@/lib/colorThemes";
+import { getTokenPathFromEdges } from "@/lib/semanticTokens";
+import { resolveTokenColor, resolveTokenSwatch } from "@/lib/tokenColors";
+import { getChildDraft } from "@/lib/parentRules";
+import { useColorThemes } from "@/hooks/color-theme-context";
 import { openExternal } from "@/lib/openExternal";
 
 /** Widest an untouched card grows before its content wraps. */
 const DEFAULT_MAX_WIDTH = 200;
+
+/** What a semantic token resolves to in one theme. */
+interface TokenThemeValue {
+	id: string;
+	label: string;
+	swatch: string | null;
+}
+
+const EMPTY_THEME_VALUES: TokenThemeValue[] = [];
+/** One row set per theme, in the plan's theme order. */
+const EMPTY_ROWS_BY_THEME: VariantColorRow[][] = [];
+
+const tokenThemeValuesEqual = (a: TokenThemeValue[], b: TokenThemeValue[]): boolean => a.length === b.length && a.every((value, index) => value.id === b[index].id && value.label === b[index].label && value.swatch === b[index].swatch);
+
+const rowsByThemeEqual = (a: VariantColorRow[][], b: VariantColorRow[][]): boolean => a.length === b.length && a.every((rows, index) => variantColorRowsEqual(rows, b[index]));
 
 export const ComponentNode = memo(({ data, selected, id, selectable, isConnectable }: NodeProps<Node<ComponentNodeData>>) => {
 	const [hoveredSide, setHoveredSide] = useState<"top" | "bottom" | null>(null);
@@ -105,20 +124,44 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 	const isChildOfSelectedMain = data.componentType === "variant" && selectedMainComponentId !== undefined && immediateParentId === selectedMainComponentId;
 
 	const NodeIcon = getComponentIcon(data.componentType);
+	// Adding below is only offered where the parent rules allow a child, so a
+	// literal token (which nothing can hang beneath) has no add button.
+	const canAddChild = getChildDraft({ id, data }).allowed;
 
 	// Fall back to the token type's default notation for nodes saved before formats existed.
 	const tokenFormat = data.tokenFormat ?? (data.tokenType ? getDefaultTokenFormat(data.tokenType) : undefined);
-	const tokenIsAlias = isAliasToken(data.tokenKind);
-	// Alias tokens are named after the token they reference, so the alias doubles as the name.
-	const displayName = tokenIsAlias && data.tokenAlias ? data.tokenAlias : data.label;
-	// Only literal tokens carry a value; aliases show their name in the title instead.
-	const tokenValueLabel = !tokenIsAlias && data.tokenValue ? formatTokenValue(data.tokenValue, tokenFormat) : undefined;
-	// A variant maps each color role to a token; resolve those to labels and swatches
-	// for the theme the canvas is previewing. Reading them through the store keeps
-	// the node current when a token is renamed or a theme value changes.
-	const colorTheme = useColorTheme();
-	const colorThemeLabel = getColorThemeLabel(colorTheme);
-	const variantColorRows = useStore((s) => (data.componentType === "variant" && data.variantColors?.length ? resolveVariantColorRows(data.variantColors, s.nodeLookup, s.edges, colorTheme) : EMPTY_VARIANT_COLOR_ROWS), variantColorRowsEqual);
+	const tokenIsSemantic = isSemanticToken(data.tokenKind);
+	// The canvas shows every theme at once, so a node reads the plan's theme list
+	// rather than one previewed selection.
+	const colorThemes = useColorThemes();
+	// A semantic token is named by its alias, which is every segment above it
+	// joined onto its own. Reading it through the store keeps a child correct when
+	// a parent segment is renamed.
+	const tokenPath = useStore((s) => (data.componentType === "token" && tokenIsSemantic ? getTokenPathFromEdges(id, s.nodeLookup, s.edges) : data.label));
+	// What the alias resolves to in each theme, so the node shows both values
+	// instead of one and a switch.
+	const tokenThemeValues = useStore(
+		(s) => (data.componentType === "token" && tokenIsSemantic ? colorThemes.map((theme) => ({ id: theme.id, label: theme.label, swatch: resolveTokenSwatch(id, s.nodeLookup, theme.id) })) : EMPTY_THEME_VALUES),
+		tokenThemeValuesEqual,
+	);
+	// A semantic token declares no type of its own, so the footer reads the one its
+	// mapping resolves to; an unmapped one simply has no footer yet.
+	const tokenResolvedType = useStore((s) => (data.componentType === "token" && tokenIsSemantic ? resolveTokenColor(id, s.nodeLookup)?.tokenType : undefined));
+	const tokenTypeLabel = data.tokenType ?? tokenResolvedType;
+	const tokenSwatchColor = isColorToken(data.tokenType) ? toCssColor(data.tokenValue, tokenFormat) : null;
+	// Only literal tokens carry a value; a semantic token shows what its alias
+	// resolves to instead.
+	const tokenValueLabel = !tokenIsSemantic && data.tokenValue ? formatTokenValue(data.tokenValue, tokenFormat) : undefined;
+	// A variant maps each color role to a token; resolve those for every theme, so a
+	// row carries one swatch per theme. Reading them through the store keeps the
+	// node current when a token is renamed or a theme value changes.
+	const variantColorRowsByTheme = useStore(
+		(s) => (data.componentType === "variant" && data.variantColors?.length ? colorThemes.map((theme) => resolveVariantColorRows(data.variantColors, s.nodeLookup, s.edges, theme.id)) : EMPTY_ROWS_BY_THEME),
+		rowsByThemeEqual,
+	);
+	// Every theme resolves the same roles, so the first theme's rows set the rows;
+	// each row carries one cell per theme.
+	const variantColorRows = mergeVariantColorThemes(variantColorRowsByTheme);
 
 	const addNode = useCallback(
 		(side: "top" | "bottom") => {
@@ -140,10 +183,15 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 			};
 
 			// Adding below builds the hierarchy downward, so the child's type follows
-			// from its parent. Adding above creates a new root main component, or the
-			// literal a token points at, since tokens only connect to tokens.
+			// from its parent. Adding above creates a new root main component, or — for a
+			// token — the parent segment its alias chains onto.
 			const currentType = currentNode.data.componentType as ComponentType;
-			const newType: ComponentType = side === "bottom" ? getChildComponentType(currentType) : currentType === "token" ? "token" : "main-component";
+			const currentData = currentNode.data as ComponentNodeData;
+			const isTokenCurrent = currentType === "token";
+			// Adding above a literal names the value it holds: the new semantic token maps
+			// to it, rather than chaining onto it as if it were a segment.
+			const namesLiteral = side === "top" && isTokenCurrent && !isSemanticToken(currentData.tokenKind);
+			const newType: ComponentType = side === "bottom" ? getChildComponentType(currentType) : isTokenCurrent ? "token" : "main-component";
 
 			// Create new node with selected: true and proper dimensions
 			const newNode = {
@@ -155,9 +203,10 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 					label: "New Node",
 					componentType: newType,
 					description: "",
-					// A child token references its parent; a token added above is the
-					// literal this node points at.
-					...(newType === "token" ? { tokenKind: side === "top" ? ("literal" as const) : ("alias" as const) } : {}),
+					// A token added beside another token continues the semantic layer; the
+					// literal is what the alias ultimately resolves to.
+					...(newType === "token" ? { tokenKind: "semantic" as const } : {}),
+					...(namesLiteral ? { tokenType: currentData.tokenType, tokenThemeLiterals: { [DEFAULT_COLOR_THEME_ID]: currentNode.id } } : {}),
 				},
 			};
 
@@ -185,7 +234,7 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 				}),
 				newNode,
 			]);
-			setEdges((edges) => [...edges, newEdge]);
+			setEdges((edges) => (namesLiteral ? edges : [...edges, newEdge]));
 
 			// Dispatch custom event to notify parent component of selection
 			setTimeout(() => {
@@ -262,7 +311,7 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 							<NodeIcon className="size-3" />
 						</div>
 					</div>
-					<h3 className={`font-medium text-sm text-foreground leading-tight break-words${tokenIsAlias ? " font-mono" : ""}`}>
+					<h3 className={`font-medium text-sm text-foreground leading-tight break-words${tokenIsSemantic ? " font-mono" : ""}`}>
 						{titleLayers ? (
 							<span className="flex flex-wrap items-baseline gap-x-1">
 								{titleLayers.map((layer, index) => {
@@ -286,7 +335,7 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 								})}
 							</span>
 						) : (
-							displayName
+							data.componentType === "token" ? tokenPath : data.label
 						)}
 					</h3>
 					{/* Figma Link Button for main components */}
@@ -308,39 +357,57 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 				{data.description && <p className="text-xs text-muted-foreground wrap-break-word">{data.description}</p>}
 
 				{/* A variant maps its color roles to tokens, so the node shows which token
-				    each role uses in the theme it is previewing. */}
+				    each role uses and what it resolves to in every theme. */}
 				{data.componentType === "variant" && variantColorRows.length > 0 && (
 					<div className="mt-2 flex flex-col gap-1 border-t-2 border-muted-foreground/10 pt-1 text-xs text-muted-foreground">
 						<div className="flex items-baseline justify-between gap-2">
 							<span>Colors</span>
-							<span>{colorThemeLabel}</span>
+							{/* The swatches read in the same order as this legend. */}
+							<span className="truncate">{colorThemes.map((theme) => theme.label).join(" · ")}</span>
 						</div>
 						{variantColorRows.map((row, index) => (
 							<div key={index} className="flex items-center gap-2">
-								<span className="size-3 shrink-0 rounded-sm border border-border" style={{ backgroundColor: row.swatch ?? "transparent" }} aria-hidden="true" />
-								<span className="truncate">{row.label}</span>
-								<span className={`ml-auto min-w-0 truncate ${row.isAlias ? "font-mono " : ""}${row.status === "missing" ? "text-destructive" : row.status === "unmapped" ? "text-muted-foreground" : "text-foreground"}`}>
-									{row.tokenLabel ?? (row.status === "missing" ? "Missing token" : "No token")}
+								{/* One swatch per theme, in the order the legend names them. */}
+								<span className="flex shrink-0 gap-1">
+									{colorThemes.map((theme, themeIndex) => (
+										<span key={theme.id} className="size-3 rounded-sm border border-border" style={{ backgroundColor: row.cells[themeIndex]?.swatch ?? "transparent" }} aria-hidden="true" />
+									))}
 								</span>
+								<span className="truncate">{row.label}</span>
+								<span className={`ml-auto min-w-0 truncate ${row.isSemantic ? "font-mono " : ""}${row.hasMissing ? "text-destructive" : row.isUnmapped ? "text-muted-foreground" : "text-foreground"}`}>{row.tokenLabel}</span>
 							</div>
 						))}
 					</div>
 				)}
 
-				{data.componentType === "token" && data.tokenType && (
+				{data.componentType === "token" && tokenTypeLabel && (
 					<div className="mt-2 pt-1 border-t-2 border-muted-foreground/10 text-xs text-muted-foreground">
 						<div className="flex items-center justify-between gap-2">
 							<span className="min-w-0 truncate">
-								{data.tokenType}
+								{tokenTypeLabel}
 								{data.tokenSubType && <span> • {data.tokenSubType}</span>}
 							</span>
 							{tokenValueLabel && (
 								<span className="flex min-w-0 items-center gap-1 font-mono text-foreground">
-									{isColorToken(data.tokenType) && <span className="size-3 shrink-0 rounded-sm border border-border" style={{ backgroundColor: toCssColor(data.tokenValue, tokenFormat) ?? "transparent" }} aria-hidden="true" />}
+									{tokenSwatchColor && <span className="size-3 shrink-0 rounded-sm border border-border" style={{ backgroundColor: tokenSwatchColor }} aria-hidden="true" />}
 									<span className="truncate">{tokenValueLabel}</span>
 								</span>
 							)}
 						</div>
+						{/* A semantic token has no value of its own: it lists the literal its
+						    alias resolves to in each theme. A branch segment maps nothing, so it
+						    shows only its type. */}
+						{tokenIsSemantic &&
+							tokenThemeValues.some((value) => value.swatch) &&
+							tokenThemeValues.map((value) => (
+								<div key={value.id} className="flex items-center justify-between gap-2">
+									<span className="flex min-w-0 items-center gap-1">
+										<span className="size-3 shrink-0 rounded-sm border border-border" style={{ backgroundColor: value.swatch ?? "transparent" }} aria-hidden="true" />
+										<span className="truncate">{value.label}</span>
+									</span>
+									<span className="min-w-0 truncate font-mono text-foreground">{value.swatch ?? "—"}</span>
+								</div>
+							))}
 					</div>
 				)}
 			</div>
@@ -348,7 +415,7 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 			{/* Bottom handle with add button */}
 			<div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-1/2 w-8 h-8 flex items-center justify-center" onMouseEnter={() => handleMouseEnter("bottom")} onMouseLeave={handleMouseLeave}>
 				<Handle type="source" position={Position.Bottom} isConnectable={isConnectable} className={`w-3! h-3! !bg-border${isConnectable ? " hover:bg-primary!" : ""}`} />
-				{!isLocked && hoveredSide === "bottom" && (
+				{!isLocked && canAddChild && hoveredSide === "bottom" && (
 					<div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-8 w-8 h-8 flex items-center justify-center" onMouseEnter={() => handleMouseEnter("bottom")} onMouseLeave={handleMouseLeave}>
 						<button
 							className="w-6 h-6 bg-primary hover:bg-primary/80 text-primary-foreground rounded-full flex items-center justify-center shadow-lg transition-colors z-50"

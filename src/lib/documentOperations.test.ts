@@ -14,7 +14,7 @@ const node = (id: string, data: Partial<ComponentNodeData> = {}): Node<Component
 const edge = (source: string, target: string): Edge => ({ id: `${source}->${target}`, source, target });
 
 const literal = (id: string) => node(id, { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6" });
-const alias = (id: string, parentId?: string) => node(id, { tokenKind: "alias", ...(parentId ? { parentId } : {}) });
+const semantic = (id: string, parentId?: string) => node(id, { tokenKind: "semantic", tokenSegment: id, ...(parentId ? { parentId } : {}) });
 
 describe("applyOperations", () => {
 	describe("deleteNode", () => {
@@ -56,24 +56,32 @@ describe("applyOperations", () => {
 
 	describe("setParents", () => {
 		it("replaces incoming edges and records the primary parent", () => {
-			const result = applyOperations([literal("literal"), alias("alias"), literal("stale")], [edge("stale", "alias")], [
-				{ op: "setParents", nodeId: "alias", parentIds: ["literal"] },
+			const result = applyOperations([semantic("parent"), semantic("child"), semantic("stale")], [edge("stale", "child")], [
+				{ op: "setParents", nodeId: "child", parentIds: ["parent"] },
 			]);
 
 			expect(result.errors).toEqual([]);
 			expect(result.edges).toHaveLength(1);
-			expect(result.edges[0]).toMatchObject({ source: "literal", target: "alias" });
-			expect(result.nodes.find((candidate) => candidate.id === "alias")?.data.parentId).toBe("literal");
+			expect(result.edges[0]).toMatchObject({ source: "parent", target: "child" });
+			expect(result.nodes.find((candidate) => candidate.id === "child")?.data.parentId).toBe("parent");
 		});
 
 		it("detaches a node when the parent list is empty", () => {
-			const result = applyOperations([alias("alias", "literal"), literal("literal")], [edge("literal", "alias")], [
-				{ op: "setParents", nodeId: "alias", parentIds: [] },
+			const result = applyOperations([semantic("child", "parent"), semantic("parent")], [edge("parent", "child")], [
+				{ op: "setParents", nodeId: "child", parentIds: [] },
 			]);
 
 			expect(result.errors).toEqual([]);
 			expect(result.edges).toEqual([]);
-			expect(result.nodes.find((candidate) => candidate.id === "alias")?.data.parentId).toBeNull();
+			expect(result.nodes.find((candidate) => candidate.id === "child")?.data.parentId).toBeNull();
+		});
+
+		it("rejects a literal as a segment parent", () => {
+			// A literal is a value, not a name: the segment chain only holds
+			// semantic tokens.
+			const result = applyOperations([literal("literal"), semantic("child")], [], [{ op: "setParents", nodeId: "child", parentIds: ["literal"] }]);
+
+			expect(result.errors).toHaveLength(1);
 		});
 
 		it("rejects a parent the rules don't allow", () => {
@@ -87,7 +95,7 @@ describe("applyOperations", () => {
 		});
 
 		it("rejects a node as its own parent", () => {
-			const result = applyOperations([literal("a")], [], [{ op: "setParents", nodeId: "a", parentIds: ["a"] }]);
+			const result = applyOperations([semantic("a")], [], [{ op: "setParents", nodeId: "a", parentIds: ["a"] }]);
 
 			expect(result.errors).toHaveLength(1);
 			expect(result.errors[0].reason).toContain("own parent");

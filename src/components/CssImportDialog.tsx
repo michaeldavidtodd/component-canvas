@@ -6,7 +6,7 @@ import type { ComponentNodeData, TokenType } from "@/types/component";
 import type { NormalizedCssToken } from "@/lib/cssTokenNormalize";
 import { normalizeCssVariables } from "@/lib/cssTokenNormalize";
 import { CssParseError, parseCssVariables } from "@/lib/cssTokens";
-import { getTokenIdentityKey } from "@/lib/tokenScope";
+import { getVariableIdentityKey } from "@/lib/tokenScope";
 import {
 	FALLBACK_TAILWIND_VERSIONS,
 	TAILWIND_LATEST,
@@ -78,7 +78,7 @@ export const CssImportDialog = ({ open, onOpenChange, nodes, onImport }: CssImpo
 		const identities = new Set<string>();
 		for (const node of nodes) {
 			if (node.data.componentType !== "token" || !node.data.tokenSource) continue;
-			identities.add(getTokenIdentityKey(node.data.tokenSource, node.data.tokenScope ?? "", node.data.tokenName ?? node.data.label));
+			identities.add(getVariableIdentityKey(node.data.tokenSource, node.data.tokenName ?? node.data.label));
 		}
 		return identities;
 	}, [nodes]);
@@ -189,7 +189,7 @@ export const CssImportDialog = ({ open, onOpenChange, nodes, onImport }: CssImpo
 			}
 			setTokens(normalized);
 			setWarnings(parsed.warnings);
-			setSelected(new Set(normalized.map((token) => getTokenIdentityKey(source, token.scope, token.name))));
+			setSelected(new Set(normalized.map((token) => getVariableIdentityKey(source, token.name))));
 			setPhase("done");
 		} catch (caught) {
 			setPhase("idle");
@@ -216,10 +216,9 @@ export const CssImportDialog = ({ open, onOpenChange, nodes, onImport }: CssImpo
 
 	const handleImport = useCallback(async () => {
 		const chosen = tokens
-			.filter((token) => selected.has(getTokenIdentityKey(source, token.scope, token.name)))
+			.filter((token) => selected.has(getVariableIdentityKey(source, token.name)))
 			.map((token) => {
-				const identity = getTokenIdentityKey(source, token.scope, token.name);
-				const override = typeOverrides.get(identity);
+				const override = typeOverrides.get(getVariableIdentityKey(source, token.name));
 				return override && override !== "auto" ? { ...token, tokenType: override } : token;
 			});
 
@@ -249,11 +248,14 @@ export const CssImportDialog = ({ open, onOpenChange, nodes, onImport }: CssImpo
 	// Backfilled tokens are the ones merged in from the Tailwind theme. They can be
 	// excluded in bulk without touching the tokens from the uploaded CSS.
 	const backfilledIdentities = useMemo(
-		() => tokens.filter((token) => token.origin === "tailwind").map((token) => getTokenIdentityKey(source, token.scope, token.name)),
+		() => tokens.filter((token) => token.origin === "tailwind").map((token) => getVariableIdentityKey(source, token.name)),
 		[tokens, source],
 	);
-	const tailwindCount = backfilledIdentities.length;
-	const uploadCount = tokens.length - tailwindCount;
+	// The preview lists one row per declaration, but a declaration and its theme
+	// variant are one variable, which is what gets imported.
+	const variableCount = useMemo(() => new Set(tokens.map((token) => getVariableIdentityKey(source, token.name))).size, [tokens, source]);
+	const tailwindCount = new Set(backfilledIdentities).size;
+	const uploadCount = variableCount - tailwindCount;
 	const hasBackfilled = tailwindCount > 0;
 	// The switch reads as "are Tailwind tokens included at all?", so it stays on
 	// while any backfilled token is selected, even if the user trimmed the set.
@@ -289,7 +291,7 @@ export const CssImportDialog = ({ open, onOpenChange, nodes, onImport }: CssImpo
 				<DialogHeader>
 					<DialogTitle>Import CSS tokens</DialogTitle>
 					<DialogDescription>
-						Upload a stylesheet or paste CSS. Custom properties become design tokens; scopes, themes, and aliases are preserved.
+						                                Upload a stylesheet or paste CSS. Custom properties become design tokens; scopes and themes are preserved, and each var() reference becomes the alias that maps it…
 					</DialogDescription>
 				</DialogHeader>
 
@@ -397,7 +399,7 @@ export const CssImportDialog = ({ open, onOpenChange, nodes, onImport }: CssImpo
 						</Button>
 						{tokens.length > 0 && (
 							<span className="text-xs text-muted-foreground">
-								{tokens.length} variables · {selected.size} selected
+								{variableCount} variables · {selected.size} selected
 							</span>
 						)}
 					</div>
@@ -426,7 +428,7 @@ export const CssImportDialog = ({ open, onOpenChange, nodes, onImport }: CssImpo
 						<div className="space-y-2">
 							<div className="flex flex-wrap items-center justify-between gap-2">
 								<div className="flex flex-wrap items-center gap-2">
-									<Button type="button" variant="outline" size="sm" onClick={() => setSelected(new Set(tokens.map((token) => getTokenIdentityKey(source, token.scope, token.name))))}>
+									<Button type="button" variant="outline" size="sm" onClick={() => setSelected(new Set(tokens.map((token) => getVariableIdentityKey(source, token.name))))}>
 										Select all
 									</Button>
 									<Button type="button" variant="outline" size="sm" onClick={() => setSelected(new Set())}>
@@ -472,12 +474,14 @@ export const CssImportDialog = ({ open, onOpenChange, nodes, onImport }: CssImpo
 									</TableHeader>
 									<TableBody>
 										{filteredTokens.map((token) => {
-											const identity = getTokenIdentityKey(source, token.scope, token.name);
+											// A variable is the unit that gets imported, so every declaration of
+											// it shares one selection; the scope keeps the rows distinct.
+											const identity = getVariableIdentityKey(source, token.name);
 											const isSelected = selected.has(identity);
 											const isUpdate = existingIdentities.has(identity);
 											const override = typeOverrides.get(identity) ?? "auto";
 											return (
-												<TableRow key={identity} data-state={isSelected ? "selected" : undefined}>
+												<TableRow key={`${token.scope}::${token.name}`} data-state={isSelected ? "selected" : undefined}>
 													<TableCell>
 														<Checkbox checked={isSelected} onCheckedChange={() => toggleSelected(identity)} aria-label={`Select ${token.name}`} />
 													</TableCell>

@@ -4,12 +4,13 @@ import { AlertTriangle, Columns3, GripVertical, Plus, X } from "lucide-react";
 
 import type { ComponentNodeData, ComponentType } from "@/types/component";
 import { getComponentBorderClass, getComponentTypeMeta, getNodeTypeLabel } from "@/lib/componentTypes";
-import { formatTokenValue, getDefaultTokenFormat, isAliasToken } from "@/lib/tokenValues";
+import { formatTokenValue, getDefaultTokenFormat, isSemanticToken } from "@/lib/tokenValues";
 import { getBaseVariantColors, listAssignableColorTokens, resolveVariantColorRows } from "@/lib/variantColors";
 import { DEFAULT_COLOR_THEME_ID } from "@/lib/colorThemes";
 import { buildTokenLayout, TOKEN_COLUMN_MAX_WIDTH, TOKEN_COLUMN_MIN_WIDTH, TOKEN_HEADER_HEIGHT, TOKEN_NODE_HEIGHT, TOKEN_ROW_HEIGHT, type TokenLayoutItem, type TokenLayoutLink } from "@/lib/tokenLayout";
 import { buildTokenSwatchMap } from "@/lib/tokenColors";
-import { getNodeValidationIssues } from "@/lib/nodeValidation";
+import { buildTokenParentMap, getTokenPath, listBranchTokenIds } from "@/lib/semanticTokens";
+import { getNodeValidationIssues, type NodeValidationContext } from "@/lib/nodeValidation";
 import { canAssignParent, getChildTypeOptions } from "@/lib/parentRules";
 import { isEditableTarget, isModalOpen } from "@/hooks/useKeyboardShortcuts";
 import { Button } from "@/components/ui/button";
@@ -99,12 +100,14 @@ interface TokenChipProps {
 	dimmed: boolean;
 	isLocked: boolean;
 	isDragging: boolean;
-	/** Resolved swatch color per token node id, including aliases. */
+	/** Resolved swatch color per token node id, in the previewed theme. */
 	swatchByNodeId: ReadonlyMap<string, string>;
+	/** Alias of each token node, so a chip names the segment chain it belongs to. */
+	tokenNameByNodeId: ReadonlyMap<string, string>;
 	/** Swatch a variant shows: its leading color role in the previewed theme. */
 	variantSwatch?: string;
-	/** Color tokens a variant role can map to, for validation. */
-	colorTokenIds: ReadonlySet<string>;
+	/** Document-wide context the node's fields are validated against. */
+	validation: NodeValidationContext;
 	onSelect: (node: Node<ComponentNodeData>, occurrenceId: string) => void;
 	onHover: (nodeId: string | null) => void;
 	onReorder: (siblingIds: string[], draggedId: string, targetId: string) => void;
@@ -113,17 +116,17 @@ interface TokenChipProps {
 	onAddChild?: (parent: Node<ComponentNodeData>, type: ComponentType) => void;
 }
 
-const TokenChip = memo(({ item, selected, dimmed, isLocked, isDragging, swatchByNodeId, variantSwatch, colorTokenIds, onSelect, onHover, onReorder, onDragStart, onDragEnd, onAddChild }: TokenChipProps) => {
+const TokenChip = memo(({ item, selected, dimmed, isLocked, isDragging, swatchByNodeId, tokenNameByNodeId, variantSwatch, validation, onSelect, onHover, onReorder, onDragStart, onDragEnd, onAddChild }: TokenChipProps) => {
 	const data = item.node.data;
 	const meta = getComponentTypeMeta(data.componentType);
 	const Icon = meta.icon;
 
 	const isToken = data.componentType === "token";
-	const isAlias = isToken && isAliasToken(data.tokenKind);
+	const isSemantic = isToken && isSemanticToken(data.tokenKind);
 	const tokenFormat = data.tokenFormat ?? (data.tokenType ? getDefaultTokenFormat(data.tokenType) : undefined);
-	const displayName = isAlias && data.tokenAlias ? data.tokenAlias : data.label;
-	const valueLabel = isToken && !isAlias && data.tokenValue ? formatTokenValue(data.tokenValue, tokenFormat) : undefined;
-	const issues = getNodeValidationIssues(item.node, colorTokenIds);
+	const displayName = isToken ? (tokenNameByNodeId.get(item.node.id) ?? data.label) : data.label;
+	const valueLabel = isToken && !isSemantic && data.tokenValue ? formatTokenValue(data.tokenValue, tokenFormat) : undefined;
+	const issues = getNodeValidationIssues(item.node, validation);
 	const issueSummary = issues.map((issue) => `${issue.field}: ${issue.message}`).join("; ");
 	const typeLabel = isToken ? getNodeTypeLabel(data.componentType, data.tokenKind) : meta.label;
 	// A token shows the color it resolves to. A variant shows its leading color role
@@ -194,7 +197,7 @@ const TokenChip = memo(({ item, selected, dimmed, isLocked, isDragging, swatchBy
 			<span className={`flex size-5 shrink-0 items-center justify-center rounded-md ${meta.bgClass} text-background`}>
 				<Icon className="size-3" />
 			</span>
-			<span className={`min-w-0 flex-1 truncate text-xs ${isAlias ? "font-mono" : ""}`}>
+			<span className={`min-w-0 flex-1 truncate text-xs ${isSemantic ? "font-mono" : ""}`}>
 				{item.ancestors.map((layer) => (
 					<span key={layer.id} className="text-muted-foreground">
 						{layer.label}
@@ -370,9 +373,21 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 		handleGridScroll();
 	}, [layout.totalWidth, handleGridScroll]);
 
-	// Resolve swatches once per graph so alias tokens can show the color they
-	// point at in the previewed theme, not just their (empty) own value.
-	const swatchByNodeId = useMemo(() => buildTokenSwatchMap(nodes, edges, colorThemeId), [nodes, edges, colorThemeId]);
+	// Resolve swatches once per graph so a semantic token can show the color its
+	// alias maps to in the previewed theme, not just its (empty) own value.
+	const swatchByNodeId = useMemo(() => buildTokenSwatchMap(nodes, colorThemeId), [nodes, colorThemeId]);
+
+	// The alias each token is named by, resolved once so every chip shows the same
+	// segment chain the canvas does.
+	const tokenNameByNodeId = useMemo(() => {
+		const nodeLookup = new Map(nodes.map((node) => [node.id, node]));
+		const parentIdByNodeId = buildTokenParentMap(edges);
+		const names = new Map<string, string>();
+		for (const node of nodes) {
+			if (node.data.componentType === "token") names.set(node.id, getTokenPath(node.id, nodeLookup, parentIdByNodeId));
+		}
+		return names;
+	}, [nodes, edges]);
 
 	// A variant's chip shows its leading color role for the theme. Resolving here
 	// keeps the chip a plain value prop instead of a per-chip resolution.
@@ -395,9 +410,13 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 		return swatches;
 	}, [nodes, edges, colorThemeId]);
 
-	// A variant role must map to a token that resolves to a color, aliases included,
-	// so the chips can flag a mapping whose token was deleted or changed type.
+	// A variant role must map to a token that resolves to a color, semantics
+	// included, so the chips can flag a mapping whose token was deleted or changed
+	// type. The token lookup lets a semantic token's own theme values be checked.
 	const colorTokenIds = useMemo(() => new Set(listAssignableColorTokens(nodes, edges).map((token) => token.id)), [nodes, edges]);
+	const tokenLookup = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
+	const branchTokenIds = useMemo(() => listBranchTokenIds(nodes, edges), [nodes, edges]);
+	const validation = useMemo<NodeValidationContext>(() => ({ colorTokenIds, tokenLookup, branchTokenIds }), [colorTokenIds, tokenLookup, branchTokenIds]);
 
 	useEffect(() => {
 		// Debounce so a drag doesn't hit localStorage on every pointer move.
@@ -1008,8 +1027,9 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 								isLocked={isLocked}
 								isDragging={item.id === draggedItemId}
 								swatchByNodeId={swatchByNodeId}
+								tokenNameByNodeId={tokenNameByNodeId}
 								variantSwatch={variantSwatchByNodeId.get(item.node.id)}
-								colorTokenIds={colorTokenIds}
+								validation={validation}
 								onSelect={onNodeSelect}
 								onHover={handleChipHover}
 								onReorder={onReorder}

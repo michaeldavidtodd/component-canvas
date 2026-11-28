@@ -26,7 +26,7 @@ import { ComponentNodeData, ComponentType } from "@/types/component";
 import { COMPONENT_TYPES, CONNECTION_TYPES, getComponentColor, getEdgeColor } from "@/lib/componentTypes";
 import { FIT_VIEW_OPTIONS, MIN_ZOOM, getBelowTreePlacement } from "@/lib/canvas";
 import { normalizeEdges } from "@/lib/edges";
-import { normalizeNodes } from "@/lib/nodes";
+import { normalizeDocument } from "@/lib/nodes";
 import { disposeCssImportWorker, runCssImport } from "@/lib/cssImportWorker";
 import type { NormalizedCssToken } from "@/lib/cssTokenNormalize";
 import { canAssignParent, getChildTypeOptions, getPrimaryParentId } from "@/lib/parentRules";
@@ -43,7 +43,7 @@ import { useProject } from "@/hooks/project-context";
 import { useUndoRedo } from "@/hooks/useUndoRedo";
 import { useKeyboardShortcuts, isEditableTarget, isModalOpen } from "@/hooks/useKeyboardShortcuts";
 import { useToast } from "@/hooks/use-toast";
-import { ColorThemeContext } from "@/hooks/color-theme-context";
+import { ColorThemesContext } from "@/hooks/color-theme-context";
 import { useNavigate } from "react-router-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
@@ -472,11 +472,10 @@ export const ComponentLibraryPlanner = ({
 			console.log("📋 Loading shared project data:", sharedProjectData);
 			const latestVersion = sharedProjectData.versions[0];
 			if (latestVersion) {
-				const sharedNodes = normalizeNodes(latestVersion.nodes as Node<ComponentNodeData>[]);
-				const sharedEdges = normalizeEdges(latestVersion.edges);
-				setNodes(sharedNodes);
-				setEdges(sharedEdges);
-				resetHistory({ nodes: sharedNodes, edges: sharedEdges });
+				const sharedDocument = normalizeDocument(latestVersion.nodes as Node<ComponentNodeData>[], latestVersion.edges);
+				setNodes(sharedDocument.nodes);
+				setEdges(sharedDocument.edges);
+				resetHistory(sharedDocument);
 			}
 			setIsProjectInitialized(true);
 		}
@@ -690,7 +689,8 @@ export const ComponentLibraryPlanner = ({
 				componentType: type,
 				description: "",
 				// Token children inherit the parent's token type so the panel opens on
-				// the same category; the kind follows the parent's literal/alias state.
+				// the same category; the kind follows from the parent (a group holds
+				// literals, a token extends the alias).
 				...(option.tokenKind ? { tokenKind: option.tokenKind, ...(parentData.tokenType ? { tokenType: parentData.tokenType } : {}) } : {}),
 			},
 		};
@@ -1111,11 +1111,10 @@ export const ComponentLibraryPlanner = ({
 	const handleProjectLoaded = useCallback(
 		(loadedNodes: Node[], loadedEdges: Edge[]) => {
 			console.log("📋 Loading project data:", { nodesCount: loadedNodes.length, edgesCount: loadedEdges.length });
-			const normalizedNodes = normalizeNodes(loadedNodes as Node<ComponentNodeData>[]);
-			const normalizedEdges = normalizeEdges(loadedEdges);
-			setNodes(normalizedNodes);
-			setEdges(normalizedEdges);
-			resetHistory({ nodes: normalizedNodes, edges: normalizedEdges });
+			const loadedDocument = normalizeDocument(loadedNodes as Node<ComponentNodeData>[], loadedEdges);
+			setNodes(loadedDocument.nodes);
+			setEdges(loadedDocument.edges);
+			resetHistory(loadedDocument);
 			// A new project starts a fresh below-tree row and abandons any draft.
 			belowTreeRowYRef.current = null;
 			setDraft(null);
@@ -1141,11 +1140,10 @@ export const ComponentLibraryPlanner = ({
 				const version = await loadVersion(versionId);
 				if (!version) return;
 
-				const versionNodes = normalizeNodes(version.nodes as Node<ComponentNodeData>[]);
-				const versionEdges = normalizeEdges(version.edges);
-				setNodes(versionNodes);
-				setEdges(versionEdges);
-				resetHistory({ nodes: versionNodes, edges: versionEdges });
+				const restoredDocument = normalizeDocument(version.nodes as Node<ComponentNodeData>[], version.edges);
+				setNodes(restoredDocument.nodes);
+				setEdges(restoredDocument.edges);
+				resetHistory(restoredDocument);
 				// Restoring replaces the canvas, so the remembered row no longer applies
 				// and any in-progress draft is abandoned.
 				belowTreeRowYRef.current = null;
@@ -1340,9 +1338,11 @@ export const ComponentLibraryPlanner = ({
 	// Position of the previewed version in the history list (newest first).
 	const previewVersionIndex = previewVersion ? versions.findIndex((version) => version.id === previewVersion.id) : -1;
 
-	// Normalize once per previewed version so the read-only grid doesn't rebuild
-	// its layout on every parent render.
-	const previewEdges = useMemo(() => (previewVersion ? normalizeEdges(previewVersion.edges) : []), [previewVersion]);
+	// Normalize once per previewed version so the read-only grid doesn't rebuild its
+	// layout on every parent render. A saved version predates the current token model
+	// as often as not, so it is previewed through the same migration the live
+	// document gets.
+	const previewDocument = useMemo(() => (previewVersion ? { ...previewVersion, ...normalizeDocument(previewVersion.nodes as Node<ComponentNodeData>[], previewVersion.edges) } : null), [previewVersion]);
 
 	// Step through history: -1 moves to a newer version, +1 to an older one.
 	const stepPreviewVersion = useCallback(
@@ -1508,12 +1508,12 @@ export const ComponentLibraryPlanner = ({
 
 					<div className="flex-1 min-w-0 relative">
 						{showVersionHistory ? (
-							previewVersion ? (
+							previewDocument ? (
 								<>
 									{viewMode === "tokens" ? (
 										<GridView
-											nodes={previewVersion.nodes as Node<ComponentNodeData>[]}
-											edges={previewEdges}
+											nodes={previewDocument.nodes}
+											edges={previewDocument.edges}
 											selectedNodeId={null}
 											onNodeSelect={() => {}}
 											onSwitchToCanvas={() => setViewMode("canvas")}
@@ -1528,8 +1528,8 @@ export const ComponentLibraryPlanner = ({
 										/>
 									) : viewMode === "palettes" ? (
 										<PaletteView
-											nodes={previewVersion.nodes as Node<ComponentNodeData>[]}
-											edges={previewEdges}
+											nodes={previewDocument.nodes}
+											edges={previewDocument.edges}
 											selectedNodeId={null}
 											onNodeSelect={() => {}}
 											onStartTailwind={() => {}}
@@ -1538,13 +1538,13 @@ export const ComponentLibraryPlanner = ({
 											readOnly
 										/>
 									) : (
-										<ColorThemeContext.Provider value={colorThemeId}>
-											<VersionPreview version={previewVersion} nodeTypes={nodeTypes} />
-										</ColorThemeContext.Provider>
+										<ColorThemesContext.Provider value={colorThemes}>
+											<VersionPreview version={previewDocument} nodeTypes={nodeTypes} />
+										</ColorThemesContext.Provider>
 									)}
 									{!isSharedView && !isMobile && !isUIHidden && (
 										<VersionPreviewDock
-											versionName={formatVersionName(previewVersion)}
+											versionName={formatVersionName(previewDocument)}
 											index={previewVersionIndex}
 											total={versions.length}
 											canGoNewer={previewVersionIndex > 0}
@@ -1571,9 +1571,9 @@ export const ComponentLibraryPlanner = ({
 								)}
 
 								{viewMode === "canvas" ? (
-									/* The theme travels through context because nodes render far from the
-									   control that picks it. */
-									<ColorThemeContext.Provider value={colorThemeId}>
+									/* The canvas draws every theme at once, so nodes read the plan's theme
+									   list through context rather than one selected theme. */
+									<ColorThemesContext.Provider value={colorThemes}>
 									<ReactFlow
 										nodes={canvasNodes}
 										edges={canvasEdges}
@@ -1621,7 +1621,7 @@ export const ComponentLibraryPlanner = ({
 										{/* Keyboard shortcuts */}
 										<KeyboardShortcuts enabled={!isSharedView && !isMobile && !isCanvasLocked && !showOnboarding} uiToggleEnabled={!isSharedView && !isMobile && !showOnboarding} onAddNode={addNode} onSave={handleManualSave} onOptimizeLayout={() => onLayout("TB")} onShowHistory={handleToggleVersionHistory} onUndo={undo} onRedo={redo} onToggleUI={() => setIsUIHidden((hidden) => !hidden)} />
 									</ReactFlow>
-									</ColorThemeContext.Provider>
+									</ColorThemesContext.Provider>
 								) : viewMode === "tokens" ? (
 									<GridView nodes={nodes as Node<ComponentNodeData>[]} edges={edges} selectedNodeId={selectedNode?.id ?? null} onNodeSelect={handleNodeSelect} onSwitchToCanvas={() => setViewMode("canvas")} isLocked={isCanvasLocked} onUndo={undo} onRedo={redo} onReorder={reorderNode} onDeleteEdge={deleteEdge} onReconnectEdge={reconnectEdge} onAddChild={handleStartChildDraft} visibleTypes={visibleTypes} revealNodeId={revealNodeId ?? undefined} onRevealComplete={handleRevealComplete} colorThemeId={colorThemeId} />
 								) : (

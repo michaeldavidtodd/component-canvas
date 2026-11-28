@@ -13,7 +13,7 @@ import { Check, ChevronsUpDown, FileText, Plus, Trash2, X } from "lucide-react";
 import { COMPONENT_TYPES, getComponentTypeMeta } from "@/lib/componentTypes";
 import { getAncestorChain, type TitleLayer } from "@/lib/nodeHierarchy";
 import { buildTokenLayout } from "@/lib/tokenLayout";
-import { getParentRule, isContainmentParent, isParentTypeAllowed, toggleParent, variantNeedsMainComponent } from "@/lib/parentRules";
+import { getParentRule, isParentTypeAllowed, toggleParent, variantNeedsMainComponent } from "@/lib/parentRules";
 import {
 	addVariantColor,
 	clearVariantColorOverride,
@@ -26,12 +26,13 @@ import {
 	VARIANT_COLOR_ROLE_OPTIONS,
 } from "@/lib/variantColors";
 import { DEFAULT_COLOR_THEME_ID, getColorThemeLabel, isDefaultColorTheme, listColorThemes } from "@/lib/colorThemes";
-import { buildTokenParentMap, resolveTokenColor } from "@/lib/tokenColors";
+import { buildTokenParentMap, getThemeLiteralId, getTokenPath, listBranchTokenIds } from "@/lib/semanticTokens";
+import { resolveTokenColor } from "@/lib/tokenColors";
 import { isPaletteSwatch } from "@/lib/colorPalettes";
 import { ColorTokenPicker } from "@/components/ColorTokenPicker";
 import { Card, CardContent } from "./ui/card";
 import { Field } from "./ui/field";
-import { getDefaultTokenFormat, getTokenFormatOptions, getTokenKindLabel, isAliasToken, isColorToken, isValidTokenValue, TOKEN_KIND_OPTIONS, toCssColor } from "@/lib/tokenValues";
+import { DEFAULT_TOKEN_KIND, getDefaultTokenFormat, getTokenFormatOptions, getTokenKindLabel, isColorToken, isSemanticToken, isValidTokenValue, TOKEN_KIND_OPTIONS, toCssColor } from "@/lib/tokenValues";
 
 interface PropertiesPanelProps {
 	selectedNode: Node<ComponentNodeData> | null;
@@ -83,13 +84,22 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 	// Themes are document-wide: the built-ins plus anything this project plans in.
 	const colorThemes = useMemo(() => listColorThemes(nodes.map((node) => node.data)), [nodes]);
 	const nodeLookup = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
-	// Tokens resolve through their edge in the default theme, so the edge is what a
-	// theme value row shows for that theme. A draft has none yet.
-	const tokenParentMap = useMemo(() => (selectedNode && !draft && selectedNode.data.componentType === "token" ? buildTokenParentMap(edges) : null), [selectedNode, edges, draft]);
-	const tokenParentId = tokenParentMap && selectedNode ? tokenParentMap.get(selectedNode.id) : undefined;
-	// What the token resolves to, which is how an alias without a type of its own
-	// still counts as a color.
-	const tokenResolvedType = useMemo(() => (tokenParentMap && selectedNode ? resolveTokenColor(selectedNode.id, nodeLookup, tokenParentMap)?.tokenType : undefined), [tokenParentMap, selectedNode, nodeLookup]);
+	// Every token's alias, resolved once so the alias field, the parent picker, and
+	// the canvas all show the same name.
+	const tokenPathById = useMemo(() => {
+		const parentIdByNodeId = buildTokenParentMap(edges);
+		const paths = new Map<string, string>();
+		for (const node of nodes) {
+			if (node.data.componentType === "token") paths.set(node.id, getTokenPath(node.id, nodeLookup, parentIdByNodeId));
+		}
+		return paths;
+	}, [nodes, edges, nodeLookup]);
+	// Segments with segments beneath them name a branch of the alias instead of a
+	// value, so their values live on the leaves.
+	const branchTokenIds = useMemo(() => listBranchTokenIds(nodes, edges), [nodes, edges]);
+	// What the token resolves to, which is how a semantic alias that declares no
+	// type of its own still counts as a color.
+	const tokenResolvedType = useMemo(() => (selectedNode && selectedNode.data.componentType === "token" ? resolveTokenColor(selectedNode.id, nodeLookup)?.tokenType : undefined), [selectedNode, nodeLookup]);
 
 	// The structured map is needed to order the picker and to choose which parent
 	// to show when the picker is closed. Compute it when either is needed.
@@ -254,13 +264,11 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 	};
 
 	const handleTokenTypeChange = (value: TokenType) => {
-		const isAlias = isAliasToken(selectedNode.data.tokenKind);
 		onUpdateNode(selectedNode.id, {
 			tokenType: value,
 			tokenSubType: undefined, // Reset sub-type when main type changes
-			tokenKind: selectedNode.data.tokenKind ?? "literal",
 			tokenValue: undefined, // Value notation changes with the type
-			tokenFormat: isAlias ? undefined : getDefaultTokenFormat(value),
+			tokenFormat: getDefaultTokenFormat(value),
 		});
 	};
 
@@ -268,15 +276,17 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 		onUpdateNode(selectedNode.id, { tokenSubType: value });
 	};
 
+	// Switching kind switches what carries the meaning: a literal holds a value, a
+	// semantic token holds a name and maps that alias to a literal per theme. Each
+	// kind's fields are cleared so neither leaves a stale value behind.
 	const handleTokenKindChange = (value: TokenKind) => {
-		const isAlias = isAliasToken(value);
+		const semantic = isSemanticToken(value);
 		onUpdateNode(selectedNode.id, {
 			tokenKind: value,
-			// Keep the model honest: aliases have no value/unit, literals have no alias name.
-			tokenValue: isAlias ? undefined : selectedNode.data.tokenValue,
-			tokenFormat: isAlias ? undefined : selectedNode.data.tokenFormat,
-			// The alias is the name, so carry the current name over when switching to alias.
-			tokenAlias: isAlias ? selectedNode.data.tokenAlias || selectedNode.data.label : undefined,
+			tokenValue: semantic ? undefined : selectedNode.data.tokenValue,
+			tokenFormat: semantic ? undefined : selectedNode.data.tokenFormat,
+			tokenThemeLiterals: semantic ? selectedNode.data.tokenThemeLiterals : undefined,
+			tokenSegment: semantic ? selectedNode.data.tokenSegment || selectedNode.data.label : undefined,
 		});
 	};
 
@@ -288,9 +298,9 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 		onUpdateNode(selectedNode.id, { tokenValue: value, tokenFormat });
 	};
 
-	const handleTokenAliasChange = (value: string) => {
-		// The alias is the component name for alias tokens, so keep both in sync.
-		onUpdateNode(selectedNode.id, { tokenAlias: value, label: value });
+	const handleTokenSegmentChange = (value: string) => {
+		// The segment is what the token is called, so keep both in sync.
+		onUpdateNode(selectedNode.id, { tokenSegment: value, label: value });
 	};
 
 	// Variant colors travel as one list on the node, so every edit rewrites it.
@@ -314,29 +324,13 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 		onUpdateNode(selectedNode.id, { variantColors: removeVariantColor(variantColors, index) });
 	};
 
-	// A color alias resolves to a literal per theme. The default theme's literal is
-	// the token's parent edge, so editing it re-parents the token; the other themes
-	// are stored on the node, which leaves the canvas edge meaningful.
+	// A semantic token maps its alias to one literal per theme, so each row writes
+	// that theme's entry and an untouched theme keeps following the default.
 	const handleThemeLiteralChange = (themeId: string, literalId: string) => {
-		const containmentParentIds = currentParents.filter(isContainmentParent).map((parent) => parent.id);
-
-		if (isDefaultColorTheme(themeId)) {
-			onSetParents(selectedNode.id, [...containmentParentIds, literalId]);
-			return;
-		}
-
 		onUpdateNode(selectedNode.id, { tokenThemeLiterals: { ...selectedNode.data.tokenThemeLiterals, [themeId]: literalId } });
 	};
 
 	const handleClearThemeLiteral = (themeId: string) => {
-		if (isDefaultColorTheme(themeId)) {
-			onSetParents(
-				selectedNode.id,
-				currentParents.filter(isContainmentParent).map((parent) => parent.id),
-			);
-			return;
-		}
-
 		const next = { ...selectedNode.data.tokenThemeLiterals };
 		delete next[themeId];
 		onUpdateNode(selectedNode.id, { tokenThemeLiterals: Object.keys(next).length > 0 ? next : undefined });
@@ -385,10 +379,11 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 
 	// Resolved value notation for the currently selected token type
 	const tokenType = selectedNode.data.tokenType;
-	const tokenKind = selectedNode.data.tokenKind ?? "literal";
-	const tokenIsAlias = isAliasToken(tokenKind);
-	// Alias tokens use the alias as their name, so the separate name field is hidden.
-	const usesAliasAsName = selectedNode.data.componentType === "token" && tokenIsAlias;
+	const tokenKind = selectedNode.data.tokenKind ?? DEFAULT_TOKEN_KIND;
+	const isTokenNode = selectedNode.data.componentType === "token";
+	const tokenIsSemantic = isSemanticToken(tokenKind);
+	// A semantic token is named by its segments, so the separate name field is hidden.
+	const usesSegmentAsName = isTokenNode && tokenIsSemantic;
 	const tokenKindOption = TOKEN_KIND_OPTIONS.find((option) => option.value === tokenKind);
 	const tokenFormat = selectedNode.data.tokenFormat || (tokenType ? getDefaultTokenFormat(tokenType) : undefined);
 	const tokenFormatOptions = getTokenFormatOptions(tokenType);
@@ -407,14 +402,16 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 	// Roles are defined once, for the default theme; every other theme inherits them.
 	const baseVariantColors = getBaseVariantColors(variantColors);
 
-	// A color alias binds one literal per theme. Any other token type is the same in
-	// every theme, so the field only appears where a theme can change the value. A
-	// draft has no edges yet, so it assigns its default literal through the parent
-	// picker instead.
-	const showsThemeValues = !draft && selectedNode.data.componentType === "token" && tokenIsAlias && (isColorToken(tokenType) || isColorToken(tokenResolvedType));
-	// A palette cell is a definition, so it stays a literal. An alias is what names
-	// a role and points at one of these, which is the other direction.
-	const isPaletteLiteralSwatch = selectedNode.data.componentType === "token" && isPaletteSwatch(selectedNode.data) && !tokenIsAlias;
+	// A semantic token's name is its chain of segments. A segment with children is
+	// a branch of the alias rather than an alias itself, so it holds no values.
+	const tokenPath = tokenPathById.get(selectedNode.id) ?? selectedNode.data.label;
+	const tokenIsBranch = branchTokenIds.has(selectedNode.id);
+	// Only a leaf maps to literals. Any other token type is the same in every theme,
+	// so the rows only appear where a theme can change what the alias resolves to.
+	const showsThemeValues = !draft && isTokenNode && tokenIsSemantic && !tokenIsBranch && (isColorToken(tokenType) || isColorToken(tokenResolvedType) || !tokenType);
+	// A palette cell is a definition, so it stays a literal. A semantic token is what
+	// maps one per theme, which is the other direction.
+	const isPaletteLiteralSwatch = isTokenNode && isPaletteSwatch(selectedNode.data);
 	const themeLiterals = selectedNode.data.tokenThemeLiterals ?? {};
 	const defaultThemeLabel = getColorThemeLabel(DEFAULT_COLOR_THEME_ID);
 
@@ -426,7 +423,7 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 			</div>
 
 			<CardContent className="flex flex-col gap-4 p-4 overflow-auto border rounded-2xl">
-				{!usesAliasAsName && (
+					{!usesSegmentAsName && (
 					<Field>
 						<Label htmlFor="component-name">Component Name</Label>
 						<Input id="component-name" value={selectedNode.data.label} onChange={(e) => handleLabelChange(e.target.value)} placeholder="Enter component name" className="mt-1" />
@@ -495,8 +492,8 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 															const ancestors = ancestorsById.get(node.id) ?? [];
 															const ancestorLabels = ancestors.map((layer) => layer.label).join(" ");
 															const isToken = node.data.componentType === "token";
-															const isAlias = isToken && isAliasToken(node.data.tokenKind);
-															const displayName = isAlias && node.data.tokenAlias ? node.data.tokenAlias : node.data.label;
+															const isSemantic = isToken && isSemanticToken(node.data.tokenKind);
+															const displayName = isToken ? (tokenPathById.get(node.id) ?? node.data.label) : node.data.label;
 															const tokenKindLabel = isToken ? getTokenKindLabel(node.data.tokenKind) : null;
 															const searchPrefix = [tokenKindLabel, ancestorLabels].filter(Boolean).join(" ");
 															const isSelected = currentParents.some((parent) => parent.id === node.id);
@@ -516,7 +513,7 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 																				<span className="px-1">/</span>
 																			</span>
 																		))}
-																		<span>{displayName}</span>
+																		<span className={isSemantic ? "font-mono" : undefined}>{displayName}</span>
 																	</span>
 																	{isSelected && <Check className="ml-auto size-4 shrink-0" />}
 																</CommandItem>
@@ -625,7 +622,7 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 								);
 							})}
 						</div>
-						<p className="text-xs text-muted-foreground">Each role maps to a color token; prefer aliases over literals. A theme follows the default theme's token until it sets its own.</p>
+						<p className="text-xs text-muted-foreground">Each role maps to a color token; prefer a semantic alias over a literal. A theme follows the default theme's token until it sets its own.</p>
 					</Field>
 				)}
 
@@ -643,89 +640,51 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 				{selectedNode.data.componentType === "token" && (
 					<div>
 						<Field>
-							<Label htmlFor="token-type" className="text-sm font-medium">
-								Token Type
-							</Label>
-							<Select value={selectedNode.data.tokenType || ""} onValueChange={handleTokenTypeChange}>
-								<SelectTrigger className="mt-1">
-									<SelectValue placeholder="Select token type" />
-								</SelectTrigger>
-								<SelectContent>
-									{tokenTypeOptions.map((option) => (
-										<SelectItem key={option.value} value={option.value}>
-											{option.label}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
+							<Label className="text-sm font-medium">Token Kind</Label>
+							{isPaletteLiteralSwatch ? (
+								<div className="mt-1 rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">Palette swatches are literals. A semantic token is what maps one per theme.</div>
+							) : (
+								<>
+									<ToggleGroup
+										type="single"
+										value={tokenKind}
+										onValueChange={(value) => {
+											if (value) handleTokenKindChange(value as TokenKind);
+										}}
+										className="w-[calc(100%-0.5rem)]! mx-1 mt-1 p-1 bg-background border rounded-full "
+									>
+										{TOKEN_KIND_OPTIONS.map((option) => (
+											<ToggleGroupItem key={option.value} value={option.value} size="sm" className="flex-1">
+												{option.label}
+											</ToggleGroupItem>
+										))}
+									</ToggleGroup>
+									{tokenKindOption && <p className="py-1 text-xs text-muted-foreground">{tokenKindOption.description}</p>}
+								</>
+							)}
 						</Field>
 
-						{selectedNode.data.tokenType && getTokenSubTypeOptions(selectedNode.data.tokenType).length > 0 && (
+						{tokenIsSemantic ? (
 							<>
+								{/* A segment is one name; the alias is every segment above it joined onto
+								    this one, so the tree is what spells the name. */}
 								<div className="w-0.5 h-6 mx-auto bg-secondary" />
 								<Field>
-									<Label htmlFor="token-subtype" className="text-sm font-medium text-muted-foreground">
-										{selectedNode.data.tokenType === "spacing" ? "Spacing Type" : selectedNode.data.tokenType === "size" ? "Size Type" : "Subtype"}
+									<Label htmlFor="token-segment" className="text-sm font-medium text-muted-foreground">
+										Segment
 									</Label>
-									<Select value={selectedNode.data.tokenSubType || ""} onValueChange={handleTokenSubTypeChange}>
-										<SelectTrigger className="mt-1">
-											<SelectValue placeholder="Select subtype" />
-										</SelectTrigger>
-										<SelectContent>
-											{getTokenSubTypeOptions(selectedNode.data.tokenType).map((option) => (
-												<SelectItem key={option.value} value={option.value}>
-													{option.label}
-												</SelectItem>
-											))}
-										</SelectContent>
-									</Select>
+									<Input id="token-segment" value={selectedNode.data.tokenSegment ?? selectedNode.data.label} onChange={(e) => handleTokenSegmentChange(e.target.value)} placeholder="foreground" className="mt-1 font-mono" />
+									<p className="text-xs text-muted-foreground">One name in the alias. A parent segment chains onto the front of it.</p>
 								</Field>
-							</>
-						)}
 
-						{tokenType && (
-							<>
-								<div className="w-0.5 h-6 mx-auto bg-secondary" />
 								<Field>
-									<Label className="text-sm font-medium text-muted-foreground">Token Kind</Label>
-									{isPaletteLiteralSwatch ? (
-										<div className="mt-1 rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">Palette swatches are literals. An alias is what points at one.</div>
-									) : (
-										<>
-											<ToggleGroup
-												type="single"
-												value={tokenKind}
-												onValueChange={(value) => {
-													if (value) handleTokenKindChange(value as TokenKind);
-												}}
-												className="w-[calc(100%-0.5rem)]! mx-1 mt-1 p-1 bg-background border rounded-full "
-											>
-												{TOKEN_KIND_OPTIONS.map((option) => (
-													<ToggleGroupItem key={option.value} value={option.value} size="sm" className="flex-1">
-														{option.label}
-													</ToggleGroupItem>
-												))}
-											</ToggleGroup>
-											{tokenKindOption && <p className="py-1 text-xs text-muted-foreground">{tokenKindOption.description}</p>}
-										</>
-									)}
-								</Field>
-							</>
-						)}
-
-						{tokenIsAlias && (
-							<>
-								<div className="w-0.5 h-6 mx-auto bg-secondary" />
-								<Field>
-									<Label htmlFor="token-alias" className="text-sm font-medium text-muted-foreground">
-										Component Name
-									</Label>
-									<Input id="token-alias" value={selectedNode.data.tokenAlias || ""} onChange={(e) => handleTokenAliasChange(e.target.value)} placeholder="color.brand.primary" className="font-mono" />
-									<p className="text-xs text-muted-foreground">Alias tokens are named after the token they reference</p>
+									<Label className="text-sm font-medium text-muted-foreground">Alias</Label>
+									<div className="mt-1 truncate rounded-xl border border-border bg-muted/40 px-3 py-2 font-mono text-sm text-foreground">{tokenPath}</div>
+									<p className="text-xs text-muted-foreground">{tokenIsBranch ? "Values live on the leaves beneath this segment." : "The full name a variant role maps to."}</p>
 								</Field>
 
-								{/* A color alias resolves to one literal per theme, so the same name can
-								    follow the light value and the dark one. */}
+								{/* One alias, one literal per theme, so the same name can follow the light
+								    and the dark value without a second mapping. */}
 								{showsThemeValues && (
 									<>
 										<div className="w-0.5 h-6 mx-auto bg-secondary" />
@@ -737,7 +696,7 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 													const ownLiteralId = themeLiterals[theme.id];
 													// A theme without its own literal follows the default one, so that
 													// is what the row shows — quietly, because it isn't stored here.
-													const literalId = isDefault ? (tokenParentId ?? "") : (ownLiteralId ?? tokenParentId ?? "");
+													const literalId = ownLiteralId ?? (isDefault ? "" : (getThemeLiteralId(selectedNode.data, theme.id) ?? ""));
 
 													return (
 														<div key={theme.id} className="flex flex-col gap-1.5 pt-1.5 pb-2 first:pt-0.5">
@@ -759,7 +718,51 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 													);
 												})}
 											</div>
-											<p className="text-xs text-muted-foreground">Each theme resolves the alias to a token literal. The default theme is the token this alias points at on the canvas.</p>
+											<p className="text-xs text-muted-foreground">Each theme maps this alias to a literal. A theme without its own follows {defaultThemeLabel}.</p>
+										</Field>
+									</>
+								)}
+							</>
+						) : (
+							<>
+								<div className="w-0.5 h-6 mx-auto bg-secondary" />
+								<Field>
+									<Label htmlFor="token-type" className="text-sm font-medium">
+										Token Type
+									</Label>
+									<Select value={selectedNode.data.tokenType || ""} onValueChange={handleTokenTypeChange}>
+										<SelectTrigger className="mt-1">
+											<SelectValue placeholder="Select token type" />
+										</SelectTrigger>
+										<SelectContent>
+											{tokenTypeOptions.map((option) => (
+												<SelectItem key={option.value} value={option.value}>
+													{option.label}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								</Field>
+
+								{selectedNode.data.tokenType && getTokenSubTypeOptions(selectedNode.data.tokenType).length > 0 && (
+									<>
+										<div className="w-0.5 h-6 mx-auto bg-secondary" />
+										<Field>
+											<Label htmlFor="token-subtype" className="text-sm font-medium text-muted-foreground">
+												{selectedNode.data.tokenType === "spacing" ? "Spacing Type" : selectedNode.data.tokenType === "size" ? "Size Type" : "Subtype"}
+											</Label>
+											<Select value={selectedNode.data.tokenSubType || ""} onValueChange={handleTokenSubTypeChange}>
+												<SelectTrigger className="mt-1">
+													<SelectValue placeholder="Select subtype" />
+												</SelectTrigger>
+												<SelectContent>
+													{getTokenSubTypeOptions(selectedNode.data.tokenType).map((option) => (
+														<SelectItem key={option.value} value={option.value}>
+															{option.label}
+														</SelectItem>
+													))}
+												</SelectContent>
+											</Select>
 										</Field>
 									</>
 								)}
@@ -793,7 +796,7 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 							</>
 						)}
 
-						{!tokenIsAlias && tokenType && (
+						{!tokenIsSemantic && tokenType && (
 							<>
 								<div className="w-0.5 h-6 mx-auto bg-secondary" />
 								<div className="flex flex-row">

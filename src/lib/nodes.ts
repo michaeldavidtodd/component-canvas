@@ -1,4 +1,8 @@
-import { Node } from "@xyflow/react";
+import { Node, Edge } from "@xyflow/react";
+
+import type { ComponentNodeData } from "@/types/component";
+import { normalizeEdges } from "@/lib/edges";
+import { migrateTokenModel } from "@/lib/tokenModelMigration";
 
 /**
  * React Flow caches each node's rendered size in `measured` and uses that cache
@@ -32,3 +36,15 @@ export const normalizeNodes = <N extends Node>(nodes: N[]): N[] =>
 
 		return normalized as N;
 	});
+
+/**
+ * Prepare a saved document for the canvas: drop React Flow's cached state, give
+ * edges their rendered shape, and bring the token model up to date.
+ *
+ * Every load path goes through here, so a project saved under an older model is
+ * repaired once on open instead of drifting into an invalid state.
+ */
+export const normalizeDocument = (nodes: Node<ComponentNodeData>[], edges: Edge[]): { nodes: Node<ComponentNodeData>[]; edges: Edge[] } => {
+	const migrated = migrateTokenModel({ nodes, edges });
+	return { nodes: normalizeNodes(migrated.nodes), edges: normalizeEdges(migrated.edges) };
+};

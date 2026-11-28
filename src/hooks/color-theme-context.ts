@@ -1,15 +1,18 @@
 import { createContext, useContext } from "react";
 
-import { DEFAULT_COLOR_THEME_ID } from "@/lib/colorThemes";
+import { DEFAULT_COLOR_THEMES, type ColorTheme } from "@/lib/colorThemes";
 
 /**
- * The color theme the canvas and the structured map resolve tokens in.
+ * The themes the canvas resolves tokens in.
  *
- * Nodes render far from the controls that pick the theme, so it travels through
- * context instead of node data: which theme is being previewed is a view
- * preference, not part of the plan. Defaults to the default theme, so a canvas
- * rendered outside the workspace (the landing demo) still resolves colors.
+ * The canvas shows every theme a plan carries at once, so a node needs the theme
+ * list rather than one selection, and it renders far from where that list is
+ * computed. The structured map is different: a chip has room for one swatch, so
+ * it previews one theme and takes it as a prop.
+ *
+ * Defaults to the built-in themes, so a canvas rendered outside the workspace
+ * (the landing demo) still resolves colors.
  */
-export const ColorThemeContext = createContext<string>(DEFAULT_COLOR_THEME_ID);
+export const ColorThemesContext = createContext<readonly ColorTheme[]>(DEFAULT_COLOR_THEMES);
 
-export const useColorTheme = (): string => useContext(ColorThemeContext);
+export const useColorThemes = (): readonly ColorTheme[] => useContext(ColorThemesContext);

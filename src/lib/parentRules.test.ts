@@ -28,9 +28,9 @@ describe("getParentRule", () => {
 		expect(getParentRule(node("main", "main-component").data).maxTotal).toBe(0);
 	});
 
-	it("treats alias tokens differently from literal tokens", () => {
-		expect(getParentRule(node("alias", "token", "alias").data).maxTotal).toBe(1);
-		expect(getParentRule(node("literal", "token", "literal").data).maxTotal).toBe(Infinity);
+	it("gives a semantic token a parent slot and a literal none", () => {
+		expect(getParentRule(node("alias", "token", "semantic").data).allowed).toEqual({ token: 1, group: 1 });
+		expect(getParentRule(node("literal", "token", "literal").data).allowed).toEqual({ group: 1 });
 	});
 });
 
@@ -57,15 +57,21 @@ describe("canAssignParent", () => {
 		expect(canAssignParent(node("sub", "sub-component"), node("variant", "variant"), [main]).allowed).toBe(false);
 	});
 
-	it("allows a token alias only one token parent", () => {
-		const first = node("t1", "token", "literal");
-		expect(canAssignParent(node("alias", "token", "alias"), first, []).allowed).toBe(true);
-		expect(canAssignParent(node("alias", "token", "alias"), node("t2", "token", "literal"), [first]).allowed).toBe(false);
+	it("allows a semantic token only one segment parent", () => {
+		const first = node("t1", "token", "semantic");
+		expect(canAssignParent(node("alias", "token", "semantic"), first, []).allowed).toBe(true);
+		expect(canAssignParent(node("alias", "token", "semantic"), node("t2", "token", "semantic"), [first]).allowed).toBe(false);
 	});
 
-	it("allows a token literal several token parents", () => {
-		const first = node("t1", "token", "literal");
-		expect(canAssignParent(node("t2", "token", "literal"), node("t3", "token", "alias"), [first]).allowed).toBe(true);
+	it("keeps a literal token out of the segment chain", () => {
+		// A literal is a value nobody points at: a semantic token maps to it per
+		// theme instead of chaining onto it.
+		expect(canAssignParent(node("literal", "token", "literal"), node("t1", "token", "semantic"), []).allowed).toBe(false);
+		expect(canAssignParent(node("literal", "token", "literal"), node("t1", "token", "literal"), []).allowed).toBe(false);
+	});
+
+	it("rejects a literal parent for a semantic token", () => {
+		expect(canAssignParent(node("alias", "token", "semantic"), node("t1", "token", "literal"), []).allowed).toBe(false);
 	});
 
 	it("keeps tokens away from component parents", () => {
@@ -75,9 +81,9 @@ describe("canAssignParent", () => {
 
 	it("lets the import group contain a token without using its reference slots", () => {
 		const group = node("group", "group");
-		const alias = node("alias", "token", "alias");
+		const alias = node("alias", "token", "semantic");
 		expect(canAssignParent(alias, group, []).allowed).toBe(true);
-		expect(canAssignParent(alias, node("t1", "token", "literal"), [group]).allowed).toBe(true);
+		expect(canAssignParent(alias, node("t1", "token", "semantic"), [group]).allowed).toBe(true);
 	});
 
 	it("rejects a parent for a group", () => {
@@ -99,8 +105,16 @@ describe("isParentTypeAllowed", () => {
 		expect(isParentTypeAllowed(node("variant", "variant"), node("token", "token", "literal"))).toBe(false);
 	});
 
-	it("accepts a token parent for a token", () => {
-		expect(isParentTypeAllowed(node("alias", "token", "alias"), node("literal", "token", "literal"))).toBe(true);
+	it("accepts a segment parent for a semantic token", () => {
+		expect(isParentTypeAllowed(node("alias", "token", "semantic"), node("parent", "token", "semantic"))).toBe(true);
+	});
+
+	it("rejects a literal parent for a semantic token", () => {
+		expect(isParentTypeAllowed(node("alias", "token", "semantic"), node("value", "token", "literal"))).toBe(false);
+	});
+
+	it("rejects a token parent for a literal token", () => {
+		expect(isParentTypeAllowed(node("literal", "token", "literal"), node("parent", "token", "semantic"))).toBe(false);
 	});
 
 	it("rejects a variant parent for a token", () => {
@@ -115,8 +129,14 @@ describe("getChildTypeOptions", () => {
 		expect(variant?.requiresMainComponent).toBe(false);
 	});
 
-	it("defaults a token child beneath a token alias to a literal", () => {
-		const token = getChildTypeOptions(node("alias", "token", "alias")).find((option) => option.type === "token");
+	it("defaults a token child beneath a token to a segment", () => {
+		const token = getChildTypeOptions(node("alias", "token", "semantic")).find((option) => option.type === "token");
+		expect(token?.tokenKind).toBe("semantic");
+		expect(token?.allowed).toBe(true);
+	});
+
+	it("defaults a token child beneath a group to a literal", () => {
+		const token = getChildTypeOptions(node("group", "group")).find((option) => option.type === "token");
 		expect(token?.tokenKind).toBe("literal");
 		expect(token?.allowed).toBe(true);
 	});
@@ -129,17 +149,16 @@ describe("getChildTypeOptions", () => {
 });
 
 describe("getChildDraft", () => {
-	it("creates an alias token beneath a token literal", () => {
-		const draft = getChildDraft(node("literal", "token", "literal"));
+	it("creates a segment beneath a semantic token", () => {
+		const draft = getChildDraft(node("alias", "token", "semantic"));
 		expect(draft.type).toBe("token");
 		expect(draft.allowed).toBe(true);
 		expect(draft.requiresMainComponent).toBe(false);
 	});
 
-	it("creates a literal token beneath a token alias", () => {
-		const draft = getChildDraft(node("alias", "token", "alias"));
-		expect(draft.type).toBe("token");
-		expect(draft.allowed).toBe(true);
+	it("refuses a child beneath a literal token", () => {
+		// Nothing hangs beneath a value; a semantic token maps to it instead.
+		expect(getChildDraft(node("literal", "token", "literal")).allowed).toBe(false);
 	});
 
 	it("creates a variant beneath a main component", () => {
@@ -181,23 +200,26 @@ describe("toggleParent", () => {
 		expect(toggleParent(node("variant", "variant"), main, [main])).toEqual([]);
 	});
 
-	it("appends a second token parent to a literal token", () => {
-		const first = node("t1", "token", "literal");
-		const second = node("t2", "token", "literal");
-		expect(toggleParent(node("alias", "token", "alias"), second, [first])).toEqual([second]);
-		expect(toggleParent(node("literal", "token", "literal"), second, [first])).toEqual([first, second]);
+	it("keeps one segment parent, so a new segment replaces the old one", () => {
+		const first = node("t1", "token", "semantic");
+		const second = node("t2", "token", "semantic");
+		expect(toggleParent(node("alias", "token", "semantic"), second, [first])).toEqual([second]);
+	});
+
+	it("leaves a literal's parents untouched when a token is picked", () => {
+		expect(toggleParent(node("literal", "token", "literal"), node("t1", "token", "semantic"), [])).toEqual([]);
 	});
 
 	it("keeps the container a node was imported into", () => {
 		const group = node("group", "group");
-		const token = node("t1", "token", "literal");
-		expect(toggleParent(node("alias", "token", "alias"), token, [group])).toEqual([group, token]);
+		const token = node("t1", "token", "semantic");
+		expect(toggleParent(node("alias", "token", "semantic"), token, [group])).toEqual([group, token]);
 	});
 
 	it("adds a container without dropping the reference parent", () => {
 		const group = node("group", "group");
-		const token = node("t1", "token", "literal");
-		expect(toggleParent(node("alias", "token", "alias"), group, [token])).toEqual([token, group]);
+		const token = node("t1", "token", "semantic");
+		expect(toggleParent(node("alias", "token", "semantic"), group, [token])).toEqual([token, group]);
 	});
 
 	it("replaces the parent when the rule allows only one", () => {

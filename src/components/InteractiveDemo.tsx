@@ -123,10 +123,11 @@ const initialNodes: Node[] = [
 		data: {
 			label: "brand.primary",
 			componentType: "token" as ComponentType,
-			description: "Semantic alias that points at the brand color",
+			description: "Semantic alias that maps to the brand color",
 			tokenType: "color",
-			tokenKind: "alias",
-			tokenAlias: "brand.primary",
+			tokenKind: "semantic",
+			tokenSegment: "brand.primary",
+			tokenThemeLiterals: { light: "primary-color" },
 		},
 	},
 	{
@@ -224,15 +225,7 @@ const initialEdges: Edge[] = [
 		target: "button-instance-2",
 		type: "default",
 		style: { stroke: "hsl(216 8% 45%)", strokeWidth: 2 },
-	},
-	// Token hierarchy: a literal token and the alias that references it
-	{
-		id: "e4",
-		source: "primary-color",
-		target: "brand-blue",
-		type: "default",
-		style: { stroke: "hsl(45 100% 68%)", strokeWidth: 2 },
-	},
+		},
 ];
 
 const nodeTypes = {

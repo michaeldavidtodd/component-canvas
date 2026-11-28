@@ -4,7 +4,9 @@ import type { Edge, Node } from "@xyflow/react";
 import type { ComponentNodeData } from "@/types/component";
 import type { NormalizedCssToken } from "@/lib/cssTokenNormalize";
 import { getEdgeColor } from "@/lib/connectionTypes";
-import { getScopePrefix, getTokenIdentityKey } from "@/lib/tokenScope";
+import { DEFAULT_COLOR_THEME_ID, getColorThemeLabel } from "@/lib/colorThemes";
+import { isSemanticToken } from "@/lib/tokenValues";
+import { getVariableIdentityKey } from "@/lib/tokenScope";
 
 const TOKEN_NODE_WIDTH = 200;
 const TOKEN_NODE_HEIGHT = 60;
@@ -46,22 +48,31 @@ const buildDescription = (token: NormalizedCssToken): string => {
 	return lines.join("\n");
 };
 
-/** Convert a normalized CSS variable into the app's token node data. */
-const buildTokenData = (token: NormalizedCssToken, label: string, source: string): ComponentNodeData => ({
-	label,
-	componentType: "token",
-	description: buildDescription(token),
-	tokenKind: token.tokenKind,
-	tokenType: token.tokenType,
-	tokenSubType: token.tokenSubType,
-	tokenValue: token.tokenKind === "literal" ? token.tokenValue : undefined,
-	tokenFormat: token.tokenKind === "literal" ? token.tokenFormat : undefined,
-	tokenAlias: token.tokenKind === "alias" ? token.aliasOf : undefined,
-	tokenScope: token.scope,
-	tokenTheme: token.theme,
-	tokenSource: source,
-	tokenName: token.name,
-});
+/** Describe a consolidated variable by what it is declared to be in each theme. */
+const buildVariableDescription = (slots: ThemeSlot[]): string => {
+	const values = slots.map((slot) => `${getColorThemeLabel(slot.themeId)}: ${slot.token.raw} (${slot.token.scope})`);
+	const lines = [`CSS values: ${values.join("; ")}`];
+	const reasons = [...new Set(slots.flatMap((slot) => slot.token.reasons))];
+	if (reasons.length > 0) lines.push(`Status: ${slots[0].token.status} (${reasons.join("; ")})`);
+	return lines.join("\n");
+};
+
+/** One theme's declaration of a variable: a value, or a reference to one. */
+interface ThemeSlot {
+	themeId: string;
+	token: NormalizedCssToken;
+}
+
+/** The declaration that holds a value, once references have been followed. */
+interface ValueSource {
+	/** Variable whose declaration holds the value. */
+	variable: string;
+	themeId: string;
+	declaration: NormalizedCssToken;
+}
+
+/** The theme a CSS declaration applies in; an unscoped one belongs to the default theme. */
+const themeIdOf = (token: NormalizedCssToken): string => token.theme ?? DEFAULT_COLOR_THEME_ID;
 
 /** Place a new import group to the right of everything already on the canvas. */
 const findGroupPosition = (nodes: Node<ComponentNodeData>[]): { x: number; y: number } => {
@@ -99,245 +110,205 @@ const layoutGroup = (group: Node<ComponentNodeData>, members: Node<ComponentNode
 	return positions;
 };
 
-/** True when adding `from -> to` would close a cycle in the existing edges. */
-const createsCycle = (edges: Edge[], from: string, to: string): boolean => {
-	const adjacency = new Map<string, string[]>();
-	for (const edge of edges) {
-		const list = adjacency.get(edge.source) ?? [];
-		list.push(edge.target);
-		adjacency.set(edge.source, list);
-	}
-	const stack = [to];
-	const seen = new Set<string>();
-	while (stack.length > 0) {
-		const current = stack.pop() as string;
-		if (current === from) return true;
-		if (seen.has(current)) continue;
-		seen.add(current);
-		for (const next of adjacency.get(current) ?? []) stack.push(next);
-	}
-	return false;
-};
-
 /**
  * Merge parsed CSS variables into the canvas graph.
  *
- * Identity is `(source, scope, variable name)`, so re-importing the same file
- * updates tokens in place instead of duplicating them. Literal tokens hang off
- * the import group; alias tokens hang off the token they reference. Alias
- * chains are supported, and missing targets become placeholder literals so the
- * alias always has a parent.
+ * A variable is the unit, not a declaration: `--brand` declared in `:root` and
+ * again in `.dark` is one variable with a value per theme, so it becomes one
+ * semantic token whose alias maps each theme to its literal. A variable with a
+ * single value of its own stays a literal, because that is what it is.
+ *
+ * `var()` references are followed to the declaration holding the value, resolved
+ * in the theme they were declared in — so `.dark { --primary: var(--brand) }`
+ * picks up `--brand`'s dark value, not its light one. A reference the stylesheet
+ * never defines gets a placeholder literal so the alias still resolves, and a
+ * warning names it.
+ *
+ * Identity is `(source, variable)` for an alias and `(source, variable, theme)`
+ * for a literal, so re-importing the same file updates tokens in place.
  */
 export const buildCssImport = ({ source, tokens, nodes, edges }: CssImportOptions): CssImportResult => {
-	const warnings: string[] = [];
+	const warningSet = new Set<string>();
 	const existingGroup = nodes.find((node) => node.data.componentType === "group" && node.data.tokenSource === source);
 	const groupId = existingGroup?.id ?? `css-group-${Date.now()}`;
 	const groupPosition = existingGroup?.position ?? findGroupPosition(nodes);
-
 	const existingTokens = nodes.filter((node) => node.data.componentType === "token" && node.data.tokenSource === source);
-	const existingByIdentity = new Map<string, Node<ComponentNodeData>>();
-	for (const node of existingTokens) {
-		const identity = getTokenIdentityKey(source, node.data.tokenScope ?? "", node.data.tokenName ?? node.data.label);
-		existingByIdentity.set(identity, node);
+
+	// Group the declarations by variable before anything is built. A later
+	// declaration of the same theme wins, which is the file's own cascade.
+	const slotsByName = new Map<string, ThemeSlot[]>();
+	for (const token of [...tokens].sort((a, b) => a.sourceOrder - b.sourceOrder)) {
+		const slots = slotsByName.get(token.name) ?? [];
+		const slot: ThemeSlot = { themeId: themeIdOf(token), token };
+		const index = slots.findIndex((existing) => existing.themeId === slot.themeId);
+		if (index >= 0) slots[index] = slot;
+		else slots.push(slot);
+		slotsByName.set(token.name, slots);
 	}
 
-	// Count names across the existing group and the new import so duplicate
-	// names in different scopes get a readable prefix.
-	const nameCounts = new Map<string, number>();
+	/** The slot a variable fills for a theme, falling back to its default slot. */
+	const slotFor = (name: string, themeId: string): ThemeSlot | undefined => {
+		const slots = slotsByName.get(name);
+		if (!slots) return undefined;
+		return slots.find((slot) => slot.themeId === themeId) ?? slots.find((slot) => slot.themeId === DEFAULT_COLOR_THEME_ID);
+	};
+
+	/** The declaration that holds a slot's value, following references in the same theme. */
+	const sourceFor = (slot: ThemeSlot, seen = new Set<string>()): ValueSource | undefined => {
+		const key = `${getVariableIdentityKey(source, slot.token.name)}::${slot.themeId}`;
+		if (seen.has(key)) return undefined;
+		seen.add(key);
+
+		if (slot.token.tokenKind === "literal") return { variable: slot.token.name, themeId: slot.themeId, declaration: slot.token };
+
+		const target = slot.token.aliasOf ? slotFor(slot.token.aliasOf, slot.themeId) : undefined;
+		return target ? sourceFor(target, seen) : undefined;
+	};
+
+	/** What a saved node stands for, so a re-import can find it again. */
+	const nodeKey = (node: Node<ComponentNodeData>): string => {
+		const variable = getVariableIdentityKey(source, node.data.tokenName ?? node.data.label);
+		return isSemanticToken(node.data.tokenKind) ? `semantic:${variable}` : `literal:${variable}:${node.data.tokenTheme ?? DEFAULT_COLOR_THEME_ID}`;
+	};
+
+	/** Whether a saved node is the one that defines the default theme's value. */
+	const definesDefault = (node: Node<ComponentNodeData>): boolean =>
+		isSemanticToken(node.data.tokenKind) ? !!node.data.tokenThemeLiterals?.[DEFAULT_COLOR_THEME_ID] : (node.data.tokenTheme ?? DEFAULT_COLOR_THEME_ID) === DEFAULT_COLOR_THEME_ID;
+
+	const existingByKey = new Map<string, Node<ComponentNodeData>>();
 	for (const node of existingTokens) {
-		const name = node.data.tokenName ?? node.data.label;
-		nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
-	}
-	for (const token of tokens) nameCounts.set(token.name, (nameCounts.get(token.name) ?? 0) + 1);
-
-	const usedLabels = new Set(existingTokens.map((node) => node.data.label));
-	const labelByIdentity = new Map<string, string>();
-	const scopeByIdentity = new Map<string, string>();
-	const identityByName = new Map<string, string[]>();
-
-	for (const node of existingTokens) {
-		const name = node.data.tokenName ?? node.data.label;
-		const identity = getTokenIdentityKey(source, node.data.tokenScope ?? "", name);
-		scopeByIdentity.set(identity, node.data.tokenScope ?? "");
-		const list = identityByName.get(name) ?? [];
-		list.push(identity);
-		identityByName.set(name, list);
+		const key = nodeKey(node);
+		const current = existingByKey.get(key);
+		// Two saved nodes share a key when a group was imported before variables were
+		// consolidated (`primary` and `dark/primary`). Keep the default-theme one, so
+		// the merged token inherits the base entry.
+		if (!current || (!definesDefault(current) && definesDefault(node))) existingByKey.set(key, node);
 	}
 
-	for (const token of tokens) {
-		const identity = getTokenIdentityKey(source, token.scope, token.name);
-		scopeByIdentity.set(identity, token.scope);
-		const list = identityByName.get(token.name) ?? [];
-		list.push(identity);
-		identityByName.set(token.name, list);
-
-		const existing = existingByIdentity.get(identity);
-		if (existing) {
-			labelByIdentity.set(identity, existing.data.label);
-			continue;
-		}
-
-		const count = nameCounts.get(token.name) ?? 1;
-		const prefix = count > 1 ? getScopePrefix(token.scope, token.theme) : "";
-		let label = prefix ? `${prefix}/${token.name}` : token.name;
+	// Labels stay unique within the import and avoid tokens outside it. Group tokens
+	// are renamed freely: a re-import matches their identity, not their label.
+	const usedLabels = new Set(nodes.filter((node) => !existingTokens.includes(node)).map((node) => node.data.label));
+	const claimLabel = (base: string): string => {
+		let label = base;
 		let suffix = 2;
-		while (usedLabels.has(label)) label = `${prefix ? `${prefix}/` : ""}${token.name}-${suffix++}`;
+		while (usedLabels.has(label)) label = `${base}-${suffix++}`;
 		usedLabels.add(label);
-		labelByIdentity.set(identity, label);
-	}
+		return label;
+	};
 
-	// Build or update the token nodes. Existing nodes keep their id and position.
-	const tokenNodes: Node<ComponentNodeData>[] = [];
-	const tokenNodeByIdentity = new Map<string, Node<ComponentNodeData>>();
+	const builtByKey = new Map<string, Node<ComponentNodeData>>();
 	let updated = 0;
-	for (const token of tokens) {
-		const identity = getTokenIdentityKey(source, token.scope, token.name);
-		const existing = existingByIdentity.get(identity);
-		const label = labelByIdentity.get(identity) ?? token.name;
-		const data = buildTokenData(token, label, source);
-		if (existing) {
-			updated += 1;
-			const merged: Node<ComponentNodeData> = { ...existing, data: { ...existing.data, ...data } };
-			tokenNodes.push(merged);
-			tokenNodeByIdentity.set(identity, merged);
-		} else {
-			const node: Node<ComponentNodeData> = {
-				id: `css-token-${Date.now()}-${tokenNodes.length}`,
-				type: "component",
-				position: { x: 0, y: 0 },
-				data,
-			};
-			tokenNodes.push(node);
-			tokenNodeByIdentity.set(identity, node);
-		}
-	}
 
-	// Resolve alias targets, preferring the same scope.
-	const resolveAliasTarget = (token: NormalizedCssToken): string | undefined => {
-		if (!token.aliasOf) return undefined;
-		const candidates = identityByName.get(token.aliasOf);
-		if (!candidates || candidates.length === 0) return undefined;
-		const sameScope = candidates.find((identity) => scopeByIdentity.get(identity) === token.scope);
-		return sameScope ?? candidates[0];
+	/** The node for a key, reusing the saved one so a re-import keeps its id. */
+	const nodeFor = (key: string, makeData: () => ComponentNodeData): Node<ComponentNodeData> => {
+		const cached = builtByKey.get(key);
+		if (cached) return cached;
+
+		const existing = existingByKey.get(key);
+		const data = makeData();
+		const node: Node<ComponentNodeData> = existing
+			? { ...existing, data: { ...existing.data, ...data } }
+			: { id: `css-token-${Date.now()}-${builtByKey.size}`, type: "component", position: { x: 0, y: 0 }, data };
+		if (existing) updated += 1;
+
+		builtByKey.set(key, node);
+		return node;
 	};
 
-	const nodeIdByIdentity = new Map<string, string>();
-	for (const node of existingTokens) {
-		const identity = getTokenIdentityKey(source, node.data.tokenScope ?? "", node.data.tokenName ?? node.data.label);
-		nodeIdByIdentity.set(identity, node.id);
-	}
-	for (const [identity, node] of tokenNodeByIdentity) nodeIdByIdentity.set(identity, node.id);
+	// One literal node per declaration that holds a value. Its label names the theme
+	// when its variable has a value per theme, so the map stays readable.
+	const literalNodeFor = (value: ValueSource): Node<ComponentNodeData> =>
+		nodeFor(`literal:${getVariableIdentityKey(source, value.variable)}:${value.themeId}`, () => {
+			const perTheme = (slotsByName.get(value.variable)?.length ?? 1) > 1;
+			const { declaration } = value;
+			return {
+				label: claimLabel(perTheme ? `${value.variable} (${getColorThemeLabel(value.themeId)})` : value.variable),
+				componentType: "token",
+				description: buildDescription(declaration),
+				tokenKind: "literal",
+				tokenType: declaration.tokenType,
+				tokenSubType: declaration.tokenSubType,
+				tokenValue: declaration.tokenValue,
+				tokenFormat: declaration.tokenFormat,
+				tokenScope: declaration.scope,
+				tokenTheme: declaration.theme,
+				tokenSource: source,
+				tokenName: value.variable,
+			};
+		});
 
-	const placeholders: Node<ComponentNodeData>[] = [];
-	const placeholderByIdentity = new Map<string, Node<ComponentNodeData>>();
-	const groupEdges: Edge[] = [];
-	const edgeIds = new Set<string>();
+	// A variable the stylesheet references but never defines still needs a value to
+	// point at, so it gets one placeholder literal, shared by every reference to it.
+	const placeholderByTarget = new Map<string, Node<ComponentNodeData>>();
+	const placeholderFor = (targetName: string, slot: ThemeSlot): Node<ComponentNodeData> => {
+		const cached = placeholderByTarget.get(targetName);
+		if (cached) return cached;
 
-	// Existing edges inside the group participate in cycle detection so a new
-	// alias edge can't close a loop that already exists.
-	const existingGroupNodeIds = new Set<string>([groupId, ...existingTokens.map((node) => node.id)]);
-	const cycleEdges: Edge[] = edges.filter((edge) => existingGroupNodeIds.has(edge.source) && existingGroupNodeIds.has(edge.target));
-
-	const addEdge = (edge: Edge) => {
-		if (edgeIds.has(edge.id)) return;
-		edgeIds.add(edge.id);
-		groupEdges.push(edge);
+		const node = nodeFor(`literal:${getVariableIdentityKey(source, targetName)}:${DEFAULT_COLOR_THEME_ID}`, () => ({
+			label: claimLabel(targetName),
+			componentType: "token",
+			description: `Referenced by ${slot.token.name} but not defined in the imported CSS.`,
+			tokenKind: "literal",
+			tokenValue: slot.token.aliasFallback,
+			tokenScope: slot.token.scope,
+			tokenTheme: DEFAULT_COLOR_THEME_ID,
+			tokenSource: source,
+			tokenName: targetName,
+		}));
+		placeholderByTarget.set(targetName, node);
+		return node;
 	};
 
-	for (const token of tokens) {
-		if (token.tokenKind !== "alias") continue;
-		const identity = getTokenIdentityKey(source, token.scope, token.name);
-		const aliasNode = tokenNodeByIdentity.get(identity);
-		if (!aliasNode) continue;
+	for (const [name, slots] of slotsByName) {
+		// The literal each theme resolves to, or a placeholder when the reference
+		// leads nowhere.
+		const resolved = slots.flatMap((slot) => {
+			const value = sourceFor(slot);
+			if (value) return [{ themeId: slot.themeId, node: literalNodeFor(value) }];
 
-		const targetIdentity = resolveAliasTarget(token);
-		const targetId = targetIdentity ? nodeIdByIdentity.get(targetIdentity) : undefined;
+			const targetName = slot.token.aliasOf;
+			if (!targetName) return [];
 
-		if (targetId) {
-			if (createsCycle([...cycleEdges, ...groupEdges], targetId, aliasNode.id)) {
-				warnings.push(`Skipped alias edge for ${token.name} because it would create a cycle.`);
-				continue;
-			}
-			addEdge({
-				id: `css-edge-${targetId}-${aliasNode.id}`,
-				source: targetId,
-				target: aliasNode.id,
-				type: "default",
-				style: { stroke: getEdgeColor("token", "token") },
-			});
-			continue;
+			warningSet.add(`--${name} references --${targetName}, which this CSS doesn't define.`);
+			return [{ themeId: slot.themeId, node: placeholderFor(targetName, slot) }];
+		});
+
+		// One value of its own is the token: there is no alias to name yet.
+		if (slots.length === 1 && slots[0].token.tokenKind === "literal") continue;
+
+		const defaultLiteralId = resolved.find((entry) => entry.themeId === DEFAULT_COLOR_THEME_ID)?.node.id;
+		const mappings: Record<string, string> = {};
+		if (defaultLiteralId) mappings[DEFAULT_COLOR_THEME_ID] = defaultLiteralId;
+		for (const entry of resolved) {
+			if (entry.themeId === DEFAULT_COLOR_THEME_ID) continue;
+			// A theme that resolves to the default's literal follows the default, so it
+			// needs no entry of its own.
+			if (entry.node.id !== defaultLiteralId) mappings[entry.themeId] = entry.node.id;
 		}
 
-		// The alias points at a variable that isn't in the import. Create a
-		// placeholder literal so the alias still has a parent.
-		const placeholderIdentity = getTokenIdentityKey(source, token.scope, token.aliasOf ?? token.name);
-		let placeholder = placeholderByIdentity.get(placeholderIdentity);
-		if (!placeholder) {
-			placeholder = {
-				id: `css-placeholder-${Date.now()}-${placeholders.length}`,
-				type: "component",
-				position: { x: 0, y: 0 },
-				data: {
-					label: token.aliasOf ?? token.name,
-					componentType: "token",
-					description: `Referenced by ${token.name} but not defined in the imported CSS.`,
-					tokenKind: "literal",
-					tokenValue: token.aliasFallback,
-					tokenScope: token.scope,
-					tokenTheme: token.theme,
-					tokenSource: source,
-					tokenName: token.aliasOf,
-				},
-			};
-			placeholders.push(placeholder);
-			placeholderByIdentity.set(placeholderIdentity, placeholder);
-			nodeIdByIdentity.set(placeholderIdentity, placeholder.id);
-		}
-		addEdge({
-			id: `css-edge-${placeholder.id}-${aliasNode.id}`,
-			source: placeholder.id,
-			target: aliasNode.id,
-			type: "default",
-			style: { stroke: getEdgeColor("token", "token") },
-		});
+		nodeFor(`semantic:${getVariableIdentityKey(source, name)}`, () => ({
+			label: claimLabel(name),
+			componentType: "token",
+			description: buildVariableDescription(slots),
+			tokenKind: "semantic",
+			tokenSegment: name,
+			tokenType: resolved[0]?.node.data.tokenType ?? slots[0].token.tokenType,
+			tokenSubType: resolved[0]?.node.data.tokenSubType ?? slots[0].token.tokenSubType,
+			tokenThemeLiterals: mappings,
+			tokenScope: slots[0].token.scope,
+			tokenSource: source,
+			tokenName: name,
+		}));
 	}
 
-	// Group membership edges point at literal tokens and placeholders. Alias
-	// tokens are reached through the token they reference. Existing group edges
-	// are dropped below and rebuilt here, so every literal gets a fresh edge.
-	for (const node of tokenNodes) {
-		if (node.data.tokenKind === "alias") continue;
-		addEdge({
-			id: `css-edge-${groupId}-${node.id}`,
-			source: groupId,
-			target: node.id,
-			type: "default",
-			style: { stroke: getEdgeColor("group", "token") },
-		});
-	}
-	for (const placeholder of placeholders) {
-		addEdge({
-			id: `css-edge-${groupId}-${placeholder.id}`,
-			source: groupId,
-			target: placeholder.id,
-			type: "default",
-			style: { stroke: getEdgeColor("group", "token") },
-		});
-	}
+	const produced = [...builtByKey.values()];
+	const producedIds = new Set(produced.map((node) => node.id));
+	const variableNames = new Set(slotsByName.keys());
 
-	// Aliases caught in a cycle can end up without a parent. Attach those to the
-	// group so they stay reachable from the import root.
-	const aliasTargets = new Set(groupEdges.filter((edge) => edge.source !== groupId).map((edge) => edge.target));
-	for (const node of tokenNodes) {
-		if (node.data.tokenKind !== "alias" || aliasTargets.has(node.id)) continue;
-		addEdge({
-			id: `css-edge-${groupId}-${node.id}`,
-			source: groupId,
-			target: node.id,
-			type: "default",
-			style: { stroke: getEdgeColor("group", "token") },
-		});
-	}
+	// A group built before variables were consolidated can hold one variable once
+	// per scope (`brand`, `dark/brand`). The variable now yields one token, so the
+	// copies it replaced are dropped instead of left to double every alias.
+	const droppedIds = new Set(existingTokens.filter((node) => !producedIds.has(node.id) && variableNames.has(node.data.tokenName ?? node.data.label)).map((node) => node.id));
 
 	const groupNode: Node<ComponentNodeData> = existingGroup
 		? { ...existingGroup, selected: true, data: { ...existingGroup.data, tokenSource: source } }
@@ -356,13 +327,38 @@ export const buildCssImport = ({ source, tokens, nodes, edges }: CssImportOption
 
 	// Merge the group's nodes by id so updated tokens replace their old copies.
 	const groupNodeById = new Map<string, Node<ComponentNodeData>>();
-	for (const node of existingTokens) groupNodeById.set(node.id, node);
-	for (const node of tokenNodes) groupNodeById.set(node.id, node);
-	for (const node of placeholders) groupNodeById.set(node.id, node);
+	for (const node of existingTokens) if (!droppedIds.has(node.id)) groupNodeById.set(node.id, node);
+	for (const node of produced) groupNodeById.set(node.id, node);
 	const allGroupNodes = [...groupNodeById.values()];
 
 	const groupNodeIds = new Set([groupId, ...allGroupNodes.map((node) => node.id)]);
 	const groupTokenIds = new Set(allGroupNodes.map((node) => node.id));
+	const groupEdges: Edge[] = [];
+	const edgeIds = new Set<string>();
+	const addEdge = (edge: Edge) => {
+		if (edgeIds.has(edge.id)) return;
+		edgeIds.add(edge.id);
+		groupEdges.push(edge);
+	};
+
+	// A token chained under another segment is reachable through it, and a group
+	// edge would compete with that parent, so leave it alone.
+	const tokenIdsInGroup = new Set([...existingTokens.map((node) => node.id), ...producedIds]);
+	const chainedTokenIds = new Set(edges.filter((edge) => tokenIdsInGroup.has(edge.source) && tokenIdsInGroup.has(edge.target)).map((edge) => edge.target));
+
+	// Group membership edges keep every imported token reachable from the import
+	// root. Existing group edges are dropped below and rebuilt here.
+	for (const node of produced) {
+		if (chainedTokenIds.has(node.id)) continue;
+		addEdge({
+			id: `css-edge-${groupId}-${node.id}`,
+			source: groupId,
+			target: node.id,
+			type: "default",
+			style: { stroke: getEdgeColor("group", "token") },
+		});
+	}
+
 	const groupEdgesForLayout = edges.filter((edge) => groupNodeIds.has(edge.source) && groupNodeIds.has(edge.target));
 	for (const edge of groupEdges) groupEdgesForLayout.push(edge);
 
@@ -379,31 +375,30 @@ export const buildCssImport = ({ source, tokens, nodes, edges }: CssImportOption
 	const positionedGroup: Node<ComponentNodeData> = { ...groupNode, position: groupPosition };
 
 	// Replace the group and its tokens, keep everything else untouched.
-	const untouched = nodes.filter((node) => !groupNodeIds.has(node.id));
+	const untouched = nodes.filter((node) => !groupNodeIds.has(node.id) && !droppedIds.has(node.id));
 	const finalNodes = [...untouched, positionedGroup, ...positionedGroupNodes];
 
-	// Drop stale group and token-to-alias edges, then add the new ones. Edges
-	// from variants or other nodes to an alias are preserved. Group edges to
-	// tokens that are no longer in the file are kept so they stay reachable.
-	const importedAliasIds = new Set(tokenNodes.filter((node) => node.data.tokenKind === "alias").map((node) => node.id));
-	const importedTokenIds = new Set([...tokenNodes.map((node) => node.id), ...placeholders.map((node) => node.id)]);
+	// Drop stale group edges and reference edges, then add the new ones. A reference
+	// edge between imported tokens is stale because a `var()` mapping is data now;
+	// edges from variants or other nodes are preserved, as are group edges to tokens
+	// the file no longer defines.
+	const rewrittenIds = new Set([...producedIds, ...droppedIds]);
+	const importedSemanticIds = new Set(produced.filter((node) => isSemanticToken(node.data.tokenKind)).map((node) => node.id));
 	const keptEdges = edges.filter((edge) => {
-		if (edge.source === groupId && importedTokenIds.has(edge.target)) return false;
-		if (groupTokenIds.has(edge.source) && importedAliasIds.has(edge.target)) return false;
+		if (edge.source === groupId) return !rewrittenIds.has(edge.target);
+		if (groupTokenIds.has(edge.source) && importedSemanticIds.has(edge.target)) return false;
+		if (droppedIds.has(edge.source) || droppedIds.has(edge.target)) return false;
 		return true;
 	});
 	const finalEdges = [...keptEdges, ...groupEdges];
-
-	const importedIdentities = new Set(tokens.map((token) => getTokenIdentityKey(source, token.scope, token.name)));
-	const removed = existingTokens.filter((node) => !importedIdentities.has(getTokenIdentityKey(source, node.data.tokenScope ?? "", node.data.tokenName ?? node.data.label))).length;
 
 	return {
 		nodes: finalNodes,
 		edges: finalEdges,
 		groupId,
-		imported: tokenNodes.length - updated,
+		imported: produced.length - updated,
 		updated,
-		removed,
-		warnings,
+		removed: existingTokens.filter((node) => !producedIds.has(node.id)).length,
+		warnings: [...warningSet],
 	};
 };

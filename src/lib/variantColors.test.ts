@@ -2,7 +2,19 @@ import { describe, expect, it } from "vitest";
 import type { Node } from "@xyflow/react";
 
 import type { ComponentNodeData } from "@/types/component";
-import { addVariantColor, clearVariantColorOverride, getBaseVariantColors, getVariantColorLabel, listAssignableColorTokens, removeVariantColor, resolveVariantColorRows, setVariantColorToken, updateVariantColor } from "@/lib/variantColors";
+import {
+	addVariantColor,
+	clearVariantColorOverride,
+	getBaseVariantColors,
+	getVariantColorLabel,
+	listAssignableColorTokens,
+	mergeVariantColorThemes,
+	removeVariantColor,
+	resolveVariantColorRows,
+	setVariantColorToken,
+	updateVariantColor,
+	type VariantColorRow as VariantColorRowRow,
+} from "@/lib/variantColors";
 
 const tokenNode = (id: string, data: Partial<ComponentNodeData> = {}): Node<ComponentNodeData> => ({
 	id,
@@ -28,33 +40,45 @@ describe("getVariantColorLabel", () => {
 describe("resolveVariantColorRows", () => {
 	const nodeLookup = new Map([
 		["brand", tokenNode("brand", { label: "Brand", tokenValue: "#3B82F6", tokenFormat: "hex" })],
-		["primary", tokenNode("primary", { label: "Primary", tokenKind: "alias", tokenAlias: "primary" })],
+		["primary", tokenNode("primary", { label: "primary", tokenSegment: "primary", tokenKind: "semantic", tokenThemeLiterals: { light: "brand" } })],
 		["space", tokenNode("space", { label: "Space", tokenType: "spacing", tokenValue: "16", tokenFormat: "px" })],
 	]);
 
 	it("resolves the token and the color it stands for", () => {
 		const rows = resolveVariantColorRows([{ role: "background", tokenId: "brand" }], nodeLookup, []);
 
-		expect(rows).toEqual([{ label: "Background", tokenId: "brand", tokenLabel: "Brand", isAlias: false, swatch: "#3B82F6", status: "ok", overridden: false }]);
+		expect(rows).toEqual([{ label: "Background", tokenId: "brand", tokenLabel: "Brand", isSemantic: false, swatch: "#3B82F6", status: "ok", overridden: false }]);
 	});
 
-	it("resolves an alias through the token it points at", () => {
-		const edges = [{ id: "e", source: "brand", target: "primary" }];
-		const rows = resolveVariantColorRows([{ role: "background", tokenId: "primary" }], nodeLookup, edges);
+	it("resolves a semantic token through the literal it maps to", () => {
+		const rows = resolveVariantColorRows([{ role: "background", tokenId: "primary" }], nodeLookup, []);
 
 		expect(rows[0].swatch).toBe("#3B82F6");
+		expect(rows[0].isSemantic).toBe(true);
 	});
 
-	it("accepts an alias that carries no token type of its own", () => {
-		const aliasless = tokenNode("untyped", { label: "brand.primary", tokenKind: "alias", tokenAlias: "brand.primary", tokenType: undefined });
+	it("accepts a semantic token that carries no token type of its own", () => {
+		const untyped = tokenNode("untyped", { label: "foreground", tokenSegment: "foreground", tokenKind: "semantic", tokenType: undefined, tokenThemeLiterals: { light: "brand" } });
 		const lookup = new Map([
 			["brand", tokenNode("brand", { label: "Brand", tokenValue: "#3B82F6", tokenFormat: "hex" })],
-			["untyped", aliasless],
+			["untyped", untyped],
 		]);
-		const rows = resolveVariantColorRows([{ role: "background", tokenId: "untyped" }], lookup, [{ id: "e", source: "brand", target: "untyped" }]);
+		const rows = resolveVariantColorRows([{ role: "background", tokenId: "untyped" }], lookup, []);
 
 		expect(rows[0].status).toBe("ok");
 		expect(rows[0].swatch).toBe("#3B82F6");
+	});
+
+	it("names a semantic token by its whole alias", () => {
+		const lookup = new Map([
+			["brand", tokenNode("brand", { label: "brand", tokenSegment: "brand", tokenKind: "semantic" })],
+			["primary", tokenNode("primary", { label: "primary", tokenSegment: "primary", tokenKind: "semantic", tokenThemeLiterals: { light: "value" } })],
+			["foreground", tokenNode("foreground", { label: "foreground", tokenSegment: "foreground", tokenKind: "semantic", tokenThemeLiterals: { light: "value" } })],
+			["value", tokenNode("value", { label: "On Primary", tokenValue: "#FFFFFF", tokenFormat: "hex" })],
+		]);
+		const rows = resolveVariantColorRows([{ role: "foreground", tokenId: "foreground" }], lookup, [{ id: "e1", source: "brand", target: "primary" }, { id: "e2", source: "primary", target: "foreground" }]);
+
+		expect(rows[0].tokenLabel).toBe("brand.primary.foreground");
 	});
 
 	it("marks a role whose token was deleted as missing", () => {
@@ -79,25 +103,24 @@ describe("resolveVariantColorRows", () => {
 
 describe("listAssignableColorTokens", () => {
 	const literal = tokenNode("brand", { label: "Brand", tokenValue: "#3B82F6", tokenFormat: "hex" });
-	// An alias is named after the token it references and carries no type of its own.
-	const alias = tokenNode("brand-alias", { label: "brand.primary", tokenAlias: "brand.primary", tokenKind: "alias", tokenType: undefined });
-	const edge = { id: "e", source: "brand", target: "brand-alias" };
+	// A semantic token names the literal it maps to and carries no type of its own.
+	const alias = tokenNode("brand-alias", { label: "primary", tokenSegment: "primary", tokenKind: "semantic", tokenType: undefined, tokenThemeLiterals: { light: "brand" } });
 
-	it("offers color literals and the aliases that resolve to them", () => {
-		const tokens = listAssignableColorTokens([literal, alias], [edge]);
+	it("offers color literals and the semantics that map to them", () => {
+		const tokens = listAssignableColorTokens([literal, alias], []);
 
 		expect(tokens.map((token) => token.id)).toEqual(["brand-alias", "brand"]);
-		expect(tokens.map((token) => token.isAlias)).toEqual([true, false]);
+		expect(tokens.map((token) => token.isSemantic)).toEqual([true, false]);
 	});
 
-	it("names an alias after the token it references", () => {
-		const [first] = listAssignableColorTokens([literal, alias], [edge]);
+	it("names a semantic token by its alias", () => {
+		const [first] = listAssignableColorTokens([literal, alias], []);
 
-		expect(first.label).toBe("brand.primary");
+		expect(first.label).toBe("primary");
 	});
 
 	it("points every entry at the literal that holds the value", () => {
-		const tokens = listAssignableColorTokens([literal, alias], [edge]);
+		const tokens = listAssignableColorTokens([literal, alias], []);
 
 		expect(tokens.map((token) => token.literalId)).toEqual(["brand", "brand"]);
 		expect(tokens.map((token) => token.swatch)).toEqual(["#3B82F6", "#3B82F6"]);
@@ -109,10 +132,18 @@ describe("listAssignableColorTokens", () => {
 		expect(listAssignableColorTokens([spacing], [])).toEqual([]);
 	});
 
-	it("leaves out an alias whose chain never lands on a token", () => {
-		const dangling = tokenNode("dangling", { label: "dangling", tokenAlias: "dangling", tokenKind: "alias", tokenType: undefined });
+	it("leaves out a semantic token that maps to nothing", () => {
+		const dangling = tokenNode("dangling", { label: "dangling", tokenKind: "semantic", tokenType: undefined });
 
 		expect(listAssignableColorTokens([dangling], [])).toEqual([]);
+	});
+
+	it("leaves out a branch segment, whose values live on its leaves", () => {
+		const branch = tokenNode("brand", { label: "brand", tokenSegment: "brand", tokenKind: "semantic", tokenThemeLiterals: { light: "value" } });
+		const leaf = tokenNode("primary", { label: "primary", tokenSegment: "primary", tokenKind: "semantic", tokenThemeLiterals: { light: "value" } });
+		const value = tokenNode("value", { label: "Value", tokenValue: "#3B82F6", tokenFormat: "hex" });
+
+		expect(listAssignableColorTokens([branch, leaf, value], [{ id: "e", source: "brand", target: "primary" }]).map((token) => token.id)).toEqual(["primary", "value"]);
 	});
 
 	it("keeps a color literal that has no value yet", () => {
@@ -172,9 +203,9 @@ describe("resolveVariantColorRows for a theme", () => {
 	const nodeLookup = new Map([
 		["light", tokenNode("light", { label: "Brand Light", tokenValue: "#3B82F6", tokenFormat: "hex" })],
 		["dark", tokenNode("dark", { label: "Brand Dark", tokenValue: "#60A5FA", tokenFormat: "hex" })],
-		["alias", tokenNode("alias", { label: "brand.primary", tokenKind: "alias", tokenAlias: "brand.primary", tokenThemeLiterals: { dark: "dark" } })],
+		["alias", tokenNode("alias", { label: "primary", tokenSegment: "primary", tokenKind: "semantic", tokenThemeLiterals: { light: "light", dark: "dark" } })],
 	]);
-	const edges = [{ id: "e", source: "light", target: "alias" }];
+	const edges: never[] = [];
 
 	it("inherits the default theme's token", () => {
 		const rows = resolveVariantColorRows([{ role: "background", tokenId: "light" }], nodeLookup, edges, "dark");
@@ -209,17 +240,57 @@ describe("resolveVariantColorRows for a theme", () => {
 		expect(rows[0].overridden).toBe(false);
 	});
 
-	it("resolves a role through the token the alias binds for that theme", () => {
+	it("resolves a role through the literal the alias maps for that theme", () => {
 		const rows = resolveVariantColorRows([{ role: "background", tokenId: "alias" }], nodeLookup, edges, "dark");
 
 		expect(rows[0].swatch).toBe("#60A5FA");
-		expect(rows[0].isAlias).toBe(true);
+		expect(rows[0].isSemantic).toBe(true);
 	});
 
 	it("ignores an override for a role the variant doesn't set", () => {
 		const rows = resolveVariantColorRows([{ role: "border", themeId: "dark", tokenId: "dark" }], nodeLookup, edges, "dark");
 
 		expect(rows).toEqual([]);
+	});
+});
+
+describe("mergeVariantColorThemes", () => {
+	const row = (overrides: Partial<VariantColorRowRow> = {}): VariantColorRowRow => ({ label: "Background", tokenId: "brand", tokenLabel: "brand.primary.background", isSemantic: true, swatch: "#3B82F6", status: "ok", overridden: false, ...overrides });
+
+	it("carries one cell per theme in the order they were passed", () => {
+		const [merged] = mergeVariantColorThemes([[row()], [row({ swatch: "#60A5FA" })]]);
+
+		expect(merged.cells.map((cell) => cell.swatch)).toEqual(["#3B82F6", "#60A5FA"]);
+	});
+
+	it("names the alias once when every theme resolves the same token", () => {
+		const [merged] = mergeVariantColorThemes([[row()], [row()]]);
+
+		expect(merged.tokenLabel).toBe("brand.primary.background");
+	});
+
+	it("names both aliases when a theme maps a different token", () => {
+		const [merged] = mergeVariantColorThemes([[row()], [row({ tokenId: "other", tokenLabel: "surface.default" })]]);
+
+		expect(merged.tokenLabel).toBe("brand.primary.background · surface.default");
+	});
+
+	it("reports a theme whose token is gone, and keeps the failure visible", () => {
+		const [merged] = mergeVariantColorThemes([[row()], [row({ status: "missing", tokenLabel: undefined } as Partial<VariantColorRowRow>)]]);
+
+		expect(merged.hasMissing).toBe(true);
+		expect(merged.tokenLabel).toBe("Missing token");
+	});
+
+	it("says a role has no token until a theme maps one", () => {
+		const [merged] = mergeVariantColorThemes([[row({ tokenId: "", tokenLabel: undefined, status: "unmapped", swatch: null } as Partial<VariantColorRowRow>)]]);
+
+		expect(merged.tokenLabel).toBe("No token");
+		expect(merged.isSemantic).toBe(true);
+	});
+
+	it("has no rows for a variant that sets no colors", () => {
+		expect(mergeVariantColorThemes([[], []])).toEqual([]);
 	});
 });
 

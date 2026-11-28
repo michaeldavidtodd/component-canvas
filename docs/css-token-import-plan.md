@@ -1,6 +1,14 @@
 # CSS Token Import Plan
 
-Status: Draft
+Status: Draft — historical. The importer is implemented in the app; the token
+model this plan was written against is not. Tokens are now literal or
+**semantic** (a segment that chains into an alias and maps to one literal per
+theme), so a `var()` reference becomes a semantic token's theme mapping rather
+than a reference edge, and one variable declared in several scopes becomes one
+alias with a value per theme rather than a token per scope. The parts below about
+alias chains, alias parents, and edge-based resolution describe the old model;
+see `README.md` and `src/lib/importCssTokens.ts` for the current one.
+
 Owner: MDT
 Last updated: 2026-11-23
 

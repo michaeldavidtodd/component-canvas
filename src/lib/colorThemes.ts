@@ -13,10 +13,11 @@ export interface ColorTheme {
 	label: string;
 }
 
-/**
- * The theme a token's graph parent stands for, and the theme every other one
- * inherits from. Values planned without naming a theme belong to it.
- */
+	/**
+	 * The theme a token's graph parent stands for and the theme every other one
+	 * inherits from. A semantic token without a mapping for a theme follows it, and
+	 * values planned without naming a theme belong to it.
+	 */
 export const DEFAULT_COLOR_THEME_ID = "light";
 
 const BUILT_IN_THEMES: readonly ColorTheme[] = [

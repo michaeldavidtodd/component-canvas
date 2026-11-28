@@ -21,8 +21,8 @@ export const initialNodes = [
 			description: "Primary variant of the button component",
 			parentId: "1",
 			variantColors: [
-				{ role: "background", tokenId: "9" },
-				{ role: "foreground", tokenId: "6" },
+				{ role: "background", tokenId: "23" },
+				{ role: "foreground", tokenId: "22" },
 			],
 		},
 	},
@@ -36,8 +36,8 @@ export const initialNodes = [
 			description: "Secondary variant of the button component",
 			parentId: "1",
 			variantColors: [
-				{ role: "background", tokenId: "10" },
-				{ role: "border", tokenId: "8" },
+				{ role: "background", tokenId: "25" },
+				{ role: "border", tokenId: "26" },
 			],
 		},
 	},
@@ -54,11 +54,11 @@ export const initialNodes = [
 	{
 		id: "5",
 		type: "component",
-		position: { x: 600, y: 100 },
+		position: { x: 1300, y: 100 },
 		data: {
 			label: "Primary Color",
 			componentType: "token",
-			description: "Primary brand color token",
+			description: "Primary brand color, as a raw value",
 			tokenType: "color",
 			tokenKind: "literal",
 			tokenValue: "#3B82F6",
@@ -68,8 +68,7 @@ export const initialNodes = [
 	{
 		id: "6",
 		type: "component",
-		position: { x: 600, y: 220 },
-		style: { width: 200, height: 80 },
+		position: { x: 1300, y: 220 },
 		data: {
 			label: "On Primary",
 			componentType: "token",
@@ -83,12 +82,11 @@ export const initialNodes = [
 	{
 		id: "7",
 		type: "component",
-		position: { x: 850, y: 100 },
-		style: { width: 200, height: 80 },
+		position: { x: 1300, y: 340 },
 		data: {
 			label: "Surface",
 			componentType: "token",
-			description: "Neutral surface color token",
+			description: "Neutral surface color",
 			tokenType: "color",
 			tokenKind: "literal",
 			tokenValue: "#E2E8F0",
@@ -98,59 +96,23 @@ export const initialNodes = [
 	{
 		id: "8",
 		type: "component",
-		position: { x: 850, y: 220 },
-		style: { width: 200, height: 80 },
+		position: { x: 1300, y: 460 },
 		data: {
 			label: "Border Subtle",
 			componentType: "token",
-			description: "Low-contrast border color token",
+			description: "Low-contrast border color",
 			tokenType: "color",
 			tokenKind: "literal",
 			tokenValue: "#CBD5E1",
 			tokenFormat: "hex",
 		},
 	},
-	// Aliases are the layer a variant role should point at: the role names what
-	// the color means, and the literal stays the one place the value is written.
-	// Each alias also names the literal it resolves to per theme, which is how a
-	// variant follows the light and dark values without a second mapping.
+	// The same four values as they read in the dark theme. A literal is one value,
+	// so each theme gets its own; the alias is what names them together.
 	{
 		id: "9",
 		type: "component",
-		position: { x: 600, y: 340 },
-		style: { width: 200, height: 80 },
-		data: {
-			label: "brand.primary",
-			componentType: "token",
-			description: "Semantic alias for the primary brand color",
-			tokenType: "color",
-			tokenKind: "alias",
-			tokenAlias: "brand.primary",
-			tokenThemeLiterals: { dark: "11" },
-		},
-	},
-	{
-		id: "10",
-		type: "component",
-		position: { x: 850, y: 340 },
-		style: { width: 200, height: 80 },
-		data: {
-			label: "surface.default",
-			componentType: "token",
-			description: "Semantic alias for the default surface",
-			tokenType: "color",
-			tokenKind: "alias",
-			tokenAlias: "surface.default",
-			tokenThemeLiterals: { dark: "12" },
-		},
-	},
-	// The dark values an alias resolves to. They are literals like any other, so
-	// the value is still written once and the alias is what changes per theme.
-	{
-		id: "11",
-		type: "component",
-		position: { x: 600, y: 460 },
-		style: { width: 200, height: 80 },
+		position: { x: 1300, y: 580 },
 		data: {
 			label: "Primary Color Dark",
 			componentType: "token",
@@ -162,10 +124,9 @@ export const initialNodes = [
 		},
 	},
 	{
-		id: "12",
+		id: "10",
 		type: "component",
-		position: { x: 850, y: 460 },
-		style: { width: 200, height: 80 },
+		position: { x: 1300, y: 700 },
 		data: {
 			label: "Surface Dark",
 			componentType: "token",
@@ -174,6 +135,133 @@ export const initialNodes = [
 			tokenKind: "literal",
 			tokenValue: "#1E293B",
 			tokenFormat: "hex",
+		},
+	},
+	{
+		id: "11",
+		type: "component",
+		position: { x: 1300, y: 820 },
+		data: {
+			label: "On Primary Dark",
+			componentType: "token",
+			description: "Text and icon color on the primary color in the dark theme",
+			tokenType: "color",
+			tokenKind: "literal",
+			tokenValue: "#0F172A",
+			tokenFormat: "hex",
+		},
+	},
+	{
+		id: "12",
+		type: "component",
+		position: { x: 1300, y: 940 },
+		data: {
+			label: "Border Subtle Dark",
+			componentType: "token",
+			description: "Border color in the dark theme",
+			tokenType: "color",
+			tokenKind: "literal",
+			tokenValue: "#334155",
+			tokenFormat: "hex",
+		},
+	},
+	// The semantic layer. Segments chain into an alias (brand → primary →
+	// background reads brand.primary.background), and each leaf maps that alias to
+	// one literal per theme. Variant roles point here, so a role keeps its meaning
+	// as values change.
+	{
+		id: "20",
+		type: "component",
+		position: { x: 700, y: 100 },
+		data: {
+			label: "brand",
+			componentType: "token",
+			description: "Everything the brand owns",
+			tokenType: "color",
+			tokenKind: "semantic",
+			tokenSegment: "brand",
+		},
+	},
+	{
+		id: "21",
+		type: "component",
+		position: { x: 700, y: 220 },
+		data: {
+			label: "primary",
+			componentType: "token",
+			description: "The brand's primary surface family",
+			tokenType: "color",
+			tokenKind: "semantic",
+			tokenSegment: "primary",
+		},
+	},
+	{
+		id: "22",
+		type: "component",
+		position: { x: 700, y: 340 },
+		data: {
+			label: "foreground",
+			componentType: "token",
+			description: "Text and icons on the primary background",
+			tokenType: "color",
+			tokenKind: "semantic",
+			tokenSegment: "foreground",
+			tokenThemeLiterals: { light: "6", dark: "11" },
+		},
+	},
+	{
+		id: "23",
+		type: "component",
+		position: { x: 700, y: 460 },
+		data: {
+			label: "background",
+			componentType: "token",
+			description: "The primary brand color as a surface",
+			tokenType: "color",
+			tokenKind: "semantic",
+			tokenSegment: "background",
+			tokenThemeLiterals: { light: "5", dark: "9" },
+		},
+	},
+	{
+		id: "24",
+		type: "component",
+		position: { x: 1000, y: 100 },
+		data: {
+			label: "surface",
+			componentType: "token",
+			description: "Neutral surfaces and their edges",
+			tokenType: "color",
+			tokenKind: "semantic",
+			tokenSegment: "surface",
+		},
+	},
+	{
+		id: "25",
+		type: "component",
+		position: { x: 1000, y: 220 },
+		data: {
+			label: "default",
+			componentType: "token",
+			description: "The default page surface",
+			tokenType: "color",
+			tokenKind: "semantic",
+			tokenSegment: "default",
+			tokenThemeLiterals: { light: "7", dark: "10" },
+		},
+	},
+	{
+		id: "26",
+		type: "component",
+		position: { x: 1000, y: 340 },
+		data: {
+			label: "border",
+			componentType: "token",
+			description: "Low-contrast borders on the default surface",
+			tokenType: "color",
+			tokenKind: "semantic",
+			tokenSegment: "border",
+			tokenThemeLiterals: { light: "8", dark: "12" },
 		},
 	},
 ];
@@ -207,18 +295,39 @@ export const initialEdges: Edge[] = [
 		type: "default",
 		style: { stroke: "hsl(216 8% 45%)" },
 	},
-	// Literal → alias references. Tokens only connect to other tokens.
+	// The semantic chains. Segments chain by edge, and the alias is what they spell.
 	{
-		id: "e5-9",
-		source: "5",
-		target: "9",
+		id: "e20-21",
+		source: "20",
+		target: "21",
 		type: "default",
 		style: { stroke: "hsl(45 100% 68%)" },
 	},
 	{
-		id: "e7-10",
-		source: "7",
-		target: "10",
+		id: "e21-22",
+		source: "21",
+		target: "22",
+		type: "default",
+		style: { stroke: "hsl(45 100% 68%)" },
+	},
+	{
+		id: "e21-23",
+		source: "21",
+		target: "23",
+		type: "default",
+		style: { stroke: "hsl(45 100% 68%)" },
+	},
+	{
+		id: "e24-25",
+		source: "24",
+		target: "25",
+		type: "default",
+		style: { stroke: "hsl(45 100% 68%)" },
+	},
+	{
+		id: "e24-26",
+		source: "24",
+		target: "26",
 		type: "default",
 		style: { stroke: "hsl(45 100% 68%)" },
 	},

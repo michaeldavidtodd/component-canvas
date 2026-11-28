@@ -97,7 +97,7 @@ describe("projectDocument", () => {
 					tokenKind: "literal",
 					tokenValue: "16",
 					tokenFormat: "px",
-					tokenAlias: "brand",
+					                                        tokenSegment: "brand",
 					tokenName: "--size-brand",
 					tokenScope: ":root",
 					tokenTheme: "light",

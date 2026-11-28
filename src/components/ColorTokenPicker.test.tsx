@@ -23,10 +23,11 @@ describe("ColorTokenPicker", () => {
 		expect(html).toContain("Brand");
 	});
 
-	it("shows an alias the role maps to", () => {
+	it("shows the alias of the semantic token the role maps to", () => {
 		const literal = node("brand", { label: "Brand", tokenValue: "#3B82F6", tokenFormat: "hex" });
-		const alias = node("brand-alias", { label: "brand.primary", tokenKind: "alias", tokenAlias: "brand.primary" });
-		const html = render("brand-alias", [literal, alias], [{ id: "e", source: "brand", target: "brand-alias" }]);
+		const root = node("brand-root", { label: "brand", tokenSegment: "brand", tokenKind: "semantic" });
+		const aliasLeaf = node("brand-alias", { label: "primary", tokenSegment: "primary", tokenKind: "semantic", tokenThemeLiterals: { light: "brand" } });
+		const html = render("brand-alias", [literal, root, aliasLeaf], [{ id: "e", source: "brand-root", target: "brand-alias" }]);
 
 		expect(html).toContain("brand.primary");
 	});
@@ -60,8 +61,8 @@ describe("ColorTokenPicker", () => {
 
 	it("shows a value it doesn't offer rather than calling it missing", () => {
 		const literal = node("brand", { label: "Brand", tokenValue: "#3B82F6", tokenFormat: "hex" });
-		const alias = node("brand-alias", { label: "brand.primary", tokenKind: "alias", tokenAlias: "brand.primary" });
-		const html = renderToStaticMarkup(<ColorTokenPicker value="brand-alias" nodes={[literal, alias]} edges={[{ id: "e", source: "brand", target: "brand-alias" }]} onSelect={noop} ariaLabel="Light literal" literalsOnly />);
+		const aliasLeaf = node("brand-alias", { label: "brand.primary", tokenSegment: "brand.primary", tokenKind: "semantic", tokenThemeLiterals: { light: "brand" } });
+		const html = renderToStaticMarkup(<ColorTokenPicker value="brand-alias" nodes={[literal, aliasLeaf]} edges={[]} onSelect={noop} ariaLabel="Light literal" literalsOnly />);
 
 		expect(html).toContain("brand.primary");
 		expect(html).not.toContain("Missing token");

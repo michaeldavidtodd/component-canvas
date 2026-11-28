@@ -27,11 +27,15 @@ const edge = (source: string, target: string): Edge => ({ id: `${source}->${targ
 
 const checks = (nodes: Node<ComponentNodeData>[], edges: Edge[] = []) => auditTokenMap(nodes, edges).map((finding) => finding.check);
 
+const literalColor = (id: string, value = "#3B82F6") => token(id, { tokenKind: "literal", tokenType: "color", tokenValue: value, tokenFormat: "hex" });
+const semantic = (id: string, data: Partial<ComponentNodeData> = {}) => token(id, { tokenKind: "semantic", tokenSegment: id, ...data });
+
 describe("auditTokenMap", () => {
-	it("reports nothing for a healthy token chain", () => {
-		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
-		const alias = token("color.primary", { tokenKind: "alias", tokenAlias: "color.primary" });
-		expect(checks([literal, alias, variantUsing("button", "color.primary")], [edge("color.brand", "color.primary")])).toEqual([]);
+	it("reports nothing for a healthy alias", () => {
+		const literal = literalColor("color.brand");
+		const alias = semantic("color.primary", { tokenThemeLiterals: { light: "color.brand" } });
+
+		expect(checks([literal, alias, variantUsing("button", "color.primary")])).toEqual([]);
 	});
 
 	it("flags an invalid literal value", () => {
@@ -39,42 +43,69 @@ describe("auditTokenMap", () => {
 		expect(checks([literal])).toContain("invalid-value");
 	});
 
-	it("flags an alias with no parent", () => {
-		const alias = token("color.alias", { tokenKind: "alias", tokenAlias: "color.brand" });
-		expect(checks([alias])).toContain("unresolved-alias");
+	it("flags a semantic token with no value for the default theme", () => {
+		const alias = semantic("color.primary");
+		const findings = auditTokenMap([alias], []);
+
+		expect(findings.some((finding) => finding.check === "invalid-value" && finding.message.includes("Map this alias to a literal"))).toBe(true);
 	});
 
-	it("treats a detached alias as unresolved", () => {
-		const alias = token("color.alias", { tokenKind: "alias", tokenAlias: "color.brand", parentId: null });
-		expect(checks([alias])).toContain("unresolved-alias");
+	it("asks nothing of a branch segment, whose leaves hold the values", () => {
+		const literal = literalColor("color.brand");
+		const brand = semantic("brand");
+		const leaf = semantic("primary", { tokenThemeLiterals: { light: "color.brand" } });
+
+		expect(checks([literal, brand, leaf, variantUsing("button", "primary")], [edge("brand", "primary")])).toEqual([]);
+	});
+	
+	it("flags a theme value that points at a token that is gone", () => {
+		const literal = literalColor("color.brand");
+		const alias = semantic("color.primary", { tokenThemeLiterals: { light: "color.brand", dark: "deleted" } });
+
+		const finding = auditTokenMap([literal, alias], []).find((candidate) => candidate.check === "invalid-value" && candidate.message.includes("Dark"));
+
+		expect(finding?.message).toBe("color.primary (Dark): Points at a token that no longer exists.");
 	});
 
-	it("resolves an alias through its parent edge", () => {
-		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
-		const alias = token("color.alias", { tokenKind: "alias", tokenAlias: "color.brand" });
-		expect(checks([literal, alias], [edge("color.brand", "color.alias")])).not.toContain("unresolved-alias");
+	it("flags a theme value that points at another semantic token", () => {
+		const literal = literalColor("color.brand");
+		const other = semantic("color.other", { tokenThemeLiterals: { light: "color.brand" } });
+		const alias = semantic("color.primary", { tokenThemeLiterals: { light: "color.other" } });
+
+		const finding = auditTokenMap([literal, other, alias], []).find((candidate) => candidate.check === "invalid-value");
+
+		expect(finding?.message).toContain("Points at a semantic token");
 	});
 
-	it("resolves an alias through an explicit parentId", () => {
-		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
-		const alias = token("color.alias", { tokenKind: "alias", tokenAlias: "color.brand", parentId: "color.brand" });
-		expect(checks([literal, alias])).not.toContain("unresolved-alias");
+	it("flags values parked on a branch segment", () => {
+		// brand has children, so a value on it is never read.
+		const literal = literalColor("color.brand");
+		const brand = semantic("brand", { tokenThemeLiterals: { light: "color.brand" } });
+		const child = semantic("primary", { tokenThemeLiterals: { light: "color.brand" } });
+
+		const finding = auditTokenMap([literal, brand, child, variantUsing("button", "primary")], [edge("brand", "primary")]).find((candidate) => candidate.check === "unused-theme-value");
+
+		expect(finding?.message).toContain("has segments beneath it");
+		expect(finding?.fix?.operations).toEqual([{ op: "updateNode", nodeId: "brand", data: { tokenThemeLiterals: undefined } }]);
 	});
 
-	it("flags an alias that points at another alias", () => {
-		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
-		const first = token("color.a", { tokenKind: "alias", tokenAlias: "color.brand" });
-		const second = token("color.b", { tokenKind: "alias", tokenAlias: "color.a" });
-		const findings = auditTokenMap([literal, first, second], [edge("color.brand", "color.a"), edge("color.a", "color.b")]);
-		const chained = findings.find((finding) => finding.check === "alias-chain");
-		expect(chained?.nodeIds).toContain("color.b");
-	});
+	it("flags an alias nothing points at", () => {
+		const literal = literalColor("color.brand");
+		const alias = semantic("color.primary", { tokenThemeLiterals: { light: "color.brand" } });
+		const findings = auditTokenMap([literal, alias], []);
 
-	it("flags an intermediate alias nothing points at", () => {
-		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
-		const alias = token("color.primary", { tokenKind: "alias", tokenAlias: "color.primary" });
-		const findings = auditTokenMap([literal, alias], [edge("color.brand", "color.primary")]);
 		expect(findings.some((finding) => finding.check === "unused-token" && finding.nodeIds.includes("color.primary"))).toBe(true);
+	});
+
+	it("counts a child segment as usage", () => {
+		// A branch segment exists to spell the leaves' names, so it is used even
+		// when no variant maps it.
+		const literal = literalColor("color.brand");
+		const brand = semantic("brand");
+		const leaf = semantic("primary", { tokenThemeLiterals: { light: "color.brand" } });
+		const findings = auditTokenMap([literal, brand, leaf, variantUsing("button", "primary")], [edge("brand", "primary")]);
+
+		expect(findings.some((finding) => finding.check === "unused-token" && finding.nodeIds.includes("brand"))).toBe(false);
 	});
 
 	it("words the unused finding around who uses the token", () => {
@@ -102,38 +133,19 @@ describe("auditTokenMap", () => {
 		expect(checks([swatch])).not.toContain("unused-token");
 	});
 
-	it("counts the literal a theme binds as usage", () => {		const light = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
-		const dark = token("color.brand-dark", { tokenKind: "literal", tokenType: "color", tokenValue: "#60A5FA", tokenFormat: "hex" });
-		const alias = token("color.primary", { tokenKind: "alias", tokenAlias: "color.primary", tokenThemeLiterals: { dark: "color.brand-dark" } });
+	it("counts the literal a theme maps as usage", () => {
+		const light = literalColor("color.brand");
+		const dark = literalColor("color.brand-dark", "#60A5FA");
+		const alias = semantic("color.primary", { tokenThemeLiterals: { light: "color.brand", dark: "color.brand-dark" } });
 
-		const findings = auditTokenMap([light, dark, alias, variantUsing("button", "color.primary")], [edge("color.brand", "color.primary")]);
+		const findings = auditTokenMap([light, dark, alias, variantUsing("button", "color.primary")], []);
 
 		expect(findings.some((finding) => finding.check === "unused-token" && finding.nodeIds.includes("color.brand-dark"))).toBe(false);
 	});
 
-	it("flags a theme value that points at a token that is gone", () => {
-		const light = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
-		const alias = token("color.primary", { tokenKind: "alias", tokenAlias: "color.primary", tokenThemeLiterals: { dark: "deleted" } });
-
-		const finding = auditTokenMap([light, alias], [edge("color.brand", "color.primary")]).find((candidate) => candidate.check === "theme-literal");
-
-		expect(finding?.severity).toBe("warning");
-		expect(finding?.message).toBe("color.primary's Dark value points at a token that no longer exists.");
-	});
-
-	it("flags a theme value that points at another alias", () => {
-		const light = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
-		const other = token("color.other", { tokenKind: "alias", tokenAlias: "color.other" });
-		const alias = token("color.primary", { tokenKind: "alias", tokenAlias: "color.primary", tokenThemeLiterals: { dark: "color.other" } });
-
-		const finding = auditTokenMap([light, other, alias], [edge("color.brand", "color.primary"), edge("color.brand", "color.other")]).find((candidate) => candidate.check === "theme-literal");
-
-		expect(finding?.message).toBe("color.primary's Dark value points at another alias (color.other). Point it at a literal token.");
-	});
-
 	it("names the theme when a variant's role points at a literal in that theme", () => {
-		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
-		const alias = token("color.primary", { label: "color.primary", tokenKind: "alias", tokenAlias: "color.primary" });
+		const literal = literalColor("color.brand");
+		const alias = semantic("color.primary", { tokenThemeLiterals: { light: "color.brand" } });
 		const variant: Node<ComponentNodeData> = {
 			id: "button",
 			type: "component",
@@ -149,10 +161,10 @@ describe("auditTokenMap", () => {
 			},
 		};
 
-		const findings = auditTokenMap([literal, alias, variant], [edge("color.brand", "color.primary")]);
-		const finding = findings.find((candidate) => candidate.check === "alias-preferred");
+		// The alias resolves to that literal in dark too, because dark follows light.
+		const finding = auditTokenMap([literal, alias, variant], []).find((candidate) => candidate.check === "semantic-preferred");
 
-		expect(finding?.message).toBe("button's Background in the Dark theme maps to the literal color.brand. Map it to the alias color.primary instead.");
+		expect(finding?.message).toBe("button's Background in the Dark theme maps to the literal color.brand. Map it to the semantic color.primary instead.");
 	});
 
 	it("doesn't count the import group as usage", () => {
@@ -162,36 +174,37 @@ describe("auditTokenMap", () => {
 	});
 
 	it("counts a parentId reference as usage", () => {
-		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
-		const alias = token("color.alias", { tokenKind: "alias", tokenAlias: "color.brand", parentId: "color.brand" });
+		const literal = literalColor("color.brand");
+		const alias = semantic("color.alias", { tokenThemeLiterals: { light: "color.brand" }, parentId: "color.brand" });
 		const findings = auditTokenMap([literal, alias]);
+
 		expect(findings.some((finding) => finding.check === "unused-token" && finding.nodeIds.includes("color.brand"))).toBe(false);
 	});
 
-	it("points a role bound to a literal at the alias that exists", () => {
-		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
-		const alias = token("color.primary", { label: "color.primary", tokenKind: "alias", tokenAlias: "color.primary" });
-		const findings = auditTokenMap([literal, alias, variantUsing("button", "color.brand")], [edge("color.brand", "color.primary")]);
-		const finding = findings.find((candidate) => candidate.check === "alias-preferred");
+	it("points a role mapped to a literal at the semantic alias that exists", () => {
+		const literal = literalColor("color.brand");
+		const alias = semantic("color.primary", { tokenThemeLiterals: { light: "color.brand" } });
+		const findings = auditTokenMap([literal, alias, variantUsing("button", "color.brand")], []);
+		const finding = findings.find((candidate) => candidate.check === "semantic-preferred");
 
 		expect(finding?.severity).toBe("info");
-		expect(finding?.message).toBe("button's Background maps to the literal color.brand. Map it to the alias color.primary instead.");
+		expect(finding?.message).toBe("button's Background maps to the literal color.brand. Map it to the semantic color.primary instead.");
 	});
 
 	it("asks for an alias when the literal has none to point at", () => {
-		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
+		const literal = literalColor("color.brand");
 		const findings = auditTokenMap([literal, variantUsing("button", "color.brand")]);
-		const finding = findings.find((candidate) => candidate.check === "alias-preferred");
+		const finding = findings.find((candidate) => candidate.check === "semantic-preferred");
 
-		expect(finding?.message).toContain("Add an alias for it");
+		expect(finding?.message).toBe("button's Background maps straight to the literal color.brand. Add a semantic token for it and map the role to that.");
 	});
 
-	it("says nothing when the role maps to an alias", () => {
-		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6", tokenFormat: "hex" });
-		const alias = token("color.primary", { tokenKind: "alias", tokenAlias: "color.primary" });
-		const findings = auditTokenMap([literal, alias, variantUsing("button", "color.primary")], [edge("color.brand", "color.primary")]);
+	it("says nothing when the role maps to a semantic token", () => {
+		const literal = literalColor("color.brand");
+		const alias = semantic("color.primary", { tokenThemeLiterals: { light: "color.brand" } });
+		const findings = auditTokenMap([literal, alias, variantUsing("button", "color.primary")]);
 
-		expect(findings.some((candidate) => candidate.check === "alias-preferred")).toBe(false);
+		expect(findings.some((candidate) => candidate.check === "semantic-preferred")).toBe(false);
 	});
 
 	it("flags duplicate literal values", () => {
@@ -224,24 +237,14 @@ describe("auditTokenMap fixes", () => {
 		expect(finding?.fix?.operations).toEqual([{ op: "deleteNode", nodeId: "color.unused" }]);
 	});
 
-	it("offers a repoint fix for an alias chain, aimed at the literal ancestor", () => {
-		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6" });
-		const first = token("color.a", { tokenKind: "alias" });
-		const second = token("color.b", { tokenKind: "alias" });
-		const edges = [edge("color.brand", "color.a"), edge("color.a", "color.b")];
+	it("offers a fix that clears values parked on a branch segment", () => {
+		const literal = literalColor("color.brand");
+		const brand = semantic("brand", { tokenThemeLiterals: { light: "color.brand" } });
+		const leaf = semantic("primary", { tokenThemeLiterals: { light: "color.brand" } });
 
-		const finding = findingFor([literal, first, second], edges, "alias-chain");
+		const finding = findingFor([literal, brand, leaf, variantUsing("button", "primary")], [edge("brand", "primary")], "unused-theme-value");
 
-		expect(finding?.fix?.operations).toEqual([{ op: "setParents", nodeId: "color.b", parentIds: ["color.brand"] }]);
-	});
-
-	it("offers no fix when the alias chain has no literal to point at", () => {
-		const first = token("color.a", { tokenKind: "alias" });
-		const second = token("color.b", { tokenKind: "alias" });
-		const finding = findingFor([first, second], [edge("color.a", "color.b")], "alias-chain");
-
-		expect(finding).toBeDefined();
-		expect(finding?.fix).toBeUndefined();
+		expect(finding?.fix?.operations).toEqual([{ op: "updateNode", nodeId: "brand", data: { tokenThemeLiterals: undefined } }]);
 	});
 
 	it("offers no fix for a finding that needs a judgement call", () => {
@@ -262,12 +265,9 @@ describe("finding token names", () => {
 		expect(tokenNamesOf([unused], [], "unused-token")).toEqual(["color.unused"]);
 	});
 
-	it("names both tokens in an alias chain", () => {
-		const literal = token("color.brand", { tokenKind: "literal", tokenType: "color", tokenValue: "#3B82F6" });
-		const first = token("color.a", { tokenKind: "alias", tokenAlias: "color.brand" });
-		const second = token("color.b", { tokenKind: "alias", tokenAlias: "color.a" });
-
-		expect(tokenNamesOf([literal, first, second], [edge("color.brand", "color.a"), edge("color.a", "color.b")], "alias-chain")).toEqual(["color.b", "color.a"]);
+	it("names no token for an alias's own missing value", () => {
+		// The message only reports the token, so nothing else needs setting as code.
+		expect(tokenNamesOf([semantic("color.primary")], [], "invalid-value")).toEqual(["color.primary"]);
 	});
 
 	it("names no token when the message only reports a value or a type", () => {

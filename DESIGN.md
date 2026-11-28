@@ -396,10 +396,10 @@ so nothing should rely on the bare `font-mono` default.
 - **Headline** (Boldonse 400, `clamp(30px, 3.8vw, 52px)`, 1.55): section openers — statement, chapters head, ledger head. The closing headline runs larger (`clamp(34px, 4.4vw, 60px)`) at the same 1.55.
 - **Title** (Boldonse 400, `clamp(26px, 2.5vw, 36px)`, 1.55): chapter headings; ledger rows drop to `clamp(21px, 2vw, 28px)` at the same 1.55.
 - **Body** (Inter 400, 17px, 1.65, `--lp-ink-dim`): marketing prose; measure capped at 46ch (hero sub), 56ch (section leads), 62ch (statement), 48ch (ledger rows). Emphasis is Inter 600 in `--lp-ink`, never bold-and-coloured.
-- **Body (app)** (Inter 400, 14px, 1.5): interface text; app node names are Inter 500 at 14px. Inside the marketing diagrams the same name is set at diagram scale — Inter 600 19px in the canvas card (`DM Mono 500` 15.5px for an alias), Inter 500 13px in the grid chip (`DM Mono 500` 12.5px for an alias).
+- **Body (app)** (Inter 400, 14px, 1.5): interface text; app node names are Inter 500 at 14px. Inside the marketing diagrams the same name is set at diagram scale — Inter 600 19px in the canvas card (`DM Mono 500` 15.5px for a semantic token), Inter 500 13px in the grid chip (`DM Mono 500` 12.5px for a semantic token).
 - **Kind labels** (Inter 500, 13px in the card, 12px over the grid columns): capitalised, always filled with the node's type colour, never in a mono cut. The app matches at 12px.
 - **Label** (DM Mono 400, 12px, tracking 0.14em, uppercase): dock hints, footer meta, stage pills, share-link kind.
-- **Mono value** (DM Mono 400, 10.5px in the marketing grid chip, 12px in the marketing card, 10px in the app's grid chip): token values. Alias names are the same register at weight 500 — 15.5px in the card, 12.5px in the chip — because the alias *is* its name. The old 10px uppercase in-SVG label cut is gone with the kind dots.
+- **Mono value** (DM Mono 400, 10.5px in the marketing grid chip, 12px in the marketing card, 10px in the app's grid chip): token values. An alias is the same register at weight 500 — 15.5px in the card, 12.5px in the chip — because the alias *is* the name: a semantic token's segments, joined. The old 10px uppercase in-SVG label cut is gone with the kind dots.
 - **App display** (Unbounded 400, leading-tight, tracking-wide ≈0.025em): `h1`–`h3` inside the app shell.
 
 Headlines use one weight. Boldonse ships 400 only and is never faked bolder; the
@@ -418,8 +418,8 @@ the marketing display face. The swap happens only through `--app-font-display` o
 a surface wrapper (`.app-shell` sets Unbounded). Never hardcode a display family
 inside a component.
 
-**The Mono-Is-Data Rule.** DM Mono carries values, measurements, and metadata —
-token values, alias names, count numerals, dock hints, share links. It never sets
+- **The Mono-Is-Data Rule.** DM Mono carries values, measurements, and metadata —
+token values, aliases, count numerals, dock hints, share links. It never sets
 prose, headings, primary button labels, or a node's kind: kinds are Inter in the
 type colour, in the app and in every diagram.
 
@@ -557,14 +557,14 @@ stage 16px). Never pill a card, and never square off a dock button.
 
 ### Marketing Canvas Card (signature)
 - **Form:** the app's node, drawn in SVG — 92 units tall (`CARD_H`), width fixed per node from 160 (the hero's `Input`) to 214 (`radius.button`), `rx: 8`, fill `#1E293B` (the dark `--workspace`), `1px` stroke `#2A3750`. It never stretches to its contents.
-- **Contents, top to bottom:** the kind label — `Main Component`, `Variant`, `Sub Component`, `Token Literal`, `Token Alias`, `Instance` (the app's own `getNodeTypeLabel` vocabulary, nothing more) — in Inter 500 13px filled with the node's type colour; a 20-unit icon tile at the top right (`rx: 5`, fill in the type colour) holding a `#0B1220` 1.7px-stroke glyph — a 2×2 grid for main, a stacked diamond for variant, a square for sub, a three-dot circle for token, two offset squares for instance; the name in Inter 600 19px `#F2F6FC` (`DM Mono 500` 18px when the node is an alias — the family swaps, the size stays); a `1px #2A3750` divider at 0.7 opacity, drawn for tokens only, over the meta row — Inter 400 11.5px `#8B97AB` on the left, a literal token's value in DM Mono 500 12px `#F2F6FC` on the right. Non-token cards carry the meta line bare, as the app does.
+- **Contents, top to bottom:** the kind label — `Main Component`, `Variant`, `Sub Component`, `Token Literal`, `Token Semantic`, `Instance` (the app's own `getNodeTypeLabel` vocabulary, nothing more) — in Inter 500 13px filled with the node's type colour; a 20-unit icon tile at the top right (`rx: 5`, fill in the type colour) holding a `#0B1220` 1.7px-stroke glyph — a 2×2 grid for main, a stacked diamond for variant, a square for sub, a three-dot circle for token, two offset squares for instance; the name in Inter 600 19px `#F2F6FC` (`DM Mono 500` 18px when the node is a semantic token, whose alias is its name — the family swaps, the size stays); a `1px #2A3750` divider at 0.7 opacity, drawn for tokens only, over the meta row — Inter 400 11.5px `#8B97AB` on the left, a literal token's value in DM Mono 500 12px `#F2F6FC` on the right. Non-token cards carry the meta line bare, as the app does.
 - **Handles:** a 10-unit circle at the top-centre and bottom-centre, `#0B1220` fill with a `#2A3750` stroke — the app's connection handles at the app's positions.
 - **Behaviour:** cards pop in with the spring (0.7s, 35–45ms stagger) and then idle-float on their own phase. In the stage they reseat with a 900ms spring; the trace state parks the four off-chain nodes at 0.3 opacity, and the share state takes the whole map to 0.4 and steps it 80 units left.
 
 ### Marketing Grid Chip (structured state)
 - **Form:** the same node folded to one row — 40 units tall (`CHIP_H`), `rx: 8`, the same `#1E293B` fill and `1px #2A3750` stroke, width fixed per column (150–210).
-- **Contents:** the 20-unit icon tile at 10 units from the left edge; the name in Inter 500 13px `#F2F6FC` at 38 (`DM Mono 500` 12.5px for an alias); a literal's value in DM Mono 400 10.5px `#8B97AB`, right-aligned at `w − 26`; and the drag grip at the right edge — two columns of three 1.2-unit dots in `#55648A` at 0.55.
-- **Column headers:** Inter 500 12px `#F2F6FC` at 0.02em — `Main`, `Variants`, `Sub`, `Literals`, `Aliases`, `Usage` — each followed by a 26×16 count pill (`#232B42` fill, Inter 500 10px `#8B97AB` numeral), with a full-width `#1D2540` hairline under the row and a `#1D2540` vertical rule per column.
+- **Contents:** the 20-unit icon tile at 10 units from the left edge; the name in Inter 500 13px `#F2F6FC` at 38 (`DM Mono 500` 12.5px for a semantic token, which shows its alias); a literal's value in DM Mono 400 10.5px `#8B97AB`, right-aligned at `w − 26`; and the drag grip at the right edge — two columns of three 1.2-unit dots in `#55648A` at 0.55.
+- **Column headers:** Inter 500 12px `#F2F6FC` at 0.02em — `Main`, `Variants`, `Sub`, `Literals`, `Semantics`, `Usage` — each followed by a 26×16 count pill (`#232B42` fill, Inter 500 10px `#8B97AB` numeral), with a full-width `#1D2540` hairline under the row and a `#1D2540` vertical rule per column.
 - **The One Anatomy Rule:** a node is one anatomy at a time. `.lp-form-card` and `.lp-form-chip` hold both drawings in place and crossfade over 0.4s when the stage enters or leaves the structured state, so a card never sits inside a chip or beside it, and nothing re-flows between states except the nodes' own poses.
 
 ### Share card (stage overlay)
@@ -576,10 +576,12 @@ stage 16px). Never pill a card, and never square off a dock button.
 ### Canvas Node Card (app)
 - **Form:** `bg-workspace border-2 rounded-lg shadow-md p-3`, min 160×80, default 200×80.
 - **Meaning:** the 2px border is the type signal and is colourless at rest (`--border`); selecting a node paints the border in its type colour; a variant whose parent main is selected gets `ring-2` in Main Violet instead.
-- **Contents:** type label 12px capitalised in the type colour, a `rounded-md` icon tile filled with the type colour and `text-background` icon, the node name (Inter 500 14px, mono when it is an alias), an optional description at 12px muted.
-- **Token nodes:** a `border-t-2 muted-foreground/10` footer with the token type • sub-type on the left and, for literals, a 12px swatch plus the mono value on the right.
-- **Variant nodes:** the same hairline footer, headed by `Colors` on the left and the theme being previewed on the right (both 12px muted), then one row per color role: a 12px `rounded-sm` swatch, the role in muted Inter, and the token it maps to on the right — Inter for a literal, DM Mono for an alias, since an alias is its name. Rows show the token the previewed theme resolves the role through, so switching the header's theme switch changes the swatches and names in place. An unmapped or dangling mapping reads muted or destructive at 12px rather than adding a badge.
-- **Theme values:** a color alias's properties panel lists one row per theme — the theme name, then a literal picker. The default theme row is the token the alias points at on the canvas; another theme's row reads muted with `follows Light` until it names its own literal, after which a ghost `X` restores the inheritance.
+- **Contents:** type label 12px capitalised in the type colour, a `rounded-md` icon tile filled with the type colour and `text-background` icon, the node name (Inter 500 14px, mono when it is a semantic token, whose title is its alias), an optional description at 12px muted.
+- **Token nodes:** a `border-t-2 muted-foreground/10` footer with the token type • sub-type on the left and, for a literal, a 12px swatch plus the mono value on the right. A semantic token lists one row per theme instead — a 12px swatch, the theme name, and the mono color the alias resolves to — because the canvas draws every theme at once. A branch segment maps nothing, so it shows only its type.
+- **Variant nodes:** the same hairline footer, headed by `Colors` on the left and the theme names in swatch order (`Light · Dark`) on the right (both 12px muted), then one row per color role: one 12px `rounded-sm` swatch per theme, the role in muted Inter, and the token it maps to on the right — Inter for a literal, DM Mono for a semantic token, since its alias is its name. The alias is named once when every theme resolves the same token, and once per theme (` · ` between) when a theme maps a different one. An unmapped or dangling mapping reads muted or destructive at 12px rather than adding a badge.
+- **Token kind:** the panel's first token field is a two-up toggle, `Semantic` then `Literal`, matching the layer a plan is built on — semantic is the default, and switching to `Literal` is an explicit choice. A palette swatch has neither: it is a literal by definition and shows that as a note.
+- **Semantic tokens:** after the kind toggle, the one `Segment` the token adds and a read-only `Alias` reading the chain (`brand.primary.foreground`), both in mono. A segment with children says so instead of showing values, because its leaves carry them.
+- **Theme values:** a leaf semantic token's panel lists one row per theme — the theme name, then a literal picker. A theme reads muted with `follows Light` until it names its own literal, after which a ghost `X` restores the inheritance.
 - **Handles:** a 12px circle at each of the top and bottom centre, filled `--border`; hovering either one reveals the 24px `+` that adds a parent above or a child below. The marketing card keeps those positions and draws the circle `#0B1220` with a `#2A3750` stroke, the dark card's equivalent of that fill.
 
 ### Palette View (app)
@@ -590,7 +592,8 @@ stage 16px). Never pill a card, and never square off a dock button.
 
 ### Grid Chip (app, structured map)
 - **Form:** a 36px row chip in a 48px row, `rounded-lg bg-workspace` with `1px --border` and `px-2`.
-- **Contents:** a `size-5 rounded-md` type tile, the name at 12px (mono for an alias, structural ancestors muted before the current name), a swatch for a color token or for a variant's leading role in the previewed theme, a literal's value in DM Mono 10px muted, and a `GripVertical` grip. Selection rings the chip; a dragged chip takes the type border.
+- **Contents:** a `size-5 rounded-md` type tile, the name at 12px (mono for an alias, structural ancestors muted before the current name), a swatch for a color token or for a variant's leading role, a literal's value in DM Mono 10px muted, and a `GripVertical` grip. Selection rings the chip; a dragged chip takes the type border.
+- **Theme:** a chip has room for one swatch, so the map previews one theme — the header's `Preview theme` switch, which only exists in this view. The canvas needs no switch: it draws every theme at once.
 - **Header:** a 44px row of Inter 500 12px column labels, each with a `rounded-full bg-muted` count pill at 10px, closed by a `border-b --border` rule that scrolls in step with the grid.
 
 ### Inputs

@@ -21,7 +21,7 @@ export interface ProjectedNode {
 	tokenKind?: TokenKind;
 	tokenValue?: string;
 	tokenFormat?: TokenValueFormat;
-	tokenAlias?: string;
+	tokenSegment?: string;
 	tokenName?: string;
 	tokenScope?: string;
 	tokenTheme?: string;
@@ -54,7 +54,7 @@ export const PROJECTED_NODE_FIELDS = [
 	"tokenKind",
 	"tokenValue",
 	"tokenFormat",
-	"tokenAlias",
+	"tokenSegment",
 	"tokenName",
 	"tokenScope",
 	"tokenTheme",

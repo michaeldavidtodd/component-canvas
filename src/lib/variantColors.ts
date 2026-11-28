@@ -2,8 +2,9 @@ import type { ComponentNodeData, VariantColor, VariantColorRole } from "@/types/
 import type { Edge, Node } from "@xyflow/react";
 
 import { DEFAULT_COLOR_THEME_ID, isDefaultColorTheme } from "@/lib/colorThemes";
-import { isAliasToken, isColorToken } from "@/lib/tokenValues";
-import { buildTokenParentMap, resolveTokenColor } from "@/lib/tokenColors";
+import { isColorToken, isSemanticToken } from "@/lib/tokenValues";
+import { resolveTokenColor } from "@/lib/tokenColors";
+import { buildTokenParentMap, getTokenPath, listBranchTokenIds } from "@/lib/semanticTokens";
 
 /**
  * Single source of truth for the color roles a variant fills with tokens.
@@ -81,11 +82,11 @@ export interface VariantColorRow {
 	label: string;
 	/** Token the theme resolves the role to, after inheritance. */
 	tokenId: string;
-	/** Label of the mapped token, when it exists. */
+	/** Alias of the mapped token, when it exists. */
 	tokenLabel?: string;
-	/** Whether the mapped token is an alias, which reads in the mono register. */
-	isAlias: boolean;
-	/** Color the token resolves to in this theme, including through an alias chain. */
+	/** Whether the mapped token is a semantic token, which reads in the mono register. */
+	isSemantic: boolean;
+	/** Color the token resolves to in this theme. */
 	swatch: string | null;
 	status: VariantColorStatus;
 	/** True when this theme sets its own token for the role. */
@@ -111,19 +112,61 @@ export const resolveVariantColorRows = (colors: readonly VariantColor[], nodeLoo
 		const effective = getVariantColorForTheme(colors, color, themeId);
 		const token = effective.tokenId ? nodeLookup.get(effective.tokenId) : undefined;
 		const data = token?.data as ComponentNodeData | undefined;
-		const resolution = effective.tokenId ? resolveTokenColor(effective.tokenId, nodeLookup, parentIdByNodeId, themeId) : null;
-		// A role counts as mapped when the token resolves to a color, which is what
-		// lets an alias fill a role without carrying a token type of its own.
+		const resolution = effective.tokenId ? resolveTokenColor(effective.tokenId, nodeLookup, themeId) : null;
+		// A role counts as mapped when the token resolves to a color in this theme,
+		// which is what a semantic alias does through the literal it maps to.
 		const mapped = resolution && isColorToken(resolution.tokenType) ? resolution : null;
 
 		return {
 			label: getVariantColorLabel(color),
 			tokenId: effective.tokenId,
-			tokenLabel: data?.label,
-			isAlias: isAliasToken(data?.tokenKind),
+			tokenLabel: data ? getTokenPath(effective.tokenId, nodeLookup, parentIdByNodeId) : undefined,
+			isSemantic: isSemanticToken(data?.tokenKind),
 			swatch: mapped ? mapped.swatch : null,
 			status: mapped ? "ok" : effective.tokenId ? "missing" : "unmapped",
 			overridden: effective !== color,
+		};
+	});
+};
+
+/**
+ * One role's mapping across the themes the plan carries.
+ *
+ * The canvas shows every theme at once, so a role row carries one cell per
+ * theme. Themes usually resolve the role to the same alias and differ only in
+ * the literal, so the alias is named once; a theme that maps a different token
+ * is named after it, in theme order.
+ */
+export interface VariantColorThemeRow {
+	label: string;
+	/** One entry per theme, in the order the caller passed them. */
+	cells: VariantColorRow[];
+	/** How the row reads: the aliases, or why there is none. */
+	tokenLabel: string;
+	/** True when any theme resolves the role through a semantic token. */
+	isSemantic: boolean;
+	/** A theme maps a token that no longer resolves. */
+	hasMissing: boolean;
+	/** No theme maps a token yet. */
+	isUnmapped: boolean;
+}
+
+/** Fold one row set per theme into rows that carry a cell per theme. */
+export const mergeVariantColorThemes = (rowsByTheme: readonly VariantColorRow[][]): VariantColorThemeRow[] => {
+	const base = rowsByTheme[0] ?? [];
+
+	return base.map((row, index) => {
+		const cells = rowsByTheme.flatMap((rows) => (rows[index] ? [rows[index]] : []));
+		const labels = [...new Set(cells.flatMap((cell) => (cell.tokenLabel ? [cell.tokenLabel] : [])))];
+		const hasMissing = cells.some((cell) => cell.status === "missing");
+
+		return {
+			label: row.label,
+			cells,
+			tokenLabel: hasMissing ? "Missing token" : labels.length > 0 ? labels.join(" · ") : "No token",
+			isSemantic: cells.some((cell) => cell.isSemantic),
+			hasMissing,
+			isUnmapped: !hasMissing && labels.length === 0,
 		};
 	});
 };
@@ -136,7 +179,7 @@ export const variantColorRowsEqual = (a: VariantColorRow[], b: VariantColorRow[]
 			row.label === b[index].label &&
 			row.tokenId === b[index].tokenId &&
 			row.tokenLabel === b[index].tokenLabel &&
-			row.isAlias === b[index].isAlias &&
+			row.isSemantic === b[index].isSemantic &&
 			row.swatch === b[index].swatch &&
 			row.status === b[index].status &&
 			row.overridden === b[index].overridden,
@@ -146,9 +189,9 @@ export const variantColorRowsEqual = (a: VariantColorRow[], b: VariantColorRow[]
 /** A token a color role can map to. */
 export interface AssignableColorToken {
 	id: string;
-	/** Name the canvas shows: the alias name for an alias token. */
+	/** Name the canvas shows: the alias for a semantic token. */
 	label: string;
-	isAlias: boolean;
+	isSemantic: boolean;
 	/** Literal this entry resolves to, so callers can group or recommend by it. */
 	literalId: string;
 	/** Color the token resolves to. */
@@ -156,35 +199,39 @@ export interface AssignableColorToken {
 }
 
 /**
- * Every token a color role can map to: a color literal, or an alias whose chain
- * lands on one.
+ * Every token a color role can map to: a color literal, or a leaf semantic token
+ * whose alias maps to one.
  *
- * Aliases come first and are labelled as such, because a role should point at
- * the semantic layer whenever one exists: an alias keeps the role meaningful
- * when the value behind it changes.
+ * A branch segment is left out, because it contributes a name rather than a
+ * value: the value lives on the leaves below it. Semantics come first, because a
+ * role should point at the semantic layer whenever one exists — the alias keeps
+ * the role meaningful as values change, and follows the theme.
  */
 export const listAssignableColorTokens = (nodes: Node<ComponentNodeData>[], edges: Edge[]): AssignableColorToken[] => {
 	const nodeLookup = new Map(nodes.map((node) => [node.id, node]));
 	const parentIdByNodeId = buildTokenParentMap(edges);
+	const branchIds = listBranchTokenIds(nodes, edges);
 
 	const tokens: AssignableColorToken[] = [];
 	for (const node of nodes) {
 		if (node.data.componentType !== "token") continue;
 
-		const resolution = resolveTokenColor(node.id, nodeLookup, parentIdByNodeId);
+		const isSemantic = isSemanticToken(node.data.tokenKind);
+		if (isSemantic && branchIds.has(node.id)) continue;
+
+		const resolution = resolveTokenColor(node.id, nodeLookup);
 		if (!resolution || !isColorToken(resolution.tokenType)) continue;
 
-		const isAlias = isAliasToken(node.data.tokenKind);
 		tokens.push({
 			id: node.id,
-			label: isAlias && node.data.tokenAlias ? node.data.tokenAlias : node.data.label,
-			isAlias,
+			label: getTokenPath(node.id, nodeLookup, parentIdByNodeId),
+			isSemantic,
 			literalId: resolution.literalId,
 			swatch: resolution.swatch,
 		});
 	}
 
-	return tokens.sort((a, b) => Number(b.isAlias) - Number(a.isAlias) || a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" }));
+	return tokens.sort((a, b) => Number(b.isSemantic) - Number(a.isSemantic) || a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" }));
 };
 
 /** The first fixed role the variant doesn't set yet, or `other` once all are taken. */

@@ -1,7 +1,7 @@
 import { Component, Copy, FolderTree, Layers, Palette, Square, type LucideIcon } from "lucide-react";
 
 import type { ComponentType, TokenKind } from "@/types/component";
-import { isAliasToken } from "@/lib/tokenValues";
+import { isSemanticToken } from "@/lib/tokenValues";
 
 /**
  * Single source of truth for how each node type is presented.
@@ -111,11 +111,11 @@ export const getChildComponentType = (parentType: string): ComponentType => CHIL
 
 /**
  * Label shown at the top of a canvas node for its type. Tokens are split into
- * alias and literal so the two kinds are distinguishable at a glance.
+ * literal and semantic so the two kinds are distinguishable at a glance.
  * `tokenKind` falls back to literal, matching the properties panel.
  */
 export const getNodeTypeLabel = (type: string, tokenKind?: TokenKind): string => {
-  if (type === "token") return isAliasToken(tokenKind) ? "Token Alias" : "Token Literal";
+  if (type === "token") return isSemanticToken(tokenKind) ? "Token Semantic" : "Token Literal";
   return type.replace("-", " ");
 };
 

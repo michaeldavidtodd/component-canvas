@@ -28,8 +28,8 @@ export type CompositeFormat = "number" | "shadow" | "font" | "ratio" | "easing";
 /** The notation a token value is expressed in. */
 export type TokenValueFormat = ColorFormat | DimensionUnit | CompositeFormat;
 
-/** Whether a token holds a concrete value or references another token. */
-export type TokenKind = "literal" | "alias";
+/** Whether a token holds a concrete value or names one in the semantic layer. */
+export type TokenKind = "literal" | "semantic";
 
 /** The color roles a variant can set. `other` carries a custom name. */
 export type VariantColorRole = "background" | "foreground" | "border" | "other";
@@ -37,9 +37,11 @@ export type VariantColorRole = "background" | "foreground" | "border" | "other";
 /**
  * A color role a variant fills with a token.
  *
- * The variant maps the role to a color token rather than copying a value, so the
- * plan says which token the role uses and the token stays the source of truth.
- */
+	 * The variant maps the role to a color token rather than copying a value, so the
+	 * plan says which token the role uses and the token stays the source of truth.
+	 * That token is a semantic alias whenever one exists, which is what makes the
+	 * role follow a theme.
+	 */
 export interface VariantColor {
 	role: VariantColorRole;
 	/** Role name when `role` is "other", e.g. "accent". Unused for the fixed roles. */
@@ -62,14 +64,19 @@ export interface ComponentNodeData extends Record<string, unknown> {
 	// Token-specific fields
 	tokenType?: TokenType;
 	tokenSubType?: TokenSubType;
-	/** Literal tokens carry a value + format; alias tokens carry a name. */
+	/** Literal tokens carry a value + format; semantic tokens carry a segment. */
 	tokenKind?: TokenKind;
 	/** Raw value as entered, e.g. "#3B82F6", "59 130 246", or "16". */
 	tokenValue?: string;
 	/** Notation/unit the value is expressed in, e.g. "hex" or "rem". */
 	tokenFormat?: TokenValueFormat;
-	  /** Name of the token this alias points to. Doubles as the node's display name. */
-	  tokenAlias?: string;
+	/**
+	 * The one name this semantic token adds to its alias, e.g. `foreground`.
+	 * Segments chain through parent edges into the full alias
+	 * (`brand.primary.foreground`), so a token never repeats its ancestors' names.
+	 * Mirrors `label`, which is what search, ordering, and the canvas title use.
+	 */
+	tokenSegment?: string;
 	  /**
 	   * Explicit parent relationship, independent of canvas edges.
 	   * `undefined` falls back to the first incoming edge; `null` means detached.
@@ -91,9 +98,9 @@ export interface ComponentNodeData extends Record<string, unknown> {
 	  /** Colors the variant sets, one entry per role. Variant nodes only. */
 	  variantColors?: VariantColor[];
 	  /**
-	   * Literal a color alias resolves to in each non-default theme, keyed by theme
-	   * id. The default theme's literal is the token's parent edge, so the graph and
-	   * the data never disagree about it.
+	   * The literal a semantic token maps to per theme, keyed by theme id. Only a
+	   * leaf segment carries values; a theme without an entry follows the default
+	   * theme (`light`). Literal tokens hold their own value and never use this.
 	   */
 	  tokenThemeLiterals?: Record<string, string>;
 	  /**

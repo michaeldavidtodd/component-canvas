@@ -109,9 +109,9 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, o
 					) : (
 						<>
 							{isLocked && <Badge variant="outline">Editing locked</Badge>}
-							{/* Colors are planned per theme, so the preview theme belongs with the
-							    view controls and applies to both the canvas and the map. */}
-							{colorThemes.length > 1 && (
+							{/* The canvas draws every theme at once, so only the map needs a
+							    preview theme: a chip has room for one swatch.*/}
+							{isMapView && colorThemes.length > 1 && (
 								<ToggleGroup
 									type="single"
 									value={colorThemeId}
