@@ -34,7 +34,7 @@ import { auditTokenMap, type AuditFix } from "@/lib/tokenAudit";
 import { applyOperations } from "@/lib/documentOperations";
 import { projectDocument } from "@/lib/documentProjection";
 import { DEFAULT_COLOR_THEME_ID, listColorThemes } from "@/lib/colorThemes";
-import { addPaletteColumn, addPaletteRow, createTailwindPalette, isPaletteNode } from "@/lib/colorPalettes";
+import { addPaletteColumn, addPaletteRow, createTailwindPalette, deletePalette, deletePaletteColumn, deletePaletteRow, hidePaletteNodes, isPaletteNode } from "@/lib/colorPalettes";
 import type { ReviewFix } from "@/lib/aiReviewStream";
 import type { ProjectVersion, SharedProjectData } from "@/types/project";
 import type { ViewMode } from "@/types/view";
@@ -279,16 +279,18 @@ const useFitViewWithDockOffset = (offset: number) => {
 const DockAwareControls = ({ dockVisible, onLockChange }: { dockVisible: boolean; onLockChange?: (locked: boolean) => void }) => {
 	const fitViewWithDockOffset = useFitViewWithDockOffset(dockVisible ? DOCK_CLEARANCE : 0);
 	const nodesInitialized = useStore((s) => s.nodesInitialized);
-	const nodeCount = useStore((s) => s.nodes.length);
+	// Palette nodes are hidden, and a new project contains only those, so they must
+	// not consume the first fit; it should still frame the first visible node.
+	const hasVisibleNodes = useStore((s) => s.nodes.some((node) => !node.hidden));
 	// Mirrors the selector Controls uses internally to decide the lock icon state.
 	const isInteractive = useStore((s) => s.nodesDraggable || s.nodesConnectable || s.elementsSelectable);
 	const hasFitted = useRef(false);
 
 	useEffect(() => {
-		if (!nodesInitialized || nodeCount === 0 || hasFitted.current) return;
+		if (!nodesInitialized || !hasVisibleNodes || hasFitted.current) return;
 		hasFitted.current = true;
 		void fitViewWithDockOffset();
-	}, [nodesInitialized, nodeCount, fitViewWithDockOffset]);
+	}, [nodesInitialized, hasVisibleNodes, fitViewWithDockOffset]);
 
 	// .react-flow__controls
 	return <Controls className={isInteractive ? undefined : "is-locked"} fitViewOptions={FIT_VIEW_OPTIONS} onFitView={() => void fitViewWithDockOffset()} onInteractiveChange={(interactive) => onLockChange?.(!interactive)} />;
@@ -358,13 +360,15 @@ export const ComponentLibraryPlanner = ({
 	const [colorThemeId, setColorThemeId] = useState(DEFAULT_COLOR_THEME_ID);
 	const colorThemes = useMemo(() => listColorThemes((nodes as Node<ComponentNodeData>[]).map((node) => node.data)), [nodes]);
 	// A palette is hundreds of swatches, so the canvas leaves it out unless asked.
-	// The palettes view and the structured map still read the whole document.
+	// The palette view reads the whole document; the structured map keeps palette
+	// nodes for color resolution but does not lay them out.
 	const [showPaletteNodes, setShowPaletteNodes] = useState(false);
 	const paletteNodeIds = useMemo(() => new Set((nodes as Node<ComponentNodeData>[]).filter((node) => isPaletteNode(node.data)).map((node) => node.id)), [nodes]);
-	const canvasNodes = useMemo(() => (showPaletteNodes ? nodes : (nodes as Node<ComponentNodeData>[]).map((node) => (paletteNodeIds.has(node.id) ? { ...node, hidden: true } : node))), [nodes, paletteNodeIds, showPaletteNodes]);
-	// React Flow keeps an edge whose endpoints are hidden, so drop the palette edges
-	// with the palette nodes rather than leaving lines that point at nothing.
-	const canvasEdges = useMemo(() => (showPaletteNodes ? edges : edges.filter((edge) => !paletteNodeIds.has(edge.source) && !paletteNodeIds.has(edge.target))), [edges, paletteNodeIds, showPaletteNodes]);
+	// React Flow keeps an edge whose endpoints are hidden, so the hidden palette
+	// nodes are dropped together with their edges.
+	const canvasDocument = useMemo(() => (showPaletteNodes ? { nodes: nodes as Node<ComponentNodeData>[], edges } : hidePaletteNodes(nodes as Node<ComponentNodeData>[], edges)), [nodes, edges, showPaletteNodes]);
+	const canvasNodes = canvasDocument.nodes;
+	const canvasEdges = canvasDocument.edges;
 	// Which node types are shown in the structured map. Kept here so the filter
 	// survives switching between the canvas and the map.
 	const [visibleTypes, setVisibleTypes] = useState<Set<ComponentType>>(() => new Set(COMPONENT_TYPES.map((meta) => meta.type)));
@@ -1243,6 +1247,75 @@ export const ComponentLibraryPlanner = ({
 		[nodes, edges, setNodes, setEdges],
 	);
 
+	// Deleting a hue, a shade, or the whole palette removes many swatches at once,
+	// so each is one document update and one undo step. Cutting a palette's last
+	// hue or shade is a no-op in the library; the view disables those controls.
+	const handleDeletePaletteRow = useCallback(
+		(paletteId: string, row: string) => {
+			const result = deletePaletteRow(nodes as Node<ComponentNodeData>[], edges, paletteId, row);
+			if (result.nodes === nodes) return;
+
+			const colorsRemoved = nodes.length - result.nodes.length;
+			setNodes(result.nodes);
+			setEdges(result.edges);
+			toast({
+				title: `${row} hue removed`,
+				description: `${colorsRemoved} color${colorsRemoved === 1 ? "" : "s"} removed from the palette.`,
+				action: (
+					<ToastAction altText="Undo palette delete" onClick={undo}>
+						Undo
+					</ToastAction>
+				),
+			});
+		},
+		[nodes, edges, setNodes, setEdges, toast, undo],
+	);
+
+	const handleDeletePaletteColumn = useCallback(
+		(paletteId: string, column: string) => {
+			const result = deletePaletteColumn(nodes as Node<ComponentNodeData>[], edges, paletteId, column);
+			if (result.nodes === nodes) return;
+
+			const colorsRemoved = nodes.length - result.nodes.length;
+			setNodes(result.nodes);
+			setEdges(result.edges);
+			toast({
+				title: `Shade ${column} removed`,
+				description: `${colorsRemoved} color${colorsRemoved === 1 ? "" : "s"} removed from the palette.`,
+				action: (
+					<ToastAction altText="Undo palette delete" onClick={undo}>
+						Undo
+					</ToastAction>
+				),
+			});
+		},
+		[nodes, edges, setNodes, setEdges, toast, undo],
+	);
+
+	const handleDeletePalette = useCallback(
+		(paletteId: string) => {
+			const palette = (nodes as Node<ComponentNodeData>[]).find((node) => node.id === paletteId);
+			const result = deletePalette(nodes as Node<ComponentNodeData>[], edges, paletteId);
+			if (result.nodes === nodes) return;
+
+			// The palette group is one of the removed nodes, and it is not a color.
+			const colorsRemoved = nodes.length - result.nodes.length - 1;
+			const label = palette?.data.label.trim();
+			setNodes(result.nodes);
+			setEdges(result.edges);
+			toast({
+				title: label ? `${label} palette removed` : "Palette removed",
+				description: `${colorsRemoved} color${colorsRemoved === 1 ? "" : "s"} removed.`,
+				action: (
+					<ToastAction altText="Undo palette delete" onClick={undo}>
+						Undo
+					</ToastAction>
+				),
+			});
+		},
+		[nodes, edges, setNodes, setEdges, toast, undo],
+	);
+
 	// Apply a token health fix as one undoable change. The operation engine checks
 	// parent rules and rejects the whole fix if any part of it is illegal, so a
 	// partly-applied fix never lands.
@@ -1535,6 +1608,9 @@ export const ComponentLibraryPlanner = ({
 											onStartTailwind={() => {}}
 											onAddRow={() => {}}
 											onAddColumn={() => {}}
+											onDeleteRow={() => {}}
+											onDeleteColumn={() => {}}
+											onDeletePalette={() => {}}
 											readOnly
 										/>
 									) : (
@@ -1633,6 +1709,9 @@ export const ComponentLibraryPlanner = ({
 										onStartTailwind={handleStartTailwindPalette}
 										onAddRow={handleAddPaletteRow}
 										onAddColumn={handleAddPaletteColumn}
+										onDeleteRow={handleDeletePaletteRow}
+										onDeleteColumn={handleDeletePaletteColumn}
+										onDeletePalette={handleDeletePalette}
 										readOnly={isSharedView || isCanvasLocked}
 									/>
 								)}

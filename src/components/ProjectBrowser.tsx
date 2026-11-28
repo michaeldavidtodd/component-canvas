@@ -20,6 +20,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/integrations/supabase/client';
 import { useProject } from '@/hooks/project-context';
+import { createNewProjectDocument } from '@/lib/colorPalettes';
 import type { Project } from '@/types/project';
 
 interface ProjectBrowserProps {
@@ -185,8 +186,10 @@ export const ProjectBrowser = ({ open, onOpenChange }: ProjectBrowserProps) => {
       const project = await createProject(name, newDescription.trim() || undefined);
       if (project) {
         // Seed a version so the new project opens deterministically instead of
-        // inheriting what's currently on the canvas.
-        const version = await saveVersion(project.id, [], [], undefined, 'Initial version', false);
+        // inheriting what's currently on the canvas. A new file starts with
+        // Tailwind's palette, which the palette view can trim down.
+        const starter = createNewProjectDocument();
+        const version = await saveVersion(project.id, starter.nodes, starter.edges, undefined, 'Initial version', false);
         if (!version) {
           // Roll back so a failed create doesn't leave an empty project behind.
           await deleteProject(project.id, { silent: true });

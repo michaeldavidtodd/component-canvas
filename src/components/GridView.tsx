@@ -9,6 +9,7 @@ import { getBaseVariantColors, listAssignableColorTokens, resolveVariantColorRow
 import { DEFAULT_COLOR_THEME_ID } from "@/lib/colorThemes";
 import { buildTokenLayout, TOKEN_COLUMN_MAX_WIDTH, TOKEN_COLUMN_MIN_WIDTH, TOKEN_HEADER_HEIGHT, TOKEN_NODE_HEIGHT, TOKEN_ROW_HEIGHT, type TokenLayoutItem, type TokenLayoutLink } from "@/lib/tokenLayout";
 import { buildTokenSwatchMap } from "@/lib/tokenColors";
+import { isPaletteNode } from "@/lib/colorPalettes";
 import { buildTokenParentMap, getTokenPath, listBranchTokenIds } from "@/lib/semanticTokens";
 import { getNodeValidationIssues, type NodeValidationContext } from "@/lib/nodeValidation";
 import { canAssignParent, getChildTypeOptions } from "@/lib/parentRules";
@@ -868,7 +869,9 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 	}, [revealNodeId, layout.items, onRevealComplete]);
 
 	if (layout.items.length === 0) {
-		const hasNodes = nodes.some((node) => !node.hidden);
+		// A document can hold a palette and nothing else; the palette is not a map
+		// block, so this still reads as an empty plan.
+		const hasNodes = nodes.some((node) => !node.hidden && !isPaletteNode(node.data));
 		const hasVisibleTypes = visibleTypes.size > 0;
 		const title = !hasNodes ? "Nothing to map yet" : !hasVisibleTypes ? "No node types selected" : "No nodes match the current filters";
 		const description = !hasNodes ? "Add components, variants, or tokens from the Add menu or the canvas, then connect them. They'll appear here as a structured map." : !hasVisibleTypes ? "Turn on a node type in the header to see it in the map." : "The current filters hide every node. Turn on a node type in the header to see it.";

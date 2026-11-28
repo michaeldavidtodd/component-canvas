@@ -97,3 +97,12 @@ describe("WorkspaceHeader palette toggle", () => {
 		expect(html).not.toContain("Palette nodes");
 	});
 });
+
+describe("WorkspaceHeader type counts", () => {
+	it("leaves palette nodes out of the map's type filters", () => {
+		const html = render({ nodes: [paletteNode, swatchNode, plainNode], viewMode: "tokens" });
+
+		expect(html).toMatch(/Design Token<\/span><span[^>]*>1<\/span>/);
+		expect(html).toMatch(/Group<\/span><span[^>]*>0<\/span>/);
+	});
+});

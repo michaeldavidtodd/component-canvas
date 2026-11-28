@@ -54,6 +54,21 @@ export const isPaletteSwatch = (data: ComponentNodeData): boolean => !!data.pale
 export const isPaletteNode = (data: ComponentNodeData): boolean => isPaletteSwatch(data) || (data.componentType === "group" && (data.paletteColumns?.length ?? 0) > 0);
 
 /**
+ * A canvas view of the document: palette nodes hidden, and the edges that would
+ * point at them dropped. The palette view and the structured map read the full
+ * document; the canvas (and a version preview) leaves the grid out unless asked.
+ */
+export const hidePaletteNodes = (nodes: Node<ComponentNodeData>[], edges: Edge[]): PaletteMutation => {
+	const paletteNodeIds = new Set(nodes.filter((node) => isPaletteNode(node.data)).map((node) => node.id));
+	if (paletteNodeIds.size === 0) return { nodes, edges };
+
+	return {
+		nodes: nodes.map((node) => (paletteNodeIds.has(node.id) ? { ...node, hidden: true } : node)),
+		edges: edges.filter((edge) => !paletteNodeIds.has(edge.source) && !paletteNodeIds.has(edge.target)),
+	};
+};
+
+/**
  * The palettes a document defines, in canvas order.
  *
  * Membership is read from the containment edges, so a swatch that a semantic token also
@@ -90,6 +105,15 @@ export const listColorPalettes = (nodes: Node<ComponentNodeData>[], edges: Edge[
 
 /** Every token id that belongs to a palette, so the review can tell a definition from a reference. */
 export const listPaletteSwatchIds = (nodes: Node<ComponentNodeData>[]): Set<string> => new Set(nodes.filter((node) => node.data.componentType === "token" && isPaletteSwatch(node.data)).map((node) => node.id));
+
+/** Swatches a palette contains, read from its containment edges. */
+const listPaletteSwatches = (nodes: Node<ComponentNodeData>[], edges: Edge[], paletteId: string): Node<ComponentNodeData>[] => {
+	const nodeById = new Map(nodes.map((node) => [node.id, node]));
+	return edges
+		.filter((edge) => edge.source === paletteId)
+		.map((edge) => nodeById.get(edge.target))
+		.filter((node): node is Node<ComponentNodeData> => !!node && isPaletteSwatch(node.data));
+};
 
 /** Place a new palette to the right of everything already on the canvas. */
 const findPalettePosition = (nodes: Node<ComponentNodeData>[]): { x: number; y: number } => {
@@ -130,6 +154,13 @@ const buildSwatchEdge = (paletteId: string, tokenId: string): Edge => ({
 	type: "default",
 	style: { stroke: getEdgeColor("group", "token") },
 });
+
+/**
+ * A cell id derived from its row and column labels. Both labels are unique
+ * within a palette, so an added row or column can't reuse a surviving cell's id
+ * after another one was deleted.
+ */
+const cellId = (paletteId: string, row: string, column: string): string => `${paletteId}-${row.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${column.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 
 /** Position of the cell at `rowIndex` and `columnIndex`, relative to the palette. */
 const cellPosition = (palette: Node<ComponentNodeData>, rowIndex: number, columnIndex: number): { x: number; y: number } => ({
@@ -172,7 +203,7 @@ export const createTailwindPalette = (nodes: Node<ComponentNodeData>[], edges: E
 	const swatchEdges: Edge[] = [];
 	TAILWIND_HUES.forEach((hue, rowIndex) => {
 		TAILWIND_SHADES.forEach((shade, columnIndex) => {
-			const id = `${paletteId}-${hue.label.toLowerCase()}-${shade}`;
+			const id = cellId(paletteId, hue.label, shade);
 			swatches.push(
 				buildSwatch({
 					id,
@@ -189,6 +220,16 @@ export const createTailwindPalette = (nodes: Node<ComponentNodeData>[], edges: E
 	});
 
 	return { nodes: [...nodes, palette, ...swatches], edges: [...edges, ...swatchEdges], paletteId };
+};
+
+/**
+ * The document a new project starts with: Tailwind's default palette, laid out
+ * on an otherwise empty canvas. A file opens with a usable set of color literals
+ * instead of an empty grid, so the palette view is immediately meaningful.
+ */
+export const createNewProjectDocument = (): PaletteMutation => {
+	const { nodes, edges } = createTailwindPalette([], []);
+	return { nodes, edges };
 };
 
 /** A row name a palette isn't using yet. */
@@ -221,7 +262,7 @@ export const addPaletteRow = (nodes: Node<ComponentNodeData>[], edges: Edge[], p
 
 	const swatches = columns.map((column, columnIndex) =>
 		buildSwatch({
-			id: `${paletteId}-r${rowIndex}-c${columnIndex}`,
+			id: cellId(paletteId, row, column),
 			label: `${row} ${column}`,
 			description: `Added to the ${palette.data.label} palette.`,
 			position: cellPosition(palette, rowIndex, columnIndex),
@@ -248,7 +289,7 @@ export const addPaletteColumn = (nodes: Node<ComponentNodeData>[], edges: Edge[]
 
 	const swatches = rows.map((row, rowIndex) =>
 		buildSwatch({
-			id: `${paletteId}-r${rowIndex}-c${columnIndex}`,
+			id: cellId(paletteId, row, column),
 			label: `${row} ${column}`,
 			description: `Added to the ${palette.data.label} palette.`,
 			position: cellPosition(palette, rowIndex, columnIndex),
@@ -261,4 +302,79 @@ export const addPaletteColumn = (nodes: Node<ComponentNodeData>[], edges: Edge[]
 		nodes: [...nodes.map((node) => (node.id === paletteId ? { ...node, data: { ...node.data, paletteColumns: [...columns, column] } } : node)), ...swatches],
 		edges: [...edges, ...swatches.map((swatch) => buildSwatchEdge(paletteId, swatch.id))],
 	};
+};
+
+/** Remove nodes and every edge touching them. */
+const removePaletteContent = (nodes: Node<ComponentNodeData>[], edges: Edge[], removedIds: ReadonlySet<string>): PaletteMutation => ({
+	nodes: nodes.filter((node) => !removedIds.has(node.id)),
+	edges: edges.filter((edge) => !removedIds.has(edge.source) && !removedIds.has(edge.target)),
+});
+
+const findPalette = (nodes: Node<ComponentNodeData>[], paletteId: string): Node<ComponentNodeData> | undefined => nodes.find((node) => node.id === paletteId && node.data.componentType === "group" && (node.data.paletteColumns?.length ?? 0) > 0);
+
+/** Write a palette's new axes and place its swatches on the grid those axes describe. */
+const relayoutPalette = (nodes: Node<ComponentNodeData>[], edges: Edge[], paletteId: string, data: Partial<ComponentNodeData>): PaletteMutation => {
+	const palette = findPalette(nodes, paletteId);
+	if (!palette) return { nodes, edges };
+
+	const nextPalette = { ...palette, data: { ...palette.data, ...data } };
+	const rows = nextPalette.data.paletteRows ?? [];
+	const columns = nextPalette.data.paletteColumns ?? [];
+	const containedIds = new Set(listPaletteSwatches(nodes, edges, paletteId).map((swatch) => swatch.id));
+
+	return {
+		nodes: nodes.map((node) => {
+			if (node.id === paletteId) return nextPalette;
+			if (!containedIds.has(node.id)) return node;
+
+			const rowIndex = rows.indexOf(node.data.paletteRow as string);
+			const columnIndex = columns.indexOf(node.data.paletteColumn as string);
+			if (rowIndex === -1 || columnIndex === -1) return node;
+
+			return { ...node, position: cellPosition(nextPalette, rowIndex, columnIndex) };
+		}),
+		edges,
+	};
+};
+
+/**
+ * Delete a hue row: its swatches and its label. A palette keeps at least one
+ * hue, because a row of an empty grid would not describe anything. The remaining
+ * swatches close the gap so their canvas positions still match their cells.
+ */
+export const deletePaletteRow = (nodes: Node<ComponentNodeData>[], edges: Edge[], paletteId: string, row: string): PaletteMutation => {
+	const palette = findPalette(nodes, paletteId);
+	if (!palette) return { nodes, edges };
+
+	const rows = palette.data.paletteRows ?? [];
+	if (rows.length <= 1 || !rows.includes(row)) return { nodes, edges };
+
+	const removedIds = new Set(listPaletteSwatches(nodes, edges, paletteId).filter((swatch) => swatch.data.paletteRow === row).map((swatch) => swatch.id));
+	const remaining = removePaletteContent(nodes, edges, removedIds);
+	return relayoutPalette(remaining.nodes, remaining.edges, paletteId, { paletteRows: rows.filter((candidate) => candidate !== row) });
+};
+
+/**
+ * Delete a shade column: its swatches and its label. A palette keeps at least
+ * one shade for the same reason it keeps a hue.
+ */
+export const deletePaletteColumn = (nodes: Node<ComponentNodeData>[], edges: Edge[], paletteId: string, column: string): PaletteMutation => {
+	const palette = findPalette(nodes, paletteId);
+	if (!palette) return { nodes, edges };
+
+	const columns = palette.data.paletteColumns ?? [];
+	if (columns.length <= 1 || !columns.includes(column)) return { nodes, edges };
+
+	const removedIds = new Set(listPaletteSwatches(nodes, edges, paletteId).filter((swatch) => swatch.data.paletteColumn === column).map((swatch) => swatch.id));
+	const remaining = removePaletteContent(nodes, edges, removedIds);
+	return relayoutPalette(remaining.nodes, remaining.edges, paletteId, { paletteColumns: columns.filter((candidate) => candidate !== column) });
+};
+
+/** Delete a palette and every swatch it contains. */
+export const deletePalette = (nodes: Node<ComponentNodeData>[], edges: Edge[], paletteId: string): PaletteMutation => {
+	const palette = findPalette(nodes, paletteId);
+	if (!palette) return { nodes, edges };
+
+	const removedIds = new Set([paletteId, ...listPaletteSwatches(nodes, edges, paletteId).map((swatch) => swatch.id)]);
+	return removePaletteContent(nodes, edges, removedIds);
 };

@@ -78,11 +78,12 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, o
 	const description = previewVersion ? `${formatVersionName(previewVersion)}${projectName ? ` · ${projectName}` : ""}` : isPreviewing ? "Loading version…" : VIEW_COPY[viewMode].description;
 
 	// Counts reflect the project, not the current filter, so a hidden type still
-	// shows how many nodes the toggle would reveal.
+	// shows how many nodes the toggle would reveal. Palette nodes are left out:
+	// they are a grid with their own view, not map rows.
 	const typeCounts = useMemo(() => {
 		const counts = new Map<ComponentType, number>();
 		for (const node of nodes) {
-			if (node.hidden) continue;
+			if (node.hidden || isPaletteNode(node.data)) continue;
 			const type = node.data.componentType;
 			counts.set(type, (counts.get(type) ?? 0) + 1);
 		}

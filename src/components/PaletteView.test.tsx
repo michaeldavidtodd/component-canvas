@@ -26,7 +26,7 @@ const swatches = [swatch("red-50", "Red", "50", "oklch(97.1% 0.013 17.38)"), swa
 const edges: Edge[] = swatches.map((entry) => ({ id: `e-${entry.id}`, source: "palette", target: entry.id }));
 
 const render = (props: Partial<Parameters<typeof PaletteView>[0]> = {}) =>
-	renderToStaticMarkup(<PaletteView nodes={[paletteNode, ...swatches]} edges={edges} selectedNodeId={null} onNodeSelect={noop} onStartTailwind={noop} onAddRow={noop} onAddColumn={noop} {...props} />);
+	renderToStaticMarkup(<PaletteView nodes={[paletteNode, ...swatches]} edges={edges} selectedNodeId={null} onNodeSelect={noop} onStartTailwind={noop} onAddRow={noop} onAddColumn={noop} onDeleteRow={noop} onDeleteColumn={noop} onDeletePalette={noop} {...props} />);
 
 describe("PaletteView", () => {
 	it("offers Tailwind's palette in the blank state", () => {
@@ -76,10 +76,34 @@ describe("PaletteView", () => {
 		expect(html).toContain("Add shade");
 	});
 
+	it("offers removing a hue, a shade, and the palette in bulk", () => {
+		const html = render();
+
+		expect(html).toContain("Delete the Red hue and its 2 colors");
+		expect(html).toContain("Delete the 50 shade and its 2 colors");
+		expect(html).toContain("Delete the Tailwind palette and its 2 colors");
+		expect(html).toContain("Delete palette");
+	});
+
+	it("keeps the last hue and shade, since a palette needs both axes", () => {
+		const single = swatch("red-50", "Red", "50", "oklch(97.1% 0.013 17.38)");
+		const html = render({
+			nodes: [{ ...paletteNode, data: { ...paletteNode.data, paletteRows: ["Red"], paletteColumns: ["50"] } }, single],
+			edges: [{ id: "e-red-50", source: "palette", target: "red-50" }],
+		});
+
+		expect(html).toMatch(new RegExp('<button(?=[^>]*aria-label="Delete the Red hue and its 1 color")(?=[^>]*disabled)[^>]*>'));
+		expect(html).toMatch(new RegExp('<button(?=[^>]*aria-label="Delete the 50 shade and its 1 color")(?=[^>]*disabled)[^>]*>'));
+		expect(html).toContain("1 hue × 1 shade");
+	});
+
 	it("drops the editing actions when the view is read-only", () => {
 		const html = render({ readOnly: true });
 
 		expect(html).not.toMatch(/Start with Tailwind(?:&#x27;|')s palette/);
 		expect(html).not.toContain("Add shade");
+		expect(html).not.toContain("Delete palette");
+		expect(html).not.toContain("Delete the Red hue");
+		expect(html).not.toContain("Delete the 50 shade");
 	});
 });

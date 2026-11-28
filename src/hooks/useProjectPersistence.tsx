@@ -5,6 +5,7 @@ import { useAuth } from './useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { ToastAction } from '@/components/ui/toast';
 import { formatVersionName } from '@/lib/versions';
+import { createNewProjectDocument } from '@/lib/colorPalettes';
 import { serializeDocument } from '@/lib/documentSnapshot';
 import type { Json } from '@/integrations/supabase/types';
 import type { Project, ProjectVersion } from '@/types/project';
@@ -485,10 +486,12 @@ export const useProjectPersistence = () => {
         if (remaining.length > 0) {
           await selectProject(remaining[0]);
         } else {
-          // Keep the app usable when the last project is deleted.
+          // Keep the app usable when the last project is deleted. The replacement
+          // is a new file, so it starts with Tailwind's palette like any other.
           const replacement = await createProject('Untitled Project');
           if (replacement) {
-            await saveVersion(replacement.id, [], [], undefined, 'Initial version', false);
+            const starter = createNewProjectDocument();
+            await saveVersion(replacement.id, starter.nodes, starter.edges, undefined, 'Initial version', false);
           }
         }
       }
@@ -576,7 +579,8 @@ export const useProjectPersistence = () => {
         }
       } else {
         // Keep the copy usable even when the source has no versions.
-        const version = await saveVersion(newProject.id, [], [], undefined, 'Initial version', false);
+        const starter = createNewProjectDocument();
+        const version = await saveVersion(newProject.id, starter.nodes, starter.edges, undefined, 'Initial version', false);
         if (!version) {
           await supabase.from('projects').delete().eq('id', newProject.id);
           throw new Error('Failed to seed an initial version for the duplicate');

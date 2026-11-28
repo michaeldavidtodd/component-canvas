@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Node, Edge } from '@xyflow/react';
 import { useAuth } from '@/hooks/useAuth';
 import { useProject } from '@/hooks/project-context';
-import { initialNodes, initialEdges } from '@/lib/initial-elements';
+import { createInitialDocument } from '@/lib/initial-elements';
 
 interface ProjectManagerProps {
   onProjectLoaded: (nodes: Node[], edges: Edge[]) => void;
@@ -87,7 +87,8 @@ export const ProjectManager = ({ onProjectLoaded, onInitialized }: ProjectManage
         console.log('🆕 Creating new project');
         const project = await createProject('My Component Library', 'A visual library of design components');
         if (project) {
-          await saveVersion(project.id, initialNodes, initialEdges, undefined, 'Initial version', false);
+          const initialDocument = createInitialDocument();
+          await saveVersion(project.id, initialDocument.nodes, initialDocument.edges, undefined, 'Initial version', false);
         }
       }
       setIsInitialized(true);
@@ -130,7 +131,8 @@ export const ProjectManager = ({ onProjectLoaded, onInitialized }: ProjectManage
       onProjectLoaded(latestVersion.nodes, latestVersion.edges);
     } else {
       console.log('🎯 Loading default nodes');
-      onProjectLoaded(initialNodes, initialEdges);
+      const initialDocument = createInitialDocument();
+      onProjectLoaded(initialDocument.nodes, initialDocument.edges);
     }
   }, [versions, versionsLoading, currentProject, isInitialized, onProjectLoaded]);
 
@@ -138,7 +140,8 @@ export const ProjectManager = ({ onProjectLoaded, onInitialized }: ProjectManage
   useEffect(() => {
     if ((isAnonymous || !user) && !loading && !isInitialized) {
       console.log('👤 Anonymous user - using defaults');
-      onProjectLoaded(initialNodes, initialEdges);
+      const initialDocument = createInitialDocument();
+      onProjectLoaded(initialDocument.nodes, initialDocument.edges);
       setIsInitialized(true);
       onInitialized(true);
     }

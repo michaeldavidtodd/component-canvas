@@ -1,4 +1,7 @@
-import { Edge } from "@xyflow/react";
+import type { Edge, Node } from "@xyflow/react";
+
+import type { ComponentNodeData } from "@/types/component";
+import { createTailwindPalette } from "@/lib/colorPalettes";
 
 export const initialNodes = [
 	{
@@ -332,3 +335,13 @@ export const initialEdges: Edge[] = [
 		style: { stroke: "hsl(45 100% 68%)" },
 	},
 ];
+
+/**
+ * The document a new account opens: the demo plan plus the palette every new
+ * file starts from, laid out beside it. Built in one call so the palette's node
+ * and edge ids agree.
+ */
+export const createInitialDocument = (): { nodes: Node<ComponentNodeData>[]; edges: Edge[] } => {
+	const { nodes, edges } = createTailwindPalette(initialNodes as Node<ComponentNodeData>[], initialEdges);
+	return { nodes, edges };
+};

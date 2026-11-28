@@ -1,6 +1,6 @@
 import { memo, useMemo } from "react";
 import type { Edge, Node } from "@xyflow/react";
-import { Palette, Plus } from "lucide-react";
+import { Palette, Plus, Trash2 } from "lucide-react";
 
 import type { ComponentNodeData } from "@/types/component";
 import { listColorPalettes, paletteCellKey, type ColorPalette } from "@/lib/colorPalettes";
@@ -8,7 +8,6 @@ import { getDefaultTokenFormat, toCssColor } from "@/lib/tokenValues";
 import { getNodeValidationIssues } from "@/lib/nodeValidation";
 import { TAILWIND_HUES, TAILWIND_SHADES } from "@/lib/tailwindPalette";
 import { Button } from "@/components/ui/button";
-import { Card } from "./ui/card";
 
 interface PaletteViewProps {
 	nodes: Node<ComponentNodeData>[];
@@ -19,6 +18,10 @@ interface PaletteViewProps {
 	onStartTailwind: () => void;
 	onAddRow: (paletteId: string) => void;
 	onAddColumn: (paletteId: string) => void;
+	/** Remove a hue row, a shade column, or the whole palette in one step. */
+	onDeleteRow: (paletteId: string, row: string) => void;
+	onDeleteColumn: (paletteId: string, column: string) => void;
+	onDeletePalette: (paletteId: string) => void;
 	/** Locked editing or a read-only shared project: the grid is a preview. */
 	readOnly?: boolean;
 }
@@ -54,6 +57,12 @@ const PaletteSwatch = memo(({ label, node, selected, onSelect }: PaletteSwatchPr
 });
 PaletteSwatch.displayName = "PaletteSwatch";
 
+/** "1 color" / "11 colors", for the bulk-delete labels. */
+const colorCount = (count: number): string => `${count} color${count === 1 ? "" : "s"}`;
+
+/** "1 hue" / "2 hues", so deleting down to one still reads correctly. */
+const countNoun = (count: number, singular: string, plural: string): string => `${count} ${count === 1 ? singular : plural}`;
+
 interface PaletteSectionProps {
 	palette: ColorPalette;
 	nodeById: ReadonlyMap<string, Node<ComponentNodeData>>;
@@ -61,17 +70,20 @@ interface PaletteSectionProps {
 	onNodeSelect: (node: Node<ComponentNodeData> | null) => void;
 	onAddRow: (paletteId: string) => void;
 	onAddColumn: (paletteId: string) => void;
+	onDeleteRow: (paletteId: string, row: string) => void;
+	onDeleteColumn: (paletteId: string, column: string) => void;
+	onDeletePalette: (paletteId: string) => void;
 	readOnly: boolean;
 }
 
 /** One palette as a hue × shade table. Rows are hues, columns are shades. */
-const PaletteSection = ({ palette, nodeById, selectedNodeId, onNodeSelect, onAddRow, onAddColumn, readOnly }: PaletteSectionProps) => (
+const PaletteSection = ({ palette, nodeById, selectedNodeId, onNodeSelect, onAddRow, onAddColumn, onDeleteRow, onDeleteColumn, onDeletePalette, readOnly }: PaletteSectionProps) => (
 	<section className="" onClick={(event) => event.stopPropagation()}>
 		<div className="flex flex-wrap items-end justify-between gap-3 py-3">
 			<div className="min-w-0">
 				<h2 className="text-sm font-semibold text-foreground">{palette.label}</h2>
 				<p className="text-xs text-muted-foreground">
-					{palette.rows.length} hues × {palette.columns.length} shades · Select a swatch to edit its value in the properties panel.
+					{countNoun(palette.rows.length, "hue", "hues")} × {countNoun(palette.columns.length, "shade", "shades")} · Select a swatch to edit its value in the properties panel.
 				</p>
 			</div>
 			{!readOnly && (
@@ -83,6 +95,17 @@ const PaletteSection = ({ palette, nodeById, selectedNodeId, onNodeSelect, onAdd
 					<Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => onAddColumn(palette.id)}>
 						<Plus className="size-4" />
 						Add shade
+					</Button>
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						className="gap-1.5 text-muted-foreground hover:text-destructive"
+						onClick={() => onDeletePalette(palette.id)}
+						aria-label={`Delete the ${palette.label} palette and its ${colorCount(palette.cellByPosition.size)}`}
+					>
+						<Trash2 className="size-4" />
+						Delete palette
 					</Button>
 				</div>
 			)}
@@ -100,7 +123,23 @@ const PaletteSection = ({ palette, nodeById, selectedNodeId, onNodeSelect, onAdd
 					</th>
 					{palette.columns.map((column) => (
 						<th key={column} scope="col" className="border-r border-b border-border bg-workspace px-2 py-3 text-center text-xs font-medium text-muted-foreground last:border-r-0">
-							{column}
+							<span className="inline-flex items-center justify-center gap-0.5">
+								{column}
+								{!readOnly && (
+									<Button
+										type="button"
+										variant="ghost"
+										size="icon-xs"
+										onClick={() => onDeleteColumn(palette.id, column)}
+										disabled={palette.columns.length <= 1}
+										aria-label={`Delete the ${column} shade and its ${colorCount(palette.rows.length)}`}
+										title={palette.columns.length <= 1 ? "A palette keeps at least one shade" : `Delete the ${column} shade and its ${colorCount(palette.rows.length)}`}
+										className="text-muted-foreground/60 hover:text-destructive"
+									>
+										<Trash2 className="size-3" />
+									</Button>
+								)}
+							</span>
 						</th>
 					))}
 				</tr>
@@ -109,7 +148,23 @@ const PaletteSection = ({ palette, nodeById, selectedNodeId, onNodeSelect, onAdd
 				{palette.rows.map((row) => (
 					<tr key={row} className="last:[&_td]:border-b-0">
 						<th scope="row" className="border-r border-b border-border bg-workspace px-3 py-1 text-left text-xs font-medium text-foreground">
-							<span>{row}</span>
+							<span className="flex items-center justify-between gap-1">
+								<span>{row}</span>
+								{!readOnly && (
+									<Button
+										type="button"
+										variant="ghost"
+										size="icon-xs"
+										onClick={() => onDeleteRow(palette.id, row)}
+										disabled={palette.rows.length <= 1}
+										aria-label={`Delete the ${row} hue and its ${colorCount(palette.columns.length)}`}
+										title={palette.rows.length <= 1 ? "A palette keeps at least one hue" : `Delete the ${row} hue and its ${colorCount(palette.columns.length)}`}
+										className="text-muted-foreground/60 hover:text-destructive"
+									>
+										<Trash2 className="size-3" />
+									</Button>
+								)}
+							</span>
 						</th>
 						{palette.columns.map((column) => {
 							const tokenId = palette.cellByPosition.get(paletteCellKey(row, column));
@@ -132,9 +187,11 @@ const PaletteSection = ({ palette, nodeById, selectedNodeId, onNodeSelect, onAdd
  *
  * A palette is a hue per row and a shade per column, and every cell is an
  * ordinary color token, so a swatch is edited with the same color fields as any
- * other token. An empty document offers Tailwind's default palette as a start.
+ * other token. A new project opens with Tailwind's palette; a hue, a shade, or
+ * the whole palette can be removed in one step. A document without a palette
+ * offers Tailwind's as a start.
  */
-export const PaletteView = ({ nodes, edges, selectedNodeId, onNodeSelect, onStartTailwind, onAddRow, onAddColumn, readOnly = false }: PaletteViewProps) => {
+export const PaletteView = ({ nodes, edges, selectedNodeId, onNodeSelect, onStartTailwind, onAddRow, onAddColumn, onDeleteRow, onDeleteColumn, onDeletePalette, readOnly = false }: PaletteViewProps) => {
 	const palettes = useMemo(() => listColorPalettes(nodes, edges), [nodes, edges]);
 	const nodeById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
 
@@ -162,7 +219,7 @@ export const PaletteView = ({ nodes, edges, selectedNodeId, onNodeSelect, onStar
 	return (
 		<div className="h-full overflow-auto bg-canvas px-6 pb-24" onClick={() => onNodeSelect(null)}>
 			{palettes.map((palette) => (
-				<PaletteSection key={palette.id} palette={palette} nodeById={nodeById} selectedNodeId={selectedNodeId} onNodeSelect={onNodeSelect} onAddRow={onAddRow} onAddColumn={onAddColumn} readOnly={readOnly} />
+				<PaletteSection key={palette.id} palette={palette} nodeById={nodeById} selectedNodeId={selectedNodeId} onNodeSelect={onNodeSelect} onAddRow={onAddRow} onAddColumn={onAddColumn} onDeleteRow={onDeleteRow} onDeleteColumn={onDeleteColumn} onDeletePalette={onDeletePalette} readOnly={readOnly} />
 			))}
 		</div>
 	);

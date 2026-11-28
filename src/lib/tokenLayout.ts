@@ -1,6 +1,7 @@
 import type { Edge, Node } from "@xyflow/react";
 
 import type { ComponentNodeData, ComponentType } from "@/types/component";
+import { isPaletteNode } from "@/lib/colorPalettes";
 import { getEdgeColor } from "@/lib/componentTypes";
 import { getAncestorChain, type TitleLayer } from "@/lib/nodeHierarchy";
 import { isSemanticToken } from "@/lib/tokenValues";
@@ -247,8 +248,10 @@ export const buildTokenLayout = (nodes: Node<ComponentNodeData>[], edges: Edge[]
 	}
 
 	// Roots are enabled nodes with no incoming edge. Type rank keeps main
-	// components above variants and tokens above their usages.
-	const roots = allNodes.filter((node) => typeVisible(node) && !incomingEdge.has(node.id)).sort(compareRoots);
+	// components above variants and tokens above their usages. A palette is a grid
+	// with its own view, so it never becomes a map block of hundreds of swatch
+	// rows; the canvas draws it only when explicitly asked.
+	const roots = allNodes.filter((node) => typeVisible(node) && !incomingEdge.has(node.id) && !isPaletteNode(node.data)).sort(compareRoots);
 
 	// Visibility flows down from the roots. A node whose parent is hidden is not
 	// reachable, so it disappears with that parent. A node with another visible
