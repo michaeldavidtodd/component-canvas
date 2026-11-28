@@ -73,6 +73,17 @@ export const getTokenPath = (tokenId: string, nodeLookup: NodeLookupLike, parent
 export const getTokenPathFromEdges = (tokenId: string, nodeLookup: NodeLookupLike, edges: Edge[]): string => getTokenPath(tokenId, nodeLookup, buildTokenParentMap(edges));
 
 /**
+ * The names a card draws for a token: its own segment as the title, and the
+ * full alias only when the chain above it makes that name longer than the
+ * segment. A root segment and a literal are named by one line alone, and a
+ * migrated segment that happens to contain dots is still one segment.
+ */
+export const getTokenNames = (data: ComponentNodeData, alias: string): { title: string; alias: string | undefined } => {
+	const title = data.componentType === "token" && isSemanticToken(data.tokenKind) ? getTokenSegment(data) : data.label;
+	return { title, alias: alias === title ? undefined : alias };
+};
+
+/**
  * The literal a semantic token maps to in a theme. A theme that sets nothing
  * follows the default theme, so a plan only names the themes that differ.
  */

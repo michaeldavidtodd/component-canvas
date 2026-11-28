@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Edge, Node } from "@xyflow/react";
 
 import type { ComponentNodeData } from "@/types/component";
-import { buildTokenParentMap, getThemeLiteralId, getTokenPath, getTokenPathFromEdges, getTokenSegment, listBranchTokenIds } from "@/lib/semanticTokens";
+import { buildTokenParentMap, getThemeLiteralId, getTokenNames, getTokenPath, getTokenPathFromEdges, getTokenSegment, listBranchTokenIds } from "@/lib/semanticTokens";
 
 const token = (id: string, data: Partial<ComponentNodeData> = {}): Node<ComponentNodeData> => ({
 	id,
@@ -73,6 +73,34 @@ describe("getTokenPath", () => {
 
 	it("resolves from the document's edges", () => {
 		expect(getTokenPathFromEdges("background", lookupOf(...chain()), chainEdges)).toBe("brand.primary.background");
+	});
+});
+
+describe("getTokenNames", () => {
+	it("titles a chained token by its own segment and sets the alias beneath it", () => {
+		const foreground = semantic("foreground", "foreground");
+		const alias = getTokenPath("foreground", lookupOf(...chain()), buildTokenParentMap(chainEdges));
+
+		expect(getTokenNames(foreground.data, alias)).toEqual({ title: "foreground", alias: "brand.primary.foreground" });
+	});
+
+	it("titles a root segment by its one segment, with no second line", () => {
+		const brand = semantic("brand", "brand");
+
+		expect(getTokenNames(brand.data, getTokenPath("brand", lookupOf(...chain()), buildTokenParentMap(chainEdges)))).toEqual({ title: "brand", alias: undefined });
+	});
+
+	it("keeps a segment that contains dots on one line, because it is one segment", () => {
+		// A migrated name stays a single segment until it is split.
+		const flattened = semantic("brand.primary", "brand.primary");
+
+		expect(getTokenNames(flattened.data, getTokenPath("brand.primary", lookupOf(flattened), new Map()))).toEqual({ title: "brand.primary", alias: undefined });
+	});
+
+	it("names a literal by its label, with no second line", () => {
+		const literal = token("value", { label: "Indigo 500", tokenKind: "literal" });
+
+		expect(getTokenNames(literal.data, "Indigo 500")).toEqual({ title: "Indigo 500", alias: undefined });
 	});
 });
 

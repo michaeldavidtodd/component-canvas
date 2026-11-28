@@ -58,7 +58,7 @@ Tokens come in two kinds. A **literal** holds a raw value. A **semantic** token 
 
 Colors are planned per theme. Light and dark are built in, and any other theme a plan uses appears alongside them, so a user-defined theme needs no migration. A theme without its own literal follows the default theme. A variant's color roles are grouped by theme: a theme follows the default theme's token until it sets its own.
 
-The canvas draws every theme at once: a variant role carries one swatch per theme, and a semantic token lists what its alias resolves to in each. The structured map has room for one swatch per chip, so it previews one theme, picked by the `Preview theme` switch that only appears in that view.
+The canvas draws every theme at once: a variant role carries one swatch per theme, and a semantic token lists what its alias resolves to in each. A token card is titled by the last segment it adds, with the full alias in mono beneath it once the chain has more than one segment. The structured map has room for one swatch per chip, so it previews one theme, picked by the `Preview theme` switch that only appears in that view.
 
 ## Tech stack
 

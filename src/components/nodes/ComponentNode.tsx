@@ -8,7 +8,7 @@ import { EMPTY_TITLE_LAYERS, getAncestorChain, titleLayersEqual, type TitleLayer
 import type { VariantColorRow } from "@/lib/variantColors";
 import { mergeVariantColorThemes, resolveVariantColorRows, variantColorRowsEqual } from "@/lib/variantColors";
 import { DEFAULT_COLOR_THEME_ID } from "@/lib/colorThemes";
-import { getTokenPathFromEdges } from "@/lib/semanticTokens";
+import { getTokenNames, getTokenPathFromEdges } from "@/lib/semanticTokens";
 import { resolveTokenColor, resolveTokenSwatch } from "@/lib/tokenColors";
 import { getChildDraft } from "@/lib/parentRules";
 import { useColorThemes } from "@/hooks/color-theme-context";
@@ -134,10 +134,12 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 	// The canvas shows every theme at once, so a node reads the plan's theme list
 	// rather than one previewed selection.
 	const colorThemes = useColorThemes();
-	// A semantic token is named by its alias, which is every segment above it
-	// joined onto its own. Reading it through the store keeps a child correct when
-	// a parent segment is renamed.
+	// The full alias: every segment above this token joined onto its own. Read
+	// through the store so a card follows a parent segment being renamed.
 	const tokenPath = useStore((s) => (data.componentType === "token" && tokenIsSemantic ? getTokenPathFromEdges(id, s.nodeLookup, s.edges) : data.label));
+	// The card titles a token by the one segment it adds and sets the full alias
+	// beneath it only when the chain makes that name longer than the segment.
+	const tokenNames = getTokenNames(data, tokenPath);
 	// What the alias resolves to in each theme, so the node shows both values
 	// instead of one and a switch.
 	const tokenThemeValues = useStore(
@@ -334,8 +336,13 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 									);
 								})}
 							</span>
+						) : data.componentType === "token" ? (
+							<span className="flex flex-col">
+								<span className="wrap-break-word">{tokenNames.title}</span>
+								{tokenNames.alias && <span className="mt-0.5 font-mono text-xs text-muted-foreground wrap-break-word">{tokenNames.alias}</span>}
+							</span>
 						) : (
-							data.componentType === "token" ? tokenPath : data.label
+							data.label
 						)}
 					</h3>
 					{/* Figma Link Button for main components */}
