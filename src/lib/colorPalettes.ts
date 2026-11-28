@@ -222,16 +222,6 @@ export const createTailwindPalette = (nodes: Node<ComponentNodeData>[], edges: E
 	return { nodes: [...nodes, palette, ...swatches], edges: [...edges, ...swatchEdges], paletteId };
 };
 
-/**
- * The document a new project starts with: Tailwind's default palette, laid out
- * on an otherwise empty canvas. A file opens with a usable set of color literals
- * instead of an empty grid, so the palette view is immediately meaningful.
- */
-export const createNewProjectDocument = (): PaletteMutation => {
-	const { nodes, edges } = createTailwindPalette([], []);
-	return { nodes, edges };
-};
-
 /** A row name a palette isn't using yet. */
 const nextRowLabel = (rows: readonly string[]): string => {
 	const used = new Set(rows);

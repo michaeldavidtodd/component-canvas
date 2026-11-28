@@ -5,7 +5,7 @@ import { useAuth } from './useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { ToastAction } from '@/components/ui/toast';
 import { formatVersionName } from '@/lib/versions';
-import { createNewProjectDocument } from '@/lib/colorPalettes';
+import { createInitialDocument } from '@/lib/initial-elements';
 import { serializeDocument } from '@/lib/documentSnapshot';
 import type { Json } from '@/integrations/supabase/types';
 import type { Project, ProjectVersion } from '@/types/project';
@@ -487,10 +487,10 @@ export const useProjectPersistence = () => {
           await selectProject(remaining[0]);
         } else {
           // Keep the app usable when the last project is deleted. The replacement
-          // is a new file, so it starts with Tailwind's palette like any other.
+          // is a new file, so it opens on the starter plan like any other.
           const replacement = await createProject('Untitled Project');
           if (replacement) {
-            const starter = createNewProjectDocument();
+            const starter = createInitialDocument();
             await saveVersion(replacement.id, starter.nodes, starter.edges, undefined, 'Initial version', false);
           }
         }
@@ -579,7 +579,7 @@ export const useProjectPersistence = () => {
         }
       } else {
         // Keep the copy usable even when the source has no versions.
-        const starter = createNewProjectDocument();
+        const starter = createInitialDocument();
         const version = await saveVersion(newProject.id, starter.nodes, starter.edges, undefined, 'Initial version', false);
         if (!version) {
           await supabase.from('projects').delete().eq('id', newProject.id);

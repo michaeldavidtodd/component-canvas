@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Edge, Node } from "@xyflow/react";
 
 import type { ComponentNodeData } from "@/types/component";
-import { addPaletteColumn, addPaletteRow, createNewProjectDocument, createTailwindPalette, deletePalette, deletePaletteColumn, deletePaletteRow, hidePaletteNodes, isPaletteNode, listColorPalettes, listPaletteSwatchIds, paletteCellKey } from "@/lib/colorPalettes";
+import { addPaletteColumn, addPaletteRow, createTailwindPalette, deletePalette, deletePaletteColumn, deletePaletteRow, hidePaletteNodes, isPaletteNode, listColorPalettes, listPaletteSwatchIds, paletteCellKey } from "@/lib/colorPalettes";
 import { TAILWIND_HUES, TAILWIND_SHADES } from "@/lib/tailwindPalette";
 
 const node = (id: string, data: Partial<ComponentNodeData>): Node<ComponentNodeData> => ({ id, type: "component", position: { x: 0, y: 0 }, data: { label: id, componentType: "token", description: "", ...data } });
@@ -119,19 +119,6 @@ describe("addPaletteColumn", () => {
 		expect(palette.columns[palette.columns.length - 1]).toBe("1000");
 		expect(added).toHaveLength(TAILWIND_HUES.length);
 		expect(added.every((entry) => entry.data.paletteColumn === "1000")).toBe(true);
-	});
-});
-
-describe("createNewProjectDocument", () => {
-	it("starts a new file with Tailwind's palette and nothing else", () => {
-		const document = createNewProjectDocument();
-		const palettes = listColorPalettes(document.nodes, document.edges);
-
-		expect(palettes).toHaveLength(1);
-		expect(palettes[0].rows).toEqual(TAILWIND_HUES.map((hue) => hue.label));
-		expect(palettes[0].columns).toEqual([...TAILWIND_SHADES]);
-		expect(document.nodes).toHaveLength(1 + TAILWIND_HUES.length * TAILWIND_SHADES.length);
-		expect(document.edges).toHaveLength(TAILWIND_HUES.length * TAILWIND_SHADES.length);
 	});
 });
 

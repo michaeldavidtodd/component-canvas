@@ -31,7 +31,10 @@ export const NODE_COLORS: Record<NodeKind, string> = {
 export const CARD_H = 92;
 export const CHIP_H = 40;
 
-export const SYSTEM_NODES: MapNodeDef[] = [
+/* The chapters' example system. It is a teaching system, not the starter plan:
+   its literal → alias → usage chain is what the four stages walk through, which
+   is why it carries an instance and two literals the starter omits. */
+export const CHAPTER_NODES: MapNodeDef[] = [
 	{ id: 'btn', kind: 'main', kindLabel: 'Main Component', name: 'Button', meta: 'Primary action', w: 190, chipW: 190 },
 	{ id: 'btn-sm', kind: 'variant', kindLabel: 'Variant', name: 'size / sm', meta: 'Compact density', w: 184, chipW: 190 },
 	{ id: 'btn-hover', kind: 'variant', kindLabel: 'Variant', name: 'state / hover', meta: 'Hover state', w: 196, chipW: 190 },
@@ -277,7 +280,7 @@ export function EvolutionMap({ state, className }: {
 							))}
 							<line x1={24} x2={1226} y1={46} y2={46} className="lp-colrule lp-colrule-top" />
 						</g>
-						{SYSTEM_NODES.map((n, ix) => {
+						{CHAPTER_NODES.map((n, ix) => {
 							const p = (POSES[state] && POSES[state][n.id]) || POSES[0][n.id];
 							return (
 								<g key={n.id} className="lp-en"

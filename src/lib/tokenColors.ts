@@ -1,6 +1,7 @@
 import type { Node } from "@xyflow/react";
 
 import type { ComponentNodeData, TokenType } from "@/types/component";
+import { isPaletteSwatch } from "@/lib/colorPalettes";
 import { DEFAULT_COLOR_THEME_ID } from "@/lib/colorThemes";
 import { getThemeLiteralId } from "@/lib/semanticTokens";
 import { getDefaultTokenFormat, isColorToken, isSemanticToken, toCssColor } from "@/lib/tokenValues";
@@ -16,12 +17,23 @@ export interface TokenColorResolution {
 	tokenType?: TokenType;
 	/** CSS color the literal holds, or null when it can't be read. */
 	swatch: string | null;
+	/**
+	 * The name of the palette cell the literal imports (`Indigo 50`), so a read-out
+	 * can name the color instead of printing its notation. Absent for a literal
+	 * that holds a value of its own — there is no name to give, only the value.
+	 */
+	swatchLabel?: string;
 }
 
 /** A literal's own value, read in the notation it declares. */
 const resolveLiteral = (literalId: string, data: ComponentNodeData): TokenColorResolution => {
 	const format = data.tokenFormat ?? (data.tokenType ? getDefaultTokenFormat(data.tokenType) : undefined);
-	return { literalId, tokenType: data.tokenType, swatch: toCssColor(data.tokenValue, format) };
+	return {
+		literalId,
+		tokenType: data.tokenType,
+		swatch: toCssColor(data.tokenValue, format),
+		swatchLabel: isPaletteSwatch(data) ? data.label : undefined,
+	};
 };
 
 /**

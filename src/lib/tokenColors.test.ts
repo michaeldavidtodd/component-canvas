@@ -14,6 +14,7 @@ const tokenNode = (id: string, data: Partial<ComponentNodeData> = {}): Node<Comp
 const lookupOf = (...nodes: Node<ComponentNodeData>[]) => new Map(nodes.map((node) => [node.id, node]));
 
 const literal = (id: string, value: string) => tokenNode(id, { label: id, tokenValue: value, tokenFormat: "hex" });
+const swatch = (id: string, row: string, column: string) => tokenNode(id, { label: `${row} ${column}`, tokenValue: "oklch(96.2% 0.018 272.314)", tokenFormat: "oklch", paletteRow: row, paletteColumn: column });
 const alias = (id: string, data: Partial<ComponentNodeData> = {}) => tokenNode(id, { label: id, tokenKind: "semantic", tokenSegment: id, ...data });
 
 const nodes = () => [literal("brand-light", "#3B82F6"), literal("brand-dark", "#60A5FA"), alias("brand", { tokenThemeLiterals: { light: "brand-light", dark: "brand-dark" } })];
@@ -56,6 +57,16 @@ describe("resolveTokenColor", () => {
 
 	it("reads a literal's own value", () => {
 		expect(resolveTokenColor("brand-light", lookupOf(...nodes()))?.swatch).toBe("#3B82F6");
+	});
+
+	it("names the palette cell a literal imports", () => {
+		const lookup = lookupOf(swatch("indigo-50", "Indigo", "50"), alias("brand", { tokenThemeLiterals: { light: "indigo-50" } }));
+
+		expect(resolveTokenColor("brand", lookup)?.swatchLabel).toBe("Indigo 50");
+	});
+
+	it("has no name for a literal that holds a value of its own", () => {
+		expect(resolveTokenColor("brand-light", lookupOf(...nodes()))?.swatchLabel).toBeUndefined();
 	});
 });
 

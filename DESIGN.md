@@ -180,13 +180,14 @@ Component Canvas ships two surfaces from one Vite/React app, and they share a
 vocabulary rather than a colour scheme. The app shell is the working tool: light
 and dark token themes, near-white or near-black neutrals, a floating dock, and
 nodes whose borders are their meaning. The marketing landing page is a committed
-dark own-world — a deep-space canvas at `#05070F` under a dot grid, where the
-visitor watches one component map assemble itself, rearrange into a structured
-table, trace a token chain, and hand over a share link. Both surfaces argue the
+dark own-world — a deep-space canvas at `#05070F` under a dot grid. Its first
+viewport is the product itself: the app's canvas, in the app's dark theme,
+framing the plan every new file opens with — real React Flow surface, real node
+cards, real edges — with none of the editing chrome around it. The chapters
+below draw that grammar themselves, one stage per idea. Both surfaces argue the
 same thing in the same grammar: the map *is* the product, so chrome recedes and
-the diagram carries the argument. The marketing diagrams draw that grammar
-literally — the app's own canvas card, the app's own edge semantics — so the
-demonstration is a picture of the product rather than an illustration beside it.
+the diagram carries the argument, and the landing's demonstrations are the
+product's own drawing rather than an illustration beside it.
 
 The system is precise and Figma-adjacent — it borrows the interaction model
 (canvas, floating dock, layers, variants) without borrowing Figma's visual
@@ -200,15 +201,16 @@ Nothing here is playful. There are no ornamental gradients, no glows, no
 glass panels on the marketing world, no gradient text, no hero-metric rows, and
 no eyebrow/kicker label above a headline: the hero begins with the headline
 itself, sitting in the map's negative space. Breadth of proof is expressed by
-structure and honesty — every demonstration carries a synthetic-data label in
-the diagram, and the product describes itself as "modeled on Figma's structure;
+structure and honesty — the hero names what it shows (`The plan every new file
+opens with`) and every chapter stage is labelled `synthetic data` in the diagram,
+and the product describes itself as "modeled on Figma's structure;
 replicates into Figma or code", with no superlatives and no implied
 integration.
 
 **Key Characteristics:**
 - Two token themes (light/dark) for the app; one committed dark own-world for marketing.
 - Semantic per-type colour (main violet, variant cyan, sub green, token gold, instance apricot) that is never decorative.
-- One node anatomy at two densities: a 92-unit canvas card in the map states and a 40-unit grid chip in the structured state, crossfading per state.
+- One node anatomy at two densities: the app's canvas card — mounted live in the hero, drawn as a fixed 92-unit card in the chapter stage — and a 40-unit grid chip in the structured state, crossfading per state.
 - Edges resolved by one rule — main↔variant violet, anything touching a token gold, everything else grey — drawn without arrowheads.
 - Unbounded for app display, Boldonse for marketing display, Inter for body, DM Mono only for values and measurements.
 - Hairline borders first; shadows only on app layers that float above the canvas.
@@ -339,16 +341,18 @@ importance any more — they come from the app. A node card or chip is `1px
 #2a3750`; an edge is resolved the way `getEdgeColor` resolves an app connection:
 **violet `#8D5CFF`** for a main↔variant pair, **gold `#F5B800`** for any edge with
 a token at either end, and the muted grey **`#9BA7BD` at 0.5 opacity** for
-everything else. Edges are 2px in the chapter stages and 1px in the hero bleed,
-and **none of them carries an arrowhead**, because the app draws none — direction
-is the hierarchy, not a pointer. The token-trace pulse is `#FFD84D` at 2.5px, laid
+everything else. Edges are 2px in the chapter stages; in the hero they are the
+app's own edges, drawn by the app's edge component at the app's width, and
+**none of them carries an arrowhead**, because the app draws none — direction is
+the hierarchy, not a pointer. The token-trace pulse is `#FFD84D` at 2.5px, laid
 over the gold chain it traces. (The one triangle left in the world is the small
 filled marker inside the ledger's structure glyph, part of that glyph's
 miniature at 1.5px rather than of any edge.)
 
 **The Own-World Rule.** The marketing surface is committed dark. It does not read
 the app's light/dark theme, and a visitor's system preference never changes it.
-One page, one ground, `#05070F`.
+One page, one ground, `#05070F`. The hero's canvas is pinned to the app's dark
+theme for the same reason: the landing shows one world, not the visitor's.
 
 **The One Cyan Rule.** Signal Cyan (`#66FFFF`) marks only where the visitor can
 act (the primary action, a link in focus), where the interface is listening
@@ -437,8 +441,10 @@ viewport, not pixels: 19vh/15vh openings, 15vh/13vh closings, 8–10vh between
 chapter rows. Containers cap at 1240px (chapters), 1160px (ledger), 1060px
 (statement), 660px (hero copy column), with 40px horizontal padding in the top
 bar and 24px in section bodies. The hero is `100svh` with the copy absolutely
-placed at `left: 72px, top: 47%` and the map bleeding behind it; the dock is
-centred at the bottom (`bottom: 34px`, `translate: -50% 0`). Chapter rows are
+placed at `left: 72px, top: 47%` and the canvas filling the section behind it;
+the plan is framed in the band to the right of the copy (`HeroCanvas`, left 40%,
+top 5%, right 98.5%, bottom 95%) rather than centred under the headline. The dock
+is centred at the bottom (`bottom: 34px`, `translate: -50% 0`). Chapter rows are
 `0.82fr / 1.18fr` (copy / stage); ledger rows are `4.5fr / 5fr / 230px`
 (heading / body / glyph). Vertical 1px `--lp-line` rules separate sections and
 rows and are the only dividers — no boxes around sections.
@@ -460,16 +466,17 @@ light one.
 
 **Breakpoints.** 1180px: hero copy moves to `left: 48px`, ledger rows tighten to
 `1fr / 1fr / 200px` with 28px gaps and glyphs shrink to 200px. 1023px: chapters
-and ledger rows collapse to a single column (glyphs left-align), and the hero
-leaves the bleed entirely — it becomes a column: copy in static flow
-(`76px 40px 0` padding, no absolute placement), the landscape map swapped for a
-portrait one (`viewBox 400×344`, the whole system re-laid as a two-column stack
-of six cards, including the token pair `radius.base` → `radius.button` on its
-gold edge; box locked to `aspect-ratio: 400 / 340`, `flex: none`,
-`max-width: 560px`, `max-height: 280px`), the dock turned into a static centred
-wrapped block (22px radius, 8px row gap, `12px 16px` padding, separator hidden)
-that sits at the hero's bottom under `margin: auto 24px 18px`, and the hero's
-synthetic-data note hidden. 720px: 22px
+and ledger rows collapse to a single column (glyphs left-align). At 1150px the
+hero leaves the bleed entirely — it becomes a column: copy in static flow
+(`76px 40px 0` padding, no absolute placement), then the same canvas as an
+in-flow block under it (`flex: none`, `width: 100%`, `height: clamp(260px, 42svh,
+440px)`, `margin-top: 24px`), then the note, then the dock turned into a static
+centred wrapped block (22px radius, 8px row gap, `12px 16px` padding, separator
+hidden) under `margin: auto 24px 18px`. The plan is framed at a 0.5 zoom floor
+there — a whole-plan fit would land near 0.3, where a card is a smudge — so a
+phone sees the canvas scrolled to the plan's left edge with the plan running off
+the right, and the block's right edge fades over its last 18%. Where the plan
+does fit (tablets), it is centred. 720px: 22px
 section padding, the hero headline drops to `clamp(34px, 9.4vw, 42px)` with a 16px
 sub and the copy column starts `56px` from the top, and the dock tightens to
 `10px 14px` padding with a 6px row gap. The same 720px query turns each chapter
@@ -480,7 +487,10 @@ app itself uses Tailwind's default breakpoints.
 
 **The Negative-Space Rule.** The hero headline and its one supporting line sit in
 the map's empty quadrant. Nothing is boxed behind them. If the diagram would
-collide with the copy, move the diagram — never put the copy in a card.
+collide with the copy, move the diagram — never put the copy in a card. On the
+web this is a composed viewport, not a hope: the plan is fitted into a band that
+starts at 40% of the hero's width, so the copy's column is empty canvas at every
+wide size.
 
 ## Elevation & Depth
 
@@ -488,6 +498,8 @@ collide with the copy, move the diagram — never put the copy in a card.
 all** — depth comes from a three-step hairline ladder and a four-step surface
 ladder (`#05070F` ground → `#070B16` stage → `#0C1120` panel → `#1E293B` node
 card), so a floating thing is lighter than the ground and edged with a hairline.
+The hero is the exception it inherits rather than makes: it renders the app's own
+cards, so those carry the app's node lift.
 **App layers that float above the canvas** — the dock, canvas nodes, the
 structured-map chips (`shadow-xs`), the minimap, popovers — pair a hairline
 border with exactly one soft shadow, taken from Tailwind's default `shadow-xs` /
@@ -496,23 +508,23 @@ dividers) is flat with a border only.
 
 ### Shadow Vocabulary
 
-- **Node lift** (`box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)` — Tailwind v4's `shadow-md`): app canvas nodes only, so a node reads as a card you can grab. Marketing diagrams never shadow: a card there is `#1E293B` on a `#070B16` stage with a `#2A3750` hairline and nothing else.
+- **Node lift** (`box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)` — Tailwind v4's `shadow-md`): app canvas nodes only, so a node reads as a card you can grab — which is what the hero shows, because it mounts those same nodes. The drawn chapter diagrams never shadow: a card there is `#1E293B` on a `#070B16` stage with a `#2A3750` hairline and nothing else.
 - **Floating layer** (`box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)` — `shadow-lg`): the dock, the minimap, popovers and dialogs. The dock additionally uses `backdrop-blur-md` over `bg-background/90`.
 - **Unused tinted scale:** `index.css` also declares `--shadow-sm/md/lg` with hints of `hsl(216 13% 15%)` at 5–10% alpha. Nothing consumes them (they are not mapped into `@theme`), so they do not render. Wire them up before citing them.
 
 ### Motion
 
 - **`--ease-spring` = `cubic-bezier(0.34, 1.4, 0.64, 1)`** — the product's native motion. It gives a slight overshoot as a surface grows and settles: the dock's padding transition (300ms), glyph pop-in, node reseating in the marketing stage (900ms), and the share card's slide (800ms).
-- **Exponential ease-out `cubic-bezier(0.16, 1, 0.3, 1)`** — entrances that are not settling a surface: hero copy rise (0.8s, from `opacity 0.35 / translateY 16px`, 80ms stagger per child), edge draw-on (1s via `stroke-dashoffset` with `pathLength=1`), dock entrance (0.8s at 200ms delay, layered over a `translate`-based centre so the `both` fill cannot overwrite it).
+- **Exponential ease-out `cubic-bezier(0.16, 1, 0.3, 1)`** — entrances that are not settling a surface: hero copy rise (0.8s, from `opacity 0.35 / translateY 16px`, 80ms stagger per child), the hero canvas fading in as one plane (1.1s at 50ms, so it arrives composed instead of snapping into place once it has measured its cards), edge draw-on (1s via `stroke-dashoffset` with `pathLength=1`), dock entrance (0.8s at 200ms delay, layered over a `translate`-based centre so the `both` fill cannot overwrite it).
 - **Linear** — only for continuous pulses that must read as constant: the token-trace dash loop (4.2s) and the stage trace (2.6s).
-- **Idle drift** — hero cards float ±4–5px on a 6–8s `ease-in-out` alternate loop, one phase offset per card. Motion in the margins, never in the copy.
 - **State reveals** — each chapter stage rests in one of four states and steps into it once, when it first crosses 45% visibility; nodes reseat on the 900ms spring while opacity settles alongside (0.5–0.55s), and a node's two anatomies — canvas card, grid chip — crossfade over 0.4s as the state changes. The trace state parks the four off-chain nodes at 0.3, and the share state takes the whole map to `translate(-80px, 8px) scale(0.94)` at 0.4 under the card.
 - **Micro-states** — buttons lift 1px on hover and return on press (0.5s out-ease on transform, 0.25s on colour); app buttons translate 1px down on press.
 - **Reduced motion** — `@media (prefers-reduced-motion: reduce)` collapses every animation and transition on the marketing surface to `0.01ms` with `animation-iteration-count: 1`. Entering elements still land in their final position; nothing is left mid-draw.
 
 **The One Depth Signal Rule.** A surface carries one depth signal, chosen by
-world: the marketing world is border-only and has no shadows; app layers that
-float over the canvas pair a hairline border with one soft shadow. No glows, no
+world: the marketing world's own drawings are border-only and have no shadows;
+app layers that float over the canvas pair a hairline border with one soft
+shadow — and so do the app's cards where the hero mounts them. No glows, no
 bevels, no stacked shadows, and no `backdrop-filter` outside the app dock.
 
 **The Native Spring Rule.** `--ease-spring` is the motion signature for anything
@@ -556,10 +568,13 @@ stage 16px). Never pill a card, and never square off a dock button.
 - **Focus:** marketing uses a global `:focus-visible { outline: 2px solid #66ffff; outline-offset: 3px; border-radius: 4px }`; the app uses `ring-3 ring-ring/50`. Focus never changes layout.
 
 ### Marketing Canvas Card (signature)
-- **Form:** the app's node, drawn in SVG — 92 units tall (`CARD_H`), width fixed per node from 160 (the hero's `Input`) to 214 (`radius.button`), `rx: 8`, fill `#1E293B` (the dark `--workspace`), `1px` stroke `#2A3750`. It never stretches to its contents.
-- **Contents, top to bottom:** the kind label — `Main Component`, `Variant`, `Sub Component`, `Token Literal`, `Token Semantic`, `Instance` (the app's own `getNodeTypeLabel` vocabulary, nothing more) — in Inter 500 13px filled with the node's type colour; a 20-unit icon tile at the top right (`rx: 5`, fill in the type colour) holding a `#0B1220` 1.7px-stroke glyph — a 2×2 grid for main, a stacked diamond for variant, a square for sub, a three-dot circle for token, two offset squares for instance; the name in Inter 600 19px `#F2F6FC` (`DM Mono 500` 18px when the node is a semantic token, whose alias is its name — the family swaps, the size stays); a `1px #2A3750` divider at 0.7 opacity, drawn for tokens only, over the meta row — Inter 400 11.5px `#8B97AB` on the left, a literal token's value in DM Mono 500 12px `#F2F6FC` on the right. Non-token cards carry the meta line bare, as the app does.
-- **Handles:** a 10-unit circle at the top-centre and bottom-centre, `#0B1220` fill with a `#2A3750` stroke — the app's connection handles at the app's positions.
-- **Behaviour:** cards pop in with the spring (0.7s, 35–45ms stagger) and then idle-float on their own phase. In the stage they reseat with a 900ms spring; the trace state parks the four off-chain nodes at 0.3 opacity, and the share state takes the whole map to 0.4 and steps it 80 units left.
+- **The hero has no second anatomy.** It mounts the app's canvas — the real `ReactFlow` surface with `ComponentNode` and the app's edge component — so the card in the first viewport is the app's Canvas Node Card (below), at the zoom the composition gives it. There is nothing hero-specific to keep in sync with the product.
+- **The drawn card:** a chapter stage draws the same card as fixed geometry — 92 units tall (`CARD_H`), width fixed per node (150–214), `rx: 8`, on `#1E293B` (the dark `--workspace`) with a `1px #2A3750` stroke and nothing else.
+- **Contents, top to bottom:** the kind label — `Main Component`, `Variant`, `Sub Component`, `Token Literal`, `Token Semantic`, `Instance` (the app's own `getNodeTypeLabel` vocabulary, nothing more) — in Inter 500 13px filled with the node's type colour; a 20-unit icon tile at the top right (`rx: 5`, fill in the type colour) holding a `#0B1220` 1.7px-stroke glyph — a 2×2 grid for main, a stacked diamond for variant, a square for sub, a three-dot circle for token, two offset squares for instance; then the name.
+- **Stage card:** the name in Inter 600 19px `#F2F6FC` (`DM Mono 500` 18px for a semantic token, whose alias is its name — the family swaps, the size stays), then a `1px #2A3750` divider at 0.7 opacity drawn for tokens only, over a bare meta row: Inter 400 11.5px `#8B97AB` on the left, a literal token's value in DM Mono 500 12px `#F2F6FC` on the right.
+- **Content:** the chapter stages draw the synthetic teaching system (`CHAPTER_NODES`) — a main component, two variants, a sub-component, a literal, an alias, a usage and an instance — because those stages teach the literal → alias → usage chain, which the starter plan is too short to show. The hero shows the starter plan instead, rendered by the app.
+- **Handles:** a 9–10 unit circle at the top-centre and bottom-centre, `#0B1220` fill with a `#2A3750` stroke — the app's connection handles at the app's positions.
+- **Behaviour:** cards pop in with the spring (0.7s, 35–45ms stagger). In the stage they reseat with a 900ms spring; the trace state parks the four off-chain nodes at 0.3 opacity, and the share state takes the whole map to 0.4 and steps it 80 units left. Edges are drawn from the cards' own boxes, so a card that grows pushes its connections with it.
 
 ### Marketing Grid Chip (structured state)
 - **Form:** the same node folded to one row — 40 units tall (`CHIP_H`), `rx: 8`, the same `#1E293B` fill and `1px #2A3750` stroke, width fixed per column (150–210).
@@ -577,16 +592,16 @@ stage 16px). Never pill a card, and never square off a dock button.
 - **Form:** `bg-workspace border-2 rounded-lg shadow-md p-3`, min 160×80, default 200×80.
 - **Meaning:** the 2px border is the type signal and is colourless at rest (`--border`); selecting a node paints the border in its type colour; a variant whose parent main is selected gets `ring-2` in Main Violet instead.
 - **Contents:** type label 12px capitalised in the type colour, a `rounded-md` icon tile filled with the type colour and `text-background` icon, the node name (Inter 500 14px, mono when it is a semantic token, whose title is the last segment it adds), an optional description at 12px muted. A token whose alias chains two or more segments sets the full alias (`brand.primary.foreground`) beneath the name in DM Mono 12px muted; a one-segment alias and a literal are named by the title alone.
-- **Token nodes:** a `border-t-2 muted-foreground/10` footer with the token type • sub-type on the left and, for a literal, a 12px swatch plus the mono value on the right. A semantic token lists one row per theme instead — a 12px swatch, the theme name, and the mono color the alias resolves to — because the canvas draws every theme at once. A branch segment maps nothing, so it shows only its type.
+- **Token nodes:** a `border-t-2 muted-foreground/10` footer with the token type • sub-type on the left and, for a literal, a 12px swatch plus the mono value on the right. A semantic token lists one row per theme instead — a 12px swatch, the theme name, and the color it resolves to, read the way the app reads a value: a palette cell is named (`Indigo 50`, Inter, because it is a name) and a literal holding its own value is printed in mono — because the canvas draws every theme at once. A branch segment maps nothing, so it shows only its type.
 - **Variant nodes:** the same hairline footer, headed by `Colors` on the left and the theme names in swatch order (`Light · Dark`) on the right (both 12px muted), then one row per color role: one 12px `rounded-sm` swatch per theme, the role in muted Inter, and the token it maps to on the right — Inter for a literal, DM Mono for a semantic token, since its alias is its name. The alias is named once when every theme resolves the same token, and once per theme (` · ` between) when a theme maps a different one. An unmapped or dangling mapping reads muted or destructive at 12px rather than adding a badge.
 - **Token kind:** the panel's first token field is a two-up toggle, `Semantic` then `Literal`, matching the layer a plan is built on — semantic is the default, and switching to `Literal` is an explicit choice. A palette swatch has neither: it is a literal by definition and shows that as a note.
 - **Semantic tokens:** after the kind toggle, the one `Segment` the token adds and a read-only `Alias` reading the chain (`brand.primary.foreground`), both in mono. A segment with children says so instead of showing values, because its leaves carry them.
 - **Theme values:** a leaf semantic token's panel lists one row per theme — the theme name, then a literal picker. A theme reads muted with `follows Light` until it names its own literal, after which a ghost `X` restores the inheritance.
-- **Handles:** a 12px circle at each of the top and bottom centre, filled `--border`; hovering either one reveals the 24px `+` that adds a parent above or a child below. The marketing card keeps those positions and draws the circle `#0B1220` with a `#2A3750` stroke, the dark card's equivalent of that fill.
+- **Handles:** a 12px circle at each of the top and bottom centre, filled `--border`; hovering either one reveals the 24px `+` that adds a parent above or a child below. On the landing the card is read-only, so the circles are there and the `+` never appears. The chapter stage draws its own card's handles at the same positions, in `#0B1220` with a `#2A3750` stroke.
 
 ### Palette View (app)
 - **Form:** one card per palette, `rounded-xl` on `--border`; a table whose header row and hue column are sticky `bg-workspace` labels at 12px muted Inter; cells are 64×36 `rounded-sm` swatches separated by 4px padding and hairline borders.
-- **Meaning:** a swatch's fill is the color its token holds, so the grid is the palette itself. The selected swatch takes the `--primary` ring; a swatch whose value isn't valid for its format takes a `--destructive` border, and its tooltip carries the reason. The hue column answers "which family", the shade row answers "how light". A new project opens with Tailwind's palette already laid out.
+- **Meaning:** a swatch's fill is the color its token holds, so the grid is the palette itself. The selected swatch takes the `--primary` ring; a swatch whose value isn't valid for its format takes a `--destructive` border, and its tooltip carries the reason. The hue column answers "which family", the shade row answers "how light". A new project opens with the starter plan and Tailwind's palette laid out beside it, and the starter's two semantic leaves map their theme values to indigo swatches from that grid — an imported color, not a copy of one.
 - **Actions:** `Add hue` and `Add shade` outline buttons sit at the section's top right and append an empty row or column. Each hue and shade label carries a 12px muted trash button that removes that row or column and its colors in one undoable step; the palette's own `Delete palette` ghost action removes the whole grid. Both axes keep at least one entry, so the trash buttons for the last hue or shade are disabled (`A palette keeps at least one hue`/`shade`). With no palette, the view is a centred empty state: a `size-12` primary-tinted icon tile, one sentence on what a palette is, and the primary "Start with Tailwind's palette" action with its shape in 12px muted text beneath. Selecting a swatch is the edit gesture; the color fields themselves live in the properties panel.
 - **On the canvas:** palette nodes are hidden by default, because a palette is hundreds of swatches and the canvas is for structure; the structured map leaves them out entirely, so the palette view is their surface. A header button — `Palette` icon plus `Palette nodes`, `outline` at rest and `secondary` while pressed, with an `aria-pressed` state — draws them back, and only appears when the document holds a palette. Tree layout and cleanup skip palette nodes either way: their grid is the palette's own.
 
@@ -602,7 +617,7 @@ stage 16px). Never pill a card, and never square off a dock button.
 
 ### Docks
 - **App dock:** bottom-centred floating card, `rounded-3xl`, `1px --border`, `background/90` + `backdrop-blur-md`, `shadow-lg`, `p-3`; 36px round controls that are `bg-primary text-primary-foreground` when selected, `border-border bg-secondary` when their panel is open, and `text-muted-foreground` at rest; growth is a 300ms padding transition on `--ease-spring`, and the dock's bottom offset compensates so the row never jumps.
-- **Marketing dock:** one pill at the hero's bottom centre — `#0c1120` fill, `1px #232b42`, `10px 12px 10px 24px`, `gap: 16px`, holding a mono hint ("Free · open sign-up"), the cyan primary action, the ghost guest action, a 1×20px separator, and the "macOS — coming soon" hint. It centres with `translate: -50% 0` rather than `transform`, because its `lp-rise` entrance animates `transform`. On ≤1023px it becomes a static centred wrapped block (`12px 16px` padding, 22px radius, 8px row gap) with the separator hidden.
+- **Marketing dock:** one pill at the hero's bottom centre — `#0c1120` fill, `1px #232b42`, `10px 12px 10px 24px`, `gap: 16px`, holding a mono hint ("Free · open sign-up"), the cyan primary action, the ghost guest action, a 1×20px separator, and the "macOS — coming soon" hint. It centres with `translate: -50% 0` rather than `transform`, because its `lp-rise` entrance animates `transform`. Below 1150px it becomes a static centred wrapped block (`12px 16px` padding, 22px radius, 8px row gap) with the separator hidden.
 
 ### Navigation
 - **Marketing top bar:** brand mark + "Component Canvas" in DM Mono 12px/0.14em uppercase left, a mono sign-in or "Open app →" link right, absolutely positioned over the map at `26px 40px`. Links inherit colour, gain underline at 4px offset on hover. No border, no background — the map is behind it.
@@ -611,7 +626,7 @@ stage 16px). Never pill a card, and never square off a dock button.
 ### Labels and Hints
 - `.lp-mono` is the single label primitive: DM Mono 12px, 0.14em tracking, uppercase, in `--lp-ink-faint` unless it names something active. The 11px dock-hint and footer cut is the only smaller size.
 - **Stage label:** a `--lp-panel` pill (`7px 12px`, `1px #232b42`, `--lp-ink-dim`, `999px`) that sits **above** the stage well, right-aligned, in flow inside `.lp-stage-wrap` (`margin: 0 2px 10px`) — never an overlay on the diagram. Every one ends in `· synthetic data`: `Canvas · synthetic data`, `Structured map · synthetic data`, `Token trace · synthetic data`, `Share link · synthetic data`. It renders at every width, phones included; the pan frame below 721px never swallows it.
-- **Hero note:** the same honesty in prose — `The map is a demonstration — synthetic data`, DM Mono in `--lp-ink-faint` at `left: 40px, bottom: 108px`, clear of the dock's `bottom: 34px` and its height, and hidden at ≤1023px where the hero stacks.
+- **Hero note:** the hero states what it shows rather than apologising for it — `The plan every new file opens with`, DM Mono in `--lp-ink-faint` at `left: 40px, bottom: 108px`, clear of the dock's `bottom: 34px` and its height. Below 1150px it joins the column in flow, centred under the canvas block.
 - **Structured-state column headers:** Inter 500 12px `#F2F6FC` over each hierarchy column, its count in a `#232B42` pill, the row closed by a full-width `#1D2540` hairline. The kind labels in the same diagram are Inter in the type colour at 13px — the same cut as the app's, scaled to the card.
 
 ## Do's and Don'ts
@@ -625,7 +640,7 @@ stage 16px). Never pill a card, and never square off a dock button.
 - **Do** draw every diagram node as the app's own card — `#1E293B` fill, `2px #2A3750` border, an icon tile in the type colour with a dark glyph, the kind label in that colour — and collapse the same node to the 40-unit grid chip in the structured state.
 - **Do** resolve diagram edges with the app's own `getEdgeColor` rule: main↔variant violet `#8D5CFF`, anything touching a token gold `#F5B800`, everything else `#9BA7BD` at 0.5. One palette, two surfaces.
 - **Do** keep every Boldonse block at leading **1.55** — hero, section openers, closing headline, chapter titles, ledger rows. One value, no ladder: the face's ink band runs to ~1.51em and needs the room.
-- **Do** label every demonstration as synthetic inside the diagram — a stage pill ending `· synthetic data`, the hero's bottom-left mono note — and describe the product the way the footer and page meta do: modeled on Figma's structure, replicates into Figma or code, no plugin, no sync.
+- **Do** say what each demonstration is: a chapter stage carries a pill ending `· synthetic data`, and the hero carries `The plan every new file opens with`, because it is the real starter document. Describe the product the way the footer and page meta do: modeled on Figma's structure, replicates into Figma or code, no plugin, no sync.
 - **Do** carry the reduced-motion path with any new animation: everything collapses to `0.01ms` with a single iteration, and elements land in their final position.
 - **Do** let a surface be lighter and hairline-edged to read as raised in the marketing world, and reserve real shadows for app layers that float over the canvas.
 

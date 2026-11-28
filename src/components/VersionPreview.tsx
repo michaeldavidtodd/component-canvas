@@ -28,7 +28,7 @@ export const VersionPreview = ({ version, nodeTypes }: VersionPreviewProps) => {
 		<div className="absolute inset-0 bg-canvas">
 			<ReactFlowProvider>
 				<ReactFlow nodes={document.nodes} edges={document.edges} nodeTypes={nodeTypes} fitView fitViewOptions={FIT_VIEW_OPTIONS} minZoom={MIN_ZOOM} nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} className="bg-canvas">
-					<Background className="[&>*]:!stroke-border" gap={16} />
+					<Background className="*:stroke-border!" gap={16} />
 					<div className="p-4">
 						<Controls showInteractive={false} fitViewOptions={FIT_VIEW_OPTIONS} />
 					</div>

@@ -9,7 +9,7 @@ import type { VariantColorRow } from "@/lib/variantColors";
 import { mergeVariantColorThemes, resolveVariantColorRows, variantColorRowsEqual } from "@/lib/variantColors";
 import { DEFAULT_COLOR_THEME_ID } from "@/lib/colorThemes";
 import { getTokenNames, getTokenPathFromEdges } from "@/lib/semanticTokens";
-import { resolveTokenColor, resolveTokenSwatch } from "@/lib/tokenColors";
+import { resolveTokenColor } from "@/lib/tokenColors";
 import { getChildDraft } from "@/lib/parentRules";
 import { useColorThemes } from "@/hooks/color-theme-context";
 import { openExternal } from "@/lib/openExternal";
@@ -22,13 +22,16 @@ interface TokenThemeValue {
 	id: string;
 	label: string;
 	swatch: string | null;
+	/** The palette cell it imports, when it imports one. */
+	swatchLabel?: string;
 }
 
 const EMPTY_THEME_VALUES: TokenThemeValue[] = [];
 /** One row set per theme, in the plan's theme order. */
 const EMPTY_ROWS_BY_THEME: VariantColorRow[][] = [];
 
-const tokenThemeValuesEqual = (a: TokenThemeValue[], b: TokenThemeValue[]): boolean => a.length === b.length && a.every((value, index) => value.id === b[index].id && value.label === b[index].label && value.swatch === b[index].swatch);
+const tokenThemeValuesEqual = (a: TokenThemeValue[], b: TokenThemeValue[]): boolean =>
+	a.length === b.length && a.every((value, index) => value.id === b[index].id && value.label === b[index].label && value.swatch === b[index].swatch && value.swatchLabel === b[index].swatchLabel);
 
 const rowsByThemeEqual = (a: VariantColorRow[][], b: VariantColorRow[][]): boolean => a.length === b.length && a.every((rows, index) => variantColorRowsEqual(rows, b[index]));
 
@@ -142,10 +145,13 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 	const tokenNames = getTokenNames(data, tokenPath);
 	// What the alias resolves to in each theme, so the node shows both values
 	// instead of one and a switch.
-	const tokenThemeValues = useStore(
-		(s) => (data.componentType === "token" && tokenIsSemantic ? colorThemes.map((theme) => ({ id: theme.id, label: theme.label, swatch: resolveTokenSwatch(id, s.nodeLookup, theme.id) })) : EMPTY_THEME_VALUES),
-		tokenThemeValuesEqual,
-	);
+	const tokenThemeValues = useStore((s) => {
+		if (data.componentType !== "token" || !tokenIsSemantic) return EMPTY_THEME_VALUES;
+		return colorThemes.map((theme) => {
+			const resolution = resolveTokenColor(id, s.nodeLookup, theme.id);
+			return { id: theme.id, label: theme.label, swatch: resolution?.swatch ?? null, swatchLabel: resolution?.swatchLabel };
+		});
+	}, tokenThemeValuesEqual);
 	// A semantic token declares no type of its own, so the footer reads the one its
 	// mapping resolves to; an unmapped one simply has no footer yet.
 	const tokenResolvedType = useStore((s) => (data.componentType === "token" && tokenIsSemantic ? resolveTokenColor(id, s.nodeLookup)?.tokenType : undefined));
@@ -412,7 +418,9 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 										<span className="size-3 shrink-0 rounded-sm border border-border" style={{ backgroundColor: value.swatch ?? "transparent" }} aria-hidden="true" />
 										<span className="truncate">{value.label}</span>
 									</span>
-									<span className="min-w-0 truncate font-mono text-foreground">{value.swatch ?? "—"}</span>
+									{/* A leaf names the palette cell it imports. A value typed by hand has
+									    no name, so it prints the color itself in mono. */}
+									<span className={`min-w-0 truncate text-foreground${value.swatchLabel ? "" : " font-mono"}`}>{value.swatchLabel ?? value.swatch ?? "—"}</span>
 								</div>
 							))}
 					</div>

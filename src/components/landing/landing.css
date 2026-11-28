@@ -133,15 +133,28 @@
 	overflow: hidden;
 }
 
-.lp-hero-map {
+/* The app's own canvas, mounted behind the copy and composed so the plan sits
+   right of the headline (see HeroCanvas). It never takes a pointer, so scrolling
+   and the links above it behave as usual. */
+.lp-hero-canvas {
 	position: absolute;
 	inset: 0;
-	width: 100%;
-	height: 100%;
+	z-index: 0;
+	pointer-events: none;
+	/* Real cards set names in the mono face; the marketing surface's is DM Mono. */
+	--app-font-mono: "DM Mono";
+	/* The canvas measures its cards before it can frame them, so it arrives
+	   already composed rather than snapping into place. */
+	animation: lp-fade 1.1s var(--lp-out) 0.05s both;
 }
 
-.lp-hero-map-mobile {
-	display: none;
+@keyframes lp-fade {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
 }
 
 .lp-top {
@@ -247,7 +260,7 @@
 	background: #232b42;
 }
 
-/* hero SVG pieces */
+/* diagram pieces */
 
 @keyframes lp-draw {
 	from {
@@ -256,13 +269,6 @@
 	to {
 		stroke-dashoffset: 0;
 	}
-}
-
-.lp-edge {
-	stroke-width: 2;
-	stroke-dasharray: 1;
-	stroke-dashoffset: 0;
-	animation: lp-draw 1s var(--lp-out) both;
 }
 
 @keyframes lp-pop {
@@ -276,23 +282,6 @@
 	}
 }
 
-@keyframes lp-float {
-	from {
-		translate: 0 -4px;
-	}
-	to {
-		translate: 0 5px;
-	}
-}
-
-.lp-hnode {
-	transform-box: fill-box;
-	transform-origin: center;
-	animation:
-		lp-pop 0.7s var(--lp-spring) both,
-		lp-float 7s ease-in-out 1.2s infinite alternate;
-}
-
 @keyframes lp-pulse {
 	from {
 		stroke-dashoffset: 1;
@@ -300,14 +289,6 @@
 	to {
 		stroke-dashoffset: -1;
 	}
-}
-
-.lp-pulse {
-	stroke: #ffd84d;
-	stroke-width: 2.5;
-	stroke-dasharray: 0.07 0.93;
-	stroke-dashoffset: 1;
-	animation: lp-pulse 4.2s linear 1.5s infinite;
 }
 
 /* ---------- statement ---------- */
@@ -978,18 +959,26 @@
 		flex-direction: column;
 		min-height: 100svh;
 	}
-	.lp-hero-map {
-		display: none;
-	}
-	.lp-hero-map-mobile {
-		display: block;
+	/* Portrait has no room to sit the canvas behind the copy, so the plane becomes
+	   an in-flow block after it. It is framed at a readable zoom, which leaves the
+	   plan running off its right side; that edge fades, so the block reads as a
+	   view of a larger canvas rather than a picture with its corners cut off. */
+	.lp-hero-canvas {
+		position: static;
 		flex: none;
 		width: 100%;
-		max-width: 560px;
-		margin: 0 auto;
-		aspect-ratio: 400 / 352;
-		height: auto;
-		max-height: 280px;
+		height: clamp(260px, 42svh, 440px);
+		margin-top: 24px;
+		/* Fade the right and the block's top and bottom into the page: the plan
+		   continues past the right edge, and the canvas band has no box. */
+		-webkit-mask-image:
+			linear-gradient(90deg, #000 0%, #000 82%, transparent 100%),
+			linear-gradient(180deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+		-webkit-mask-composite: source-in;
+		mask-image:
+			linear-gradient(90deg, #000 0%, #000 82%, transparent 100%),
+			linear-gradient(180deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+		mask-composite: intersect;
 	}
 	.lp-hero-copy {
 		position: static;
@@ -1083,6 +1072,7 @@
 	.lp *::before,
 	.lp *::after {
 		animation-duration: 0.01ms !important;
+		animation-delay: 0ms !important;
 		animation-iteration-count: 1 !important;
 		transition-duration: 0.01ms !important;
 	}
