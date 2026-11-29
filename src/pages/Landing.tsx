@@ -8,7 +8,7 @@ import { Closing } from '@/components/landing/Closing';
 import '@/components/landing/landing.css';
 
 const Landing = () => {
-	const { user, isAnonymous, switchToAnonymous } = useAuth();
+	const { user, isAnonymous, switchToAnonymous, loading } = useAuth();
 	const navigate = useNavigate();
 	const signedIn = !!user && !isAnonymous;
 
@@ -30,7 +30,7 @@ const Landing = () => {
 
 	return (
 		<div className="lp">
-			<Hero signedIn={signedIn} onGuest={handleGuest} />
+			<Hero signedIn={signedIn} loading={loading} onGuest={handleGuest} />
 
 			<section className="lp-statement" aria-label="The problem">
 				<div className="lp-statement-inner">

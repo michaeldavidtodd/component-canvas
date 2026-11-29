@@ -145,15 +145,76 @@
 	--app-font-mono: "DM Mono";
 	/* The canvas measures its cards before it can frame them, so it arrives
 	   already composed rather than snapping into place. */
-	animation: lp-fade 1.1s var(--lp-out) 0.05s both;
+	animation: lp-settle 1.2s var(--lp-out) 0.05s both;
 }
 
-@keyframes lp-fade {
+/* The canvas arrives composed, easing down out of a hair of scale rather than
+   fading in flat — the plan settles into its composition instead of snapping. */
+@keyframes lp-settle {
 	from {
 		opacity: 0;
+		transform: scale(1.02);
 	}
 	to {
 		opacity: 1;
+		transform: scale(1);
+	}
+}
+
+/* The plan arrives tree by tree once composed: each card pops in, then the edge
+   that grows its child draws itself in — the reading order the arrangement gives
+   it. The reveal only runs under .is-arranged, so it never plays behind the hidden
+   canvas; the delays ride in on the wrapper as an inherited custom property (the
+   per-edge delay stays inline on the path). */
+/* Each card pops on the product's spring: it scales up out of a hair small with a
+   soft overshoot while its opacity settles — on the inner card, never the wrapper,
+   whose transform React Flow owns. */
+.lp-hero-canvas.is-arranged .react-flow__node > div {
+	animation: lp-node-pop 0.55s var(--lp-spring) var(--stagger-delay, 0ms) both;
+}
+
+@keyframes lp-node-pop {
+	from {
+		opacity: 0;
+		transform: scale(0.84);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+.lp-hero-canvas.is-arranged .lp-hero-edge-base {
+	stroke-dasharray: 1;
+	animation: lp-draw 0.7s var(--lp-out) both;
+}
+
+/* A soft light travels each connection after the canvas has arrived: a hair of
+   energy moving through the plan, repeating. pathLength=1 normalizes the dash
+   to a fraction of every edge, however long it is; each light starts just after
+   its edge has grown in (inline animation-delay). */
+.lp-hero-edge-pulse {
+	stroke: #e8ecf6;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-dasharray: 0.06 0.94;
+	opacity: 0;
+	animation: lp-hero-pulse 3s linear infinite;
+}
+
+@keyframes lp-hero-pulse {
+	from {
+		stroke-dashoffset: 1.1;
+		opacity: 0;
+	}
+	12% {
+		opacity: 0.38;
+	}
+	88% {
+		opacity: 0.38;
+	}
+	to {
+		stroke-dashoffset: -1.1;
+		opacity: 0;
 	}
 }
 

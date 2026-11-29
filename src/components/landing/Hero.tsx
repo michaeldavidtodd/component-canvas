@@ -8,7 +8,7 @@ import { HeroCanvas } from './HeroCanvas';
    left. The hero adds no chrome and no interaction, so what a visitor sees is
    exactly what the product draws. */
 
-export function Hero({ signedIn, onGuest }: { signedIn: boolean; onGuest: () => void }) {
+export function Hero({ signedIn, loading, onGuest }: { signedIn: boolean; loading: boolean; onGuest: () => void }) {
 	const navigate = useNavigate();
 	return (
 		<section className="lp-hero" aria-label="Component Canvas — introduction">
@@ -27,19 +27,24 @@ export function Hero({ signedIn, onGuest }: { signedIn: boolean; onGuest: () => 
 			</div>
 			<HeroCanvas />
 			<div className="lp-hero-note lp-mono">The plan every new file opens with</div>
-			<div className="lp-dock">
-				<span className="lp-hint">Free · open sign-up</span>
-				{signedIn
-					? <button type="button" className="lp-btn lp-btn-fill" onClick={() => navigate('/app')}>Open app</button>
-					: <button type="button" className="lp-btn lp-btn-fill" onClick={() => navigate('/auth?mode=signup')}>Start free</button>}
-				{!signedIn && (
-					<button type="button" className="lp-btn lp-btn-ghost" onClick={onGuest}>
-						Continue as guest
-					</button>
-				)}
-				<span className="lp-dock-sep" aria-hidden="true" />
-				<span className="lp-hint">macOS — coming soon</span>
-			</div>
+			{/* Held until the session is known: the guest action must not flash and
+			    then hide, and the dock must not shift once it arrives. It mounts as a
+			    whole, playing its entrance, only then. */}
+			{!loading && (
+				<div className="lp-dock">
+					<span className="lp-hint">Free · open sign-up</span>
+					{signedIn
+						? <button type="button" className="lp-btn lp-btn-fill" onClick={() => navigate('/app')}>Open app</button>
+						: <button type="button" className="lp-btn lp-btn-fill" onClick={() => navigate('/auth?mode=signup')}>Start free</button>}
+					{!signedIn && (
+						<button type="button" className="lp-btn lp-btn-ghost" onClick={onGuest}>
+							Continue as guest
+						</button>
+					)}
+					<span className="lp-dock-sep" aria-hidden="true" />
+					<span className="lp-hint">macOS — coming soon</span>
+				</div>
+			)}
 		</section>
 	);
 }
