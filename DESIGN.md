@@ -464,7 +464,7 @@ background is swapped to `#05070f` and the scrollbar is `scrollbar-color: #26304
 unmount. The light app never sees a dark scrollbar, and the landing never shows a
 light one.
 
-**Breakpoints.** 1180px: hero copy moves to `left: 48px`, ledger rows tighten to
+**Breakpoints.** 1600px: the hero is capped to `max-width: 1600px` and centred (`margin: 0 auto`), so past that width the copy at the left and the plan framed in the right band stay close together instead of drifting apart; the marketing ground shows as a seamless margin either side. 1180px: hero copy moves to `left: 48px`, ledger rows tighten to
 `1fr / 1fr / 200px` with 28px gaps and glyphs shrink to 200px. 1023px: chapters
 and ledger rows collapse to a single column (glyphs left-align). At 1150px the
 hero leaves the bleed entirely — it becomes a column: copy in static flow

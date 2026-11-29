@@ -24,6 +24,7 @@
 	color: var(--lp-ink);
 	font-family: Inter, system-ui, sans-serif;
 	-webkit-font-smoothing: antialiased;
+	-webkit-tap-highlight-color: transparent;
 	overflow-x: clip;
 	scrollbar-color: #26304e #05070f;
 }
@@ -90,11 +91,13 @@
 	font-weight: 600;
 	font-size: 15px;
 	line-height: 1;
+	min-height: 44px;
 	padding: 14px 24px;
 	border-radius: 999px;
 	border: 1px solid transparent;
 	cursor: pointer;
 	white-space: nowrap;
+	-webkit-tap-highlight-color: transparent;
 	transition:
 		transform 0.5s var(--lp-out),
 		background-color 0.25s ease,
@@ -131,6 +134,11 @@
 	position: relative;
 	min-height: 100svh;
 	overflow: hidden;
+	/* Ultra-wide cap: past ~1600px the copy at the left and the plan framed in the
+	   right band drift far apart. Centring the hero keeps both inside a comfortable
+	   band, with the page ground showing as a seamless margin either side. */
+	max-width: 1600px;
+	margin: 0 auto;
 }
 
 /* The app's own canvas, mounted behind the copy and composed so the plan sits
@@ -225,7 +233,7 @@
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
-	padding: 26px 40px;
+	padding: calc(26px + env(safe-area-inset-top, 0px)) calc(40px + env(safe-area-inset-right, 0px)) 26px calc(40px + env(safe-area-inset-left, 0px));
 }
 
 .lp-brand {
@@ -294,7 +302,7 @@
 	position: fixed;
 	z-index: 3;
 	left: 50%;
-	bottom: 34px;
+	bottom: calc(34px + env(safe-area-inset-bottom, 0px));
 	translate: -50% 0;
 	display: flex;
 	align-items: center;
@@ -762,14 +770,15 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 30px;
-	height: 30px;
+	width: 44px;
+	height: 44px;
 	flex: none;
 	border: 0;
 	border-radius: 7px;
 	background: transparent;
 	color: #7c86a0;
 	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
 	transition:
 		color 0.25s ease,
 		background-color 0.25s ease;
@@ -958,10 +967,28 @@
 	color: var(--lp-ink);
 	caret-color: var(--lp-cyan);
 	border-radius: 999px;
+	min-height: 44px;
 	padding: 14px 22px;
-	font-size: 15px;
+	font-size: 16px;
 	font-family: inherit;
 	transition: border-color 0.25s ease;
+}
+
+@media (max-width: 560px) {
+	/* Phones: the email field takes the full row and the button sits under it,
+	   both thumb-reachable, instead of a cramped two-up row. Placed after the base
+	   rules so its width/flex overrides win at equal specificity. */
+	.lp-form {
+		flex-direction: column;
+		align-items: stretch;
+	}
+	.lp-email {
+		width: 100%;
+	}
+	.lp-form .lp-btn {
+		flex: 1 1 100%;
+		min-height: 48px;
+	}
 }
 
 .lp-email::placeholder {
@@ -990,7 +1017,7 @@
 	z-index: 4;
 	background: var(--lp-bg);
 	border-top: 1px solid var(--lp-line);
-	padding: 34px 40px 44px;
+	padding: 34px 40px calc(44px + env(safe-area-inset-bottom, 0px));
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
@@ -1007,6 +1034,14 @@
 	display: flex;
 	gap: 24px;
 	align-items: center;
+}
+
+.lp-footer-links a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 0 6px;
+	margin: 0 -6px;
 }
 
 /* ---------- responsive ---------- */
@@ -1075,7 +1110,7 @@
 	.lp-dock {
 		position: static;
 		translate: none;
-		margin: auto 24px 18px;
+		margin: auto 24px calc(18px + env(safe-area-inset-bottom, 0px));
 		align-self: center;
 		justify-content: center;
 		flex-wrap: wrap;
@@ -1091,7 +1126,7 @@
 
 @media (max-width: 720px) {
 	.lp-top {
-		padding: 20px 22px;
+		padding: calc(20px + env(safe-area-inset-top, 0px)) 22px 20px;
 	}
 	.lp-hero-copy {
 		padding: 56px 22px 0;
@@ -1106,6 +1141,14 @@
 	.lp-dock {
 		padding: 10px 14px;
 		row-gap: 6px;
+		column-gap: 8px;
+	}
+	/* On phones the two CTAs grow to fill the dock row (stacking only when they
+	   genuinely cannot fit), each a clear thumb-reachable target; the hints stay
+	   centred above and below them. */
+	.lp-dock .lp-btn {
+		flex: 1 1 auto;
+		min-height: 48px;
 	}
 	.lp-ledger,
 	.lp-statement,
@@ -1114,7 +1157,7 @@
 		padding-right: 22px;
 	}
 	.lp-footer {
-		padding: 28px 22px 36px;
+		padding: 28px 22px calc(36px + env(safe-area-inset-bottom, 0px));
 	}
 
 	/* Chapter diagrams stay legible: fixed-width canvas inside a pan frame. */
