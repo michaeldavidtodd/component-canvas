@@ -539,6 +539,11 @@
 	fill: #f2f6fc;
 }
 
+.lp-cprefix {
+	fill: #8b97ab;
+	font-weight: 400;
+}
+
 .lp-cname.lp-mono-name {
 	font-family: "DM Mono", ui-monospace, monospace;
 	font-size: 13px;
@@ -623,6 +628,26 @@
 }
 
 .lp-stage[data-state="1"] .lp-cols {
+	opacity: 1;
+}
+
+/* The structured stage draws the starter plan as its own layer, crossfaded in
+   over the teaching map rather than re-flowed node by node. */
+
+.lp-chapter-layer {
+	transition: opacity 0.45s ease;
+}
+
+.lp-stage[data-state="1"] .lp-chapter-layer {
+	opacity: 0;
+}
+
+.lp-starter {
+	opacity: 0;
+	transition: opacity 0.45s ease 0.08s;
+}
+
+.lp-stage[data-state="1"] .lp-starter {
 	opacity: 1;
 }
 

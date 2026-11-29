@@ -8,7 +8,7 @@ const CHAPTERS = [
 	},
 	{
 		h: 'Read it as a table.',
-		p: 'Flip to the structured map: columns are hierarchy levels — main component to variant, literal to alias to usage — and rows are leaves. The same truth, sorted for a review pass.',
+		p: 'Flip to the structured map: columns are hierarchy levels — main component to variant to sub-component, brand to primary to foreground — and rows are leaves. The same truth, sorted for a review pass.',
 	},
 	{
 		h: 'Trace every token to its usage.',

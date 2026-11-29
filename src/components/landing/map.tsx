@@ -45,6 +45,52 @@ export const CHAPTER_NODES: MapNodeDef[] = [
 	{ id: 'inst-nav', kind: 'instance', kindLabel: 'Instance', name: 'Navbar button', meta: 'Usage · navigation', w: 196, chipW: 190 },
 ];
 
+/* The starter plan a new project opens with — the same data the hero renders
+   live: Button → Primary Button → Button Icon beside the alias chain brand →
+   primary → foreground | background, leaf tokens mapped to Tailwind's indigo
+   (light theme: indigo-50 text, indigo-600 surface). The structured map stage
+   draws exactly this, three mixed columns over leaf rows. */
+interface StarterChip {
+	id: string;
+	kind: NodeKind;
+	x: number;
+	y: number;
+	w: number;
+	/** Dimmed breadcrumb prefix; the bold segment follows it. Tokens carry no prefix. */
+	prefix?: string;
+	/** Bold last segment (components) or the full mono alias (tokens). */
+	name: string;
+	mono?: boolean;
+	/** Resolved swatch shown at the chip's right edge, when the node resolves one. */
+	swatch?: string;
+}
+
+const STARTER_COLUMNS = [
+	{ x: 24, w: 380, label: 'Mixed', count: 2 },
+	{ x: 424, w: 380, label: 'Mixed', count: 2 },
+	{ x: 824, w: 402, label: 'Mixed', count: 3 },
+];
+
+const STARTER_CHIPS: StarterChip[] = [
+	{ id: 'btn', kind: 'main', x: 24, y: 64, w: 356, name: 'Button' },
+	{ id: 'brand', kind: 'token', x: 24, y: 152, w: 356, name: 'brand', mono: true },
+	{ id: 'primary', kind: 'variant', x: 424, y: 64, w: 356, prefix: 'Button / ', name: 'Primary Button', swatch: '#4f46e5' },
+	{ id: 'primary-tok', kind: 'token', x: 424, y: 152, w: 356, name: 'brand.primary', mono: true },
+	{ id: 'icon', kind: 'sub', x: 824, y: 64, w: 378, prefix: 'Button / Primary Button / ', name: 'Button Icon' },
+	{ id: 'fg', kind: 'token', x: 824, y: 152, w: 378, name: 'brand.primary.foreground', mono: true, swatch: '#eef2ff' },
+	{ id: 'bg', kind: 'token', x: 824, y: 212, w: 378, name: 'brand.primary.background', mono: true, swatch: '#4f46e5' },
+];
+
+/* Edges between chip centres, resolved by the app's own colour rule: main↔variant
+   violet, anything touching a token gold, everything else grey. */
+const STARTER_EDGES: EdgeDef[] = [
+	{ d: 'M 380 84 L 424 84', k: 'violet' },
+	{ d: 'M 780 84 L 824 84', k: 'grey' },
+	{ d: 'M 380 172 L 424 172', k: 'gold' },
+	{ d: 'M 780 172 L 824 172', k: 'gold' },
+	{ d: 'M 780 172 C 802 172 802 232 824 232', k: 'gold' },
+];
+
 /* Icon-tile glyphs, drawn dark on the type-colour tile (as in-app). */
 function TileGlyph({ glyph }: { glyph: Glyph }) {
 	const p = { stroke: '#0B1220', strokeWidth: 1.7, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
@@ -242,7 +288,7 @@ export const STATE_LABELS = [
 
 const STATE_ARIA = [
 	'Free-form canvas map of a synthetic component system',
-	'The same system rearranged as a structured table: columns are hierarchy levels',
+	'The starter plan rearranged as a structured table: columns are hierarchy levels',
 	'The same system highlighting a token chain from literal to alias to usage',
 	'The same system dimmed beside a read-only share link',
 ];
@@ -260,43 +306,90 @@ export function EvolutionMap({ state, className }: {
 				<svg className="lp-evo" viewBox="0 0 1250 640" role="img"
 					aria-label={STATE_ARIA[state] ?? STATE_ARIA[0]}>
 					<g className="lp-evo-map">
-						{([0, 1, 2, 3] as const).map((s) => (
-							<g key={s} className={`lp-ede-g lp-ede-g${s}`} aria-hidden="true">
-								{EDGES[s].map((e, i) => (
+						<g className="lp-chapter-layer">
+							{([0, 1, 2, 3] as const).map((s) => (
+								<g key={s} className={`lp-ede-g lp-ede-g${s}`} aria-hidden="true">
+									{EDGES[s].map((e, i) => (
+										<path key={i} pathLength={1} d={e.d} className={`lp-ede lp-ede-${e.k}`} />
+									))}
+								</g>
+							))}
+							<g className="lp-cols" aria-hidden="true">
+								{COLUMNS.map((c) => (
+									<g key={c.x}>
+										<text x={c.x} y={31} className="lp-colhead">{c.label}</text>
+										<g transform={`translate(${c.x + c.w - 26}, 19)`}>
+											<rect width={26} height={16} rx={8} className="lp-colpill" />
+											<text x={13} y={11.5} textAnchor="middle" className="lp-colpill-t">{c.count}</text>
+										</g>
+										<line x1={c.x} y1={46} x2={c.x} y2={600} className="lp-colrule" />
+									</g>
+								))}
+								<line x1={24} x2={1226} y1={46} y2={46} className="lp-colrule lp-colrule-top" />
+							</g>
+							{CHAPTER_NODES.map((n, ix) => {
+								const p = (POSES[state] && POSES[state][n.id]) || POSES[0][n.id];
+								return (
+									<g key={n.id} className="lp-en"
+										style={{ transform: `translate(${p.x}px, ${p.y}px)`, opacity: p.o ?? 1, transitionDelay: `${ix * 35}ms` }}>
+										<g className="lp-anat lp-anat-card">
+											<NodeCard node={n} x={0} y={0} />
+										</g>
+										<g className="lp-anat lp-anat-chip">
+											<GridChip node={n} x={0} y={0} w={n.chipW} />
+										</g>
+									</g>
+								);
+							})}
+							<g className="lp-trace" aria-hidden="true">
+								{TRACE_PATHS.map((e, i) => (
+									<path key={i} pathLength={1} d={e.d} style={{ animationDelay: `${i * 0.5}s` }} />
+								))}
+							</g>
+						</g>
+						<g className="lp-starter" aria-hidden="true">
+							<g className="lp-ede-g lp-ede-g1">
+								{STARTER_EDGES.map((e, i) => (
 									<path key={i} pathLength={1} d={e.d} className={`lp-ede lp-ede-${e.k}`} />
 								))}
 							</g>
-						))}
-						<g className="lp-cols" aria-hidden="true">
-							{COLUMNS.map((c) => (
-								<g key={c.x}>
-									<text x={c.x} y={31} className="lp-colhead">{c.label}</text>
-									<g transform={`translate(${c.x + c.w - 26}, 19)`}>
-										<rect width={26} height={16} rx={8} className="lp-colpill" />
-										<text x={13} y={11.5} textAnchor="middle" className="lp-colpill-t">{c.count}</text>
+							<g className="lp-starter-cols">
+								{STARTER_COLUMNS.map((c) => (
+									<g key={c.x}>
+										<text x={c.x} y={31} className="lp-colhead">{c.label}</text>
+										<g transform={`translate(${c.x + c.w - 26}, 19)`}>
+											<rect width={26} height={16} rx={8} className="lp-colpill" />
+											<text x={13} y={11.5} textAnchor="middle" className="lp-colpill-t">{c.count}</text>
+										</g>
+										<line x1={c.x} y1={46} x2={c.x} y2={600} className="lp-colrule" />
 									</g>
-									<line x1={c.x} y1={46} x2={c.x} y2={600} className="lp-colrule" />
+								))}
+								<line x1={24} x2={1226} y1={46} y2={46} className="lp-colrule lp-colrule-top" />
+							</g>
+							{STARTER_CHIPS.map((chip) => (
+								<g key={chip.id} transform={`translate(${chip.x}, ${chip.y})`}>
+									<rect width={chip.w} height={CHIP_H} rx={8} className="lp-ncard" />
+									<NodeTile kind={chip.kind} x={10} y={10} />
+									{chip.mono ? (
+										<text x={38} y={25} className="lp-cname lp-mono-name">{chip.name}</text>
+									) : (
+										<text x={38} y={25} className="lp-cname">
+											{chip.prefix && <tspan className="lp-cprefix">{chip.prefix}</tspan>}
+											<tspan>{chip.name}</tspan>
+										</text>
+									)}
+									{chip.swatch && (
+										<rect x={chip.w - 40} y={13} width={14} height={14} rx={3} fill={chip.swatch} stroke="#2a3750" strokeWidth={1} />
+									)}
+									<g className="lp-grip" transform={`translate(${chip.w - 15}, 0)`}>
+										{[12, 19, 26].map((cy) => (
+											<g key={cy}>
+												<circle cx={0} cy={cy} r={1.2} />
+												<circle cx={5} cy={cy} r={1.2} />
+											</g>
+										))}
+									</g>
 								</g>
-							))}
-							<line x1={24} x2={1226} y1={46} y2={46} className="lp-colrule lp-colrule-top" />
-						</g>
-						{CHAPTER_NODES.map((n, ix) => {
-							const p = (POSES[state] && POSES[state][n.id]) || POSES[0][n.id];
-							return (
-								<g key={n.id} className="lp-en"
-									style={{ transform: `translate(${p.x}px, ${p.y}px)`, opacity: p.o ?? 1, transitionDelay: `${ix * 35}ms` }}>
-									<g className="lp-anat lp-anat-card">
-										<NodeCard node={n} x={0} y={0} />
-									</g>
-									<g className="lp-anat lp-anat-chip">
-										<GridChip node={n} x={0} y={0} w={n.chipW} />
-									</g>
-								</g>
-							);
-						})}
-						<g className="lp-trace" aria-hidden="true">
-							{TRACE_PATHS.map((e, i) => (
-								<path key={i} pathLength={1} d={e.d} style={{ animationDelay: `${i * 0.5}s` }} />
 							))}
 						</g>
 					</g>
