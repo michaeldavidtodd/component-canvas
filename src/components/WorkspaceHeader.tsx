@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { Node } from "@xyflow/react";
-import { Activity, History, Palette, Redo2, Sparkles, Undo2 } from "lucide-react";
+import { Activity, History, Info, Lock, Palette, Redo2, Sparkles, Undo2, Unlock } from "lucide-react";
 
 import type { ComponentNodeData, ComponentType } from "@/types/component";
 import type { ProjectVersion } from "@/types/project";
@@ -10,8 +10,10 @@ import { COMPONENT_TYPES } from "@/lib/componentTypes";
 import { formatVersionName } from "@/lib/versions";
 import type { ViewMode } from "@/types/view";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
+import { Badge, badgeVariants } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 const VIEW_COPY: Record<ViewMode, { title: string; description: string }> = {
@@ -27,6 +29,8 @@ interface WorkspaceHeaderProps {
 	onToggleType: (type: ComponentType) => void;
 	onSwitchToCanvas: () => void;
 	isLocked?: boolean;
+	/** Toggles the editing lock from the header popover. */
+	onToggleLock?: () => void;
 	canUndo: boolean;
 	canRedo: boolean;
 	onUndo: () => void;
@@ -64,7 +68,7 @@ interface WorkspaceHeaderProps {
  * actions while a saved version is being previewed. Staying mounted in every
  * mode keeps its height stable, so the floating aside never shifts position.
  */
-export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, onSwitchToCanvas, isLocked = false, canUndo, canRedo, onUndo, onRedo, onShowHistory, showTokenHealth = false, onToggleTokenHealth, onOpenAiReview, readOnly = false, previewVersion = null, previewMode = false, projectName, colorThemes = [], colorThemeId, onColorThemeChange, paletteNodesVisible = false, onTogglePaletteNodes, restoringVersionId, onExitPreview, onRestoreVersion }: WorkspaceHeaderProps) => {
+export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, onSwitchToCanvas, isLocked = false, onToggleLock, canUndo, canRedo, onUndo, onRedo, onShowHistory, showTokenHealth = false, onToggleTokenHealth, onOpenAiReview, readOnly = false, previewVersion = null, previewMode = false, projectName, colorThemes = [], colorThemeId, onColorThemeChange, paletteNodesVisible = false, onTogglePaletteNodes, restoringVersionId, onExitPreview, onRestoreVersion }: WorkspaceHeaderProps) => {
 	const isPreviewing = previewMode || !!previewVersion;
 	const isMapView = viewMode === "tokens";
 	const isRestoring = !!previewVersion && restoringVersionId === previewVersion.id;
@@ -109,7 +113,34 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, o
 						</>
 					) : (
 						<>
-							{isLocked && <Badge variant="outline">Editing locked</Badge>}
+							{readOnly ? (
+								isLocked && <Badge className="gap-1">
+									<Lock className="size-3" strokeWidth={3} />
+									Editing locked
+								</Badge>
+							) : (
+								<Popover>
+									<PopoverTrigger asChild>
+										<button type="button" className={cn(badgeVariants({ variant: isLocked ? "default" : "outline" }), "cursor-pointer gap-1")}>
+											{isLocked ? <Lock className="size-3" strokeWidth={3} /> : <Unlock className="size-3" strokeWidth={3} />}
+											{isLocked ? "Editing locked" : "Editing enabled"}
+										</button>
+									</PopoverTrigger>
+									<PopoverContent align="end" className="w-64 p-3">
+										<div className="flex items-center justify-between gap-3">
+											<div className="min-w-0">
+												<p className="text-sm font-medium text-foreground">Editing locked</p>
+												<p className="text-xs text-muted-foreground">Pause changes across every view.</p>
+											</div>
+											<Switch checked={isLocked} onCheckedChange={onToggleLock} aria-label="Toggle editing lock" />
+										</div>
+										<p className="mt-3 flex items-start gap-1.5 border-t border-border pt-3 text-xs text-muted-foreground">
+											<Info className="mt-0.5 size-3.5 shrink-0" />
+											<span>You can also toggle editing with the lock icon in the bottom nav bar or the controls below the minimap.</span>
+										</p>
+									</PopoverContent>
+								</Popover>
+							)}
 							{/* The canvas draws every theme at once, so only the map needs a
 							    preview theme: a chip has room for one swatch.*/}
 							{isMapView && colorThemes.length > 1 && (

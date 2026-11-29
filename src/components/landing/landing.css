@@ -302,7 +302,7 @@
 	background: #0c1120;
 	border: 1px solid #232b42;
 	border-radius: 999px;
-	padding: 10px 12px 10px 24px;
+	padding: 10px 24px;
 	white-space: nowrap;
 	animation: lp-rise 0.8s var(--lp-out) 0.2s both;
 }
