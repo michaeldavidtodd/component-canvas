@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { createInitialDocument, createStarterDocument } from "@/lib/initial-elements";
+import { createInitialDocument, createStarterDocument, isUnarrangedStarterDocument } from "@/lib/initial-elements";
+import { getNodeSize } from "@/lib/canvas";
+import { MIN_EDGE_LENGTH } from "@/lib/graphLayout";
 import { listColorPalettes, listPaletteSwatchIds, paletteCellKey } from "@/lib/colorPalettes";
 import { TAILWIND_HUES, TAILWIND_SHADES } from "@/lib/tailwindPalette";
 import { getTokenPathFromEdges } from "@/lib/semanticTokens";
@@ -102,5 +104,47 @@ describe("the starter document", () => {
 
 		expect(first.plan.nodes[0]).not.toBe(second.plan.nodes[0]);
 		expect(first.plan.nodes.map((entry) => entry.id)).toEqual(second.plan.nodes.map((entry) => entry.id));
+	});
+
+	it("seeds the plan on the optimizer's arrangement, with room between every card", () => {
+		const { plan } = createStarterDocument();
+		const box = (id: string) => {
+			const entry = plan.nodes.find((node) => node.id === id);
+			if (!entry) throw new Error(`missing node ${id}`);
+			const { width, height } = getNodeSize(entry);
+			return { left: entry.position.x, top: entry.position.y, right: entry.position.x + width, bottom: entry.position.y + height };
+		};
+
+		// A file opens arranged: every parent keeps its edge to its children, and no
+		// two cards share space.
+		for (const edge of plan.edges) expect(box(edge.target).top - box(edge.source).bottom).toBeGreaterThanOrEqual(MIN_EDGE_LENGTH - 0.001);
+		for (const first of plan.nodes) {
+			for (const second of plan.nodes) {
+				if (first.id === second.id) continue;
+				const a = box(first.id);
+				const b = box(second.id);
+				expect(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, `${first.id} overlaps ${second.id}`).toBe(false);
+			}
+		}
+	});
+});
+
+describe("isUnarrangedStarterDocument", () => {
+	it("is true of a file that still holds the seed's arrangement", () => {
+		expect(isUnarrangedStarterDocument(createInitialDocument().nodes)).toBe(true);
+	});
+
+	it("is false once a card has been moved", () => {
+		const document = createInitialDocument();
+		const moved = document.nodes.map((node) => (node.id === "1" ? { ...node, position: { x: node.position.x + 60, y: node.position.y } } : node));
+
+		expect(isUnarrangedStarterDocument(moved)).toBe(false);
+	});
+
+	it("is false for a document that isn't the starter plan", () => {
+		const document = createInitialDocument();
+		const extra = { ...document.nodes.find((node) => node.id === "1")!, id: "extra" };
+
+		expect(isUnarrangedStarterDocument([...document.nodes, extra])).toBe(false);
 	});
 });

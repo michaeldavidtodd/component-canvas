@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Background, getViewportForBounds, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow, useStore, type Edge, type Node } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
@@ -6,6 +6,7 @@ import { ComponentNode } from '@/components/nodes/ComponentNode';
 import SimpleDeleteEdge from '@/components/edges/SimpleDeleteEdge';
 import { MIN_ZOOM } from '@/lib/canvas';
 import { hidePaletteNodes } from '@/lib/colorPalettes';
+import { areTreeNodesMeasured, getLayoutedDocument } from '@/lib/graphLayout';
 import { createStarterDocument } from '@/lib/initial-elements';
 import type { ComponentNodeData } from '@/types/component';
 
@@ -91,10 +92,20 @@ const FitToPlan = () => {
 export function HeroCanvas() {
 	// Measured sizes are what the fit frames, and they reach the canvas through
 	// the change handler — the same controlled state the app's canvas keeps.
-	const [nodes, , onNodesChange] = useNodesState<Node<ComponentNodeData>>(DOCUMENT.nodes);
+	const [nodes, setNodes, onNodesChange] = useNodesState<Node<ComponentNodeData>>(DOCUMENT.nodes);
+	// The plan is arranged at the spacing of the real cards, exactly as the app
+	// arranges a new file, and only then framed. The hero stays out of sight until
+	// both have happened, so it never shows the plan move into its arrangement.
+	const [arranged, setArranged] = useState(false);
+
+	useEffect(() => {
+		if (arranged || !areTreeNodesMeasured(nodes)) return;
+		setNodes(getLayoutedDocument(nodes, DOCUMENT.edges));
+		setArranged(true);
+	}, [arranged, nodes, setNodes]);
 
 	return (
-		<div className="lp-hero-canvas dark" aria-hidden="true">
+		<div className="lp-hero-canvas dark" aria-hidden="true" style={{ visibility: arranged ? 'visible' : 'hidden' }}>
 			<ReactFlowProvider>
 				<ReactFlow
 					nodes={nodes}
