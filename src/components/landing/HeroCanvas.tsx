@@ -42,8 +42,8 @@ const EDGE_TYPES = { default: SimpleDeleteEdge };
  * full-bleed background and becomes an in-flow block under the copy.
  */
 const WIDE_AREA_MIN_WIDTH = 1150;
-const WIDE_AREA = { left: 0.4, right: 0.985, top: 0.05, bottom: 0.95 };
-const PORTRAIT_AREA = { left: 0.02, right: 0.98, top: 0.02, bottom: 0.98 };
+const WIDE_AREA = { left: 0.4, right: 0.97, top: 0.1, bottom: 0.9 };
+const PORTRAIT_AREA = { left: 0.04, right: 0.96, top: 0.04, bottom: 0.96 };
 /**
  * A whole-plan fit in portrait lands near 0.3, where a card is a smudge. The
  * floor keeps the cards at a size a phone can read; where the plan is then
@@ -51,6 +51,13 @@ const PORTRAIT_AREA = { left: 0.02, right: 0.98, top: 0.02, bottom: 0.98 };
  * canvas does.
  */
 const PORTRAIT_MIN_ZOOM = 0.5;
+/**
+ * The hero renders the plan smaller than 1:1 — it is a backdrop beside the copy,
+ * not a second copy of the app — so the fit is capped below 1 even where the plan
+ * would fit at native size. Doubling the band's margin alone cannot shrink it: the
+ * cap pins the zoom.
+ */
+const MAX_FIT_ZOOM = 0.75;
 const AREA_PADDING = 0.03;
 /** The margin the plan keeps from the portrait block's left edge when it crops. */
 const PORTRAIT_GUTTER = 16;
@@ -77,7 +84,7 @@ const FitToPlan = () => {
 		const areaWidth = width * (area.right - area.left);
 		const areaHeight = height * (area.bottom - area.top);
 		const bounds = getNodesBounds(visible);
-		const { x, y, zoom } = getViewportForBounds(bounds, areaWidth, areaHeight, wide ? MIN_ZOOM : PORTRAIT_MIN_ZOOM, 1, AREA_PADDING);
+		const { x, y, zoom } = getViewportForBounds(bounds, areaWidth, areaHeight, wide ? MIN_ZOOM : PORTRAIT_MIN_ZOOM, MAX_FIT_ZOOM, AREA_PADDING);
 		// A portrait plan that fits is centred. One that does not keeps its left edge
 		// put and crops on the right, so the block reads as the same canvas scrolled
 		// to its start rather than as a card sliced in half on both sides.

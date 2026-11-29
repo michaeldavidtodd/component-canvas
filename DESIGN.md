@@ -443,7 +443,7 @@ chapter rows. Containers cap at 1240px (chapters), 1160px (ledger), 1060px
 bar and 24px in section bodies. The hero is `100svh` with the copy absolutely
 placed at `left: 72px, top: 47%` and the canvas filling the section behind it;
 the plan is framed in the band to the right of the copy (`HeroCanvas`, left 40%,
-top 5%, right 98.5%, bottom 95%) rather than centred under the headline. The dock
+top 10%, right 97%, bottom 90%) rather than centred under the headline. The dock
 is centred at the bottom (`bottom: 34px`, `translate: -50% 0`). Chapter rows are
 `0.82fr / 1.18fr` (copy / stage); ledger rows are `4.5fr / 5fr / 230px`
 (heading / body / glyph). Vertical 1px `--lp-line` rules separate sections and
