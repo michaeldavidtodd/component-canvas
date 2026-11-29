@@ -1,4 +1,4 @@
-import { useInViewOnce } from './map';
+import { useInViewOnce } from './useInViewOnce';
 
 /* Why map first: four outcomes, each with a small live diagram fragment. */
 

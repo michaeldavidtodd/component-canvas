@@ -1,14 +1,14 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 
 /* The landing page's diagrams, drawn in the app's own node language: the
    canvas card (kind label in the type colour, icon tile, name, meta row) and
-   the structured map's compact chip (icon tile, name, value, grip). All
-   content is synthetic demonstration data. */
+   the structured map's compact chip (icon tile, breadcrumb name, swatch, grip).
+   All content is synthetic demonstration data. */
 
-export type NodeKind = 'main' | 'variant' | 'sub' | 'token' | 'instance';
+type NodeKind = 'main' | 'variant' | 'sub' | 'token' | 'instance';
 type Glyph = NodeKind;
 
-export interface MapNodeDef {
+interface MapNodeDef {
 	id: string;
 	kind: NodeKind;
 	kindLabel: string;
@@ -20,7 +20,7 @@ export interface MapNodeDef {
 	chipW: number;
 }
 
-export const NODE_COLORS: Record<NodeKind, string> = {
+const NODE_COLORS: Record<NodeKind, string> = {
 	main: '#8D5CFF',
 	variant: '#29C2FF',
 	sub: '#00E67A',
@@ -28,13 +28,13 @@ export const NODE_COLORS: Record<NodeKind, string> = {
 	instance: '#FF955C',
 };
 
-export const CARD_H = 92;
-export const CHIP_H = 40;
+const CARD_H = 92;
+const CHIP_H = 40;
 
 /* The chapters' example system. It is a teaching system, not the starter plan:
    its literal → alias → usage chain is what the four stages walk through, which
    is why it carries an instance and two literals the starter omits. */
-export const CHAPTER_NODES: MapNodeDef[] = [
+const CHAPTER_NODES: MapNodeDef[] = [
 	{ id: 'btn', kind: 'main', kindLabel: 'Main Component', name: 'Button', meta: 'Primary action', w: 190, chipW: 190 },
 	{ id: 'btn-sm', kind: 'variant', kindLabel: 'Variant', name: 'size / sm', meta: 'Compact density', w: 184, chipW: 190 },
 	{ id: 'btn-hover', kind: 'variant', kindLabel: 'Variant', name: 'state / hover', meta: 'Hover state', w: 196, chipW: 190 },
@@ -132,7 +132,7 @@ function TileGlyph({ glyph }: { glyph: Glyph }) {
 	}
 }
 
-export function NodeTile({ kind, x = 0, y = 0 }: { kind: NodeKind; x?: number; y?: number }) {
+function NodeTile({ kind, x = 0, y = 0 }: { kind: NodeKind; x?: number; y?: number }) {
 	return (
 		<g transform={`translate(${x}, ${y})`}>
 			<rect width={20} height={20} rx={5} fill={NODE_COLORS[kind]} />
@@ -145,7 +145,7 @@ export function NodeTile({ kind, x = 0, y = 0 }: { kind: NodeKind; x?: number; y
 
 /* The canvas card, mirroring the in-app node: the meta block with its
    hairline rule belongs to tokens; other kinds carry a bare description. */
-export function NodeCard({ node, x, y, w }: { node: MapNodeDef; x: number; y: number; w?: number }) {
+function NodeCard({ node, x, y, w }: { node: MapNodeDef; x: number; y: number; w?: number }) {
 	const c = NODE_COLORS[node.kind];
 	const W = w ?? node.w;
 	return (
@@ -192,7 +192,7 @@ interface EdgeDef { d: string; k: EdgeKind }
 interface Pose { x: number; y: number; o?: number }
 
 /* Stage geometry, 1250 x 640 units. States: 0 map, 1 structured, 2 trace, 3 share. */
-export const POSES: Record<number, Record<string, Pose>> = {
+const POSES: Record<number, Record<string, Pose>> = {
 	0: {
 		'btn': { x: 430, y: 120 },
 		'btn-sm': { x: 720, y: 40 },
@@ -235,7 +235,7 @@ export const POSES: Record<number, Record<string, Pose>> = {
 	},
 };
 
-export const EDGES: Record<number, EdgeDef[]> = {
+const EDGES: Record<number, EdgeDef[]> = {
 	0: [
 		{ d: 'M 525 212 C 610 250 730 0 812 38', k: 'violet' },
 		{ d: 'M 525 212 C 630 250 740 100 818 168', k: 'violet' },
@@ -279,7 +279,7 @@ const COLUMNS = [
 	{ x: 1088, label: 'Usage', count: 1, w: 150 },
 ];
 
-export const STATE_LABELS = [
+const STATE_LABELS = [
 	'Canvas · synthetic data',
 	'Structured map · synthetic data',
 	'Token trace · synthetic data',
@@ -428,24 +428,3 @@ export function EvolutionMap({ state, className }: {
 	);
 }
 
-/* One-shot in-view trigger for diagram entrances. */
-export function useInViewOnce<T extends HTMLElement>(threshold = 0.3) {
-	const ref = useRef<T>(null);
-	const [on, setOn] = useState(false);
-	useEffect(() => {
-		const el = ref.current;
-		if (!el) return;
-		const io = new IntersectionObserver(
-			(entries) => {
-				if (entries[0].isIntersecting) {
-					setOn(true);
-					io.disconnect();
-				}
-			},
-			{ threshold },
-		);
-		io.observe(el);
-		return () => io.disconnect();
-	}, [threshold]);
-	return { ref, on };
-}
