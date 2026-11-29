@@ -1,4 +1,4 @@
-import { memo, useState, useCallback, useRef, useEffect, useLayoutEffect } from "react";
+import { memo, useState, useCallback, useRef, useEffect, useLayoutEffect, type CSSProperties } from "react";
 import { Handle, Position, useReactFlow, useStore, NodeResizeControl, ResizeControlVariant, type Node, type NodeProps, type ResizeDragEvent, type ResizeParams } from "@xyflow/react";
 import { ComponentType, ComponentNodeData } from "@/types/component";
 import { Plus, ExternalLink } from "lucide-react";
@@ -35,11 +35,39 @@ const tokenThemeValuesEqual = (a: TokenThemeValue[], b: TokenThemeValue[]): bool
 
 const rowsByThemeEqual = (a: VariantColorRow[][], b: VariantColorRow[][]): boolean => a.length === b.length && a.every((rows, index) => variantColorRowsEqual(rows, b[index]));
 
+/** The stroke colours of the edges attached to a node's top and bottom handles. */
+interface HandleColors {
+	top?: string;
+	bottom?: string;
+}
+
+const EMPTY_HANDLE_COLORS: HandleColors = {};
+
+const handleColorsEqual = (a: HandleColors, b: HandleColors): boolean => a.top === b.top && a.bottom === b.bottom;
+
+/** Tint a handle's border with the edge colour it carries, leaving the default when it has none. */
+const getHandleStyle = (color: string | undefined): CSSProperties | undefined => (color ? ({ "--handle-color": color } as CSSProperties) : undefined);
+
 export const ComponentNode = memo(({ data, selected, id, selectable, isConnectable }: NodeProps<Node<ComponentNodeData>>) => {
 	const [hoveredSide, setHoveredSide] = useState<"top" | "bottom" | null>(null);
 	const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
 	const cardRef = useRef<HTMLDivElement>(null);
 	const { setNodes, setEdges, getNodes, getEdges } = useReactFlow();
+
+	// A handle's ring takes the colour of the edge it carries, so a token's gold
+	// connection reads at the handle instead of the neutral border. A side with no
+	// edge keeps the default border.
+	const handleColors = useStore((s) => {
+		let top: string | undefined;
+		let bottom: string | undefined;
+		for (const edge of s.edges) {
+			const stroke = typeof edge.style?.stroke === "string" ? edge.style.stroke : undefined;
+			if (!stroke) continue;
+			if (edge.target === id && top === undefined) top = stroke;
+			else if (edge.source === id && bottom === undefined) bottom = stroke;
+		}
+		return top === undefined && bottom === undefined ? EMPTY_HANDLE_COLORS : { top, bottom };
+	}, handleColorsEqual);
 
 	// The canvas lock (Controls) clears `selectable`, so treat that as read-only.
 	const isLocked = !selectable;
@@ -293,7 +321,7 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 
 			{/* Top handle with add button */}
 			<div className="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center" onMouseEnter={() => handleMouseEnter("top")} onMouseLeave={handleMouseLeave}>
-				<Handle type="target" position={Position.Top} isConnectable={isConnectable} className={`w-3! h-3! !bg-border${isConnectable ? " hover:bg-primary!" : ""}`} />
+				<Handle type="target" position={Position.Top} isConnectable={isConnectable} className={`w-3! h-3! !bg-border${isConnectable ? " hover:bg-primary!" : ""}`} style={getHandleStyle(handleColors.top)} />
 				{!isLocked && hoveredSide === "top" && (
 					<div className="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-8 w-8 h-8 flex items-center justify-center" onMouseEnter={() => handleMouseEnter("top")} onMouseLeave={handleMouseLeave}>
 						<button
@@ -429,7 +457,7 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 
 			{/* Bottom handle with add button */}
 			<div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-1/2 w-8 h-8 flex items-center justify-center" onMouseEnter={() => handleMouseEnter("bottom")} onMouseLeave={handleMouseLeave}>
-				<Handle type="source" position={Position.Bottom} isConnectable={isConnectable} className={`w-3! h-3! !bg-border${isConnectable ? " hover:bg-primary!" : ""}`} />
+				<Handle type="source" position={Position.Bottom} isConnectable={isConnectable} className={`w-3! h-3! !bg-border${isConnectable ? " hover:bg-primary!" : ""}`} style={getHandleStyle(handleColors.bottom)} />
 				{!isLocked && canAddChild && hoveredSide === "bottom" && (
 					<div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-8 w-8 h-8 flex items-center justify-center" onMouseEnter={() => handleMouseEnter("bottom")} onMouseLeave={handleMouseLeave}>
 						<button

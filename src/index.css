@@ -299,8 +299,8 @@
 }
 
 .react-flow__handle {
-	border: 1px solid hsl(var(--border));
-	background: hsl(var(--background));
+	border: 2px solid var(--handle-color, hsl(var(--border)));
+	background: var(--handle-color);
 }
 
 .react-flow__handle:hover {
