@@ -29,6 +29,13 @@ const plainNode: Node<ComponentNodeData> = {
 	data: { label: "brand.primary", componentType: "token", description: "", tokenKind: "semantic", tokenSegment: "brand.primary" },
 };
 
+const colorToken: Node<ComponentNodeData> = {
+	id: "brand-color",
+	type: "component",
+	position: { x: 0, y: 0 },
+	data: { label: "brand.color", componentType: "token", description: "", tokenType: "color", tokenKind: "literal", tokenValue: "#3B82F6", tokenFormat: "hex" },
+};
+
 const THEMES = [
 	{ id: "light", label: "Light" },
 	{ id: "dark", label: "Dark" },
@@ -61,10 +68,18 @@ describe("WorkspaceHeader theme switch", () => {
 	});
 
 	it("previews a theme in the structured map", () => {
-		const html = render({ viewMode: "tokens" });
+		const html = render({ viewMode: "tokens", nodes: [colorToken] });
 
 		expect(html).toContain("Preview theme");
 		expect(html).toContain("Dark");
+	});
+});
+
+describe("WorkspaceHeader theme switch", () => {
+	it("stays out when no color is defined yet", () => {
+		const html = render({ viewMode: "tokens", nodes: [plainNode] });
+
+		expect(html).not.toContain("Preview theme");
 	});
 });
 

@@ -82,6 +82,23 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 	const title = isPreviewing ? "Version Preview" : VIEW_COPY[viewMode].title;
 	const description = previewVersion ? `${formatVersionName(previewVersion)}${projectName ? ` · ${projectName}` : ""}` : isPreviewing ? "Loading version…" : VIEW_COPY[viewMode].description;
 
+	// The preview theme only re-colors what the map shows. With no color-bearing
+	// node in the document the toggle would change nothing, so it stays out.
+	const hasColors = useMemo(
+		() =>
+			nodes.some((node) => {
+				const { componentType } = node.data;
+				if (componentType === "token") {
+					return Boolean(node.data.tokenValue) || Object.keys(node.data.tokenThemeLiterals ?? {}).length > 0;
+				}
+				if (componentType === "variant") {
+					return (node.data.variantColors?.length ?? 0) > 0;
+				}
+				return false;
+			}),
+		[nodes],
+	);
+
 	// Counts reflect the project, not the current filter, so a hidden type still
 	// shows how many nodes the toggle would reveal. Palette nodes are left out:
 	// they are a grid with their own view, not map rows.
@@ -199,7 +216,8 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 					})}
 					{/* The canvas draws every theme at once, so only the map needs a
 					    preview theme: a chip has room for one swatch. */}
-					{colorThemes.length > 1 && (
+					{colorThemes.length > 1 && hasColors && (
+						<div className="ml-auto flex items-center gap-1.5">
 						<ToggleGroup
 							type="single"
 							value={colorThemeId}
@@ -207,7 +225,7 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 								if (value) onColorThemeChange?.(value);
 							}}
 							aria-label="Preview theme"
-							className="ml-auto h-7 gap-0 rounded-full border border-border bg-background p-0.5"
+							className="h-7 gap-0 rounded-full border border-border bg-background p-0.5"
 						>
 							{colorThemes.map((theme) => (
 								<ToggleGroupItem key={theme.id} value={theme.id} size="sm" className="h-6 rounded-full px-2.5 text-xs">
@@ -215,6 +233,21 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 								</ToggleGroupItem>
 							))}
 						</ToggleGroup>
+						<Popover>
+							<PopoverTrigger asChild>
+								<button
+									type="button"
+									aria-label="About the preview theme"
+									className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+								>
+									<Info className="size-3.5" />
+								</button>
+							</PopoverTrigger>
+							<PopoverContent side="top" align="end" className="w-64 p-3 text-xs">
+								Preview the map by color theme used by your tokens (not the UI theme for the app).
+							</PopoverContent>
+						</Popover>
+					</div>
 					)}
 				</div>
 			)}
