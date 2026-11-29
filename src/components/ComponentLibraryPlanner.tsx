@@ -10,6 +10,7 @@ import { GridView } from "./GridView";
 import { PaletteView } from "./PaletteView";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 import { CssImportDialog } from "./CssImportDialog";
+import { SettingsDialog } from "./SettingsDialog";
 
 import { PropertiesPanel } from "./PropertiesPanel";
 import { TokenHealth } from "./TokenHealth";
@@ -309,6 +310,7 @@ export const ComponentLibraryPlanner = ({
 	const [pendingRestoreVersion, setPendingRestoreVersion] = useState<ProjectVersion | null>(null);
 	const [showProjectBrowser, setShowProjectBrowser] = useState(false);
 	const [showCssImport, setShowCssImport] = useState(false);
+	const [showSettings, setShowSettings] = useState(false);
 	const [isProjectInitialized, setIsProjectInitialized] = useState(false);
 	// A new file is seeded with the plan in the optimizer's order but without the
 	// cards' real sizes. The canvas arranges it once React Flow has measured them,
@@ -1506,6 +1508,7 @@ export const ComponentLibraryPlanner = ({
 						showTokenHealth={showTokenHealth}
 						onToggleTokenHealth={handleToggleTokenHealth}
 						onOpenAiReview={() => setShowAiReview(true)}
+						onOpenSettings={() => setShowSettings(true)}
 						readOnly={isSharedView}
 						previewVersion={previewVersion}
 						previewMode={showVersionHistory}
@@ -1715,7 +1718,7 @@ export const ComponentLibraryPlanner = ({
 											<span>to show UI</span>
 										</button>
 									) : (
-										<NodeDock onAddNode={addNode} onStartDraft={handleStartDraft} onImportCss={() => setShowCssImport(true)} onSmartLayout={() => onLayout("TB")} onCleanupLayout={cleanupLayout} autoSmartLayout={autoSmartLayout} onToggleAutoSmartLayout={() => setAutoSmartLayout(!autoSmartLayout)} onToggleUI={() => setIsUIHidden(true)} viewMode={viewMode} onViewModeChange={setViewMode} isLocked={isCanvasLocked} onToggleLock={() => handleCanvasLockChange(!isCanvasLocked)} user={user} isAnonymous={isAnonymous} currentProject={currentProject} onSave={handleManualSave} onShowVersions={handleToggleVersionHistory} onShowProjects={() => setShowProjectBrowser(true)} autoSaveEnabled={autoSaveEnabled} onToggleAutoSave={() => setAutoSaveEnabled(!autoSaveEnabled)} onSignOut={handleSignOut} onNavigateToAuth={() => navigate("/auth")} onResetOnboarding={handleResetOnboarding} />
+										<NodeDock onAddNode={addNode} onStartDraft={handleStartDraft} onImportCss={() => setShowCssImport(true)} onSmartLayout={() => onLayout("TB")} onCleanupLayout={cleanupLayout} autoSmartLayout={autoSmartLayout} onToggleAutoSmartLayout={() => setAutoSmartLayout(!autoSmartLayout)} onToggleUI={() => setIsUIHidden(true)} viewMode={viewMode} onViewModeChange={setViewMode} isLocked={isCanvasLocked} onToggleLock={() => handleCanvasLockChange(!isCanvasLocked)} user={user} isAnonymous={isAnonymous} currentProject={currentProject} onSave={handleManualSave} onShowVersions={handleToggleVersionHistory} onShowProjects={() => setShowProjectBrowser(true)} autoSaveEnabled={autoSaveEnabled} onToggleAutoSave={() => setAutoSaveEnabled(!autoSaveEnabled)} onSignOut={handleSignOut} onNavigateToAuth={() => navigate("/auth")} onResetOnboarding={handleResetOnboarding} onOpenSettings={() => setShowSettings(true)} />
 									))}
 								{/* Auto-save handler that needs ReactFlow context - only for authenticated users */}
 								{user && !isAnonymous && currentProject && !isSharedView && <AutoSaveHandler currentProject={currentProject} autoSaveEnabled={autoSaveEnabled} isInitialized={isProjectInitialized && loadedProjectId === currentProject?.id} nodes={nodes} edges={edges} onAutoSave={autoSave} />}
@@ -1737,6 +1740,20 @@ export const ComponentLibraryPlanner = ({
 			</div>
 
 			<CssImportDialog open={showCssImport} onOpenChange={setShowCssImport} nodes={nodes as Node<ComponentNodeData>[]} onImport={handleCssImport} />
+
+			<SettingsDialog
+				open={showSettings}
+				onOpenChange={setShowSettings}
+				autoSmartLayout={autoSmartLayout}
+				onToggleAutoSmartLayout={() => setAutoSmartLayout(!autoSmartLayout)}
+				paletteNodesVisible={showPaletteNodes}
+				onTogglePaletteNodes={() => setShowPaletteNodes((visible) => !visible)}
+				autoSaveEnabled={autoSaveEnabled}
+				onToggleAutoSave={() => setAutoSaveEnabled(!autoSaveEnabled)}
+				autoSaveAvailable={!!user && !isAnonymous && !!currentProject && !isSharedView}
+				onSaveNow={handleManualSave}
+				onReplayTutorial={handleResetOnboarding}
+			/>
 
 			{/* Advisor command bar. Cmd+K opens it; the projection is only built while it is open,
 			    so it is null on the renders where the bar is closed. */}

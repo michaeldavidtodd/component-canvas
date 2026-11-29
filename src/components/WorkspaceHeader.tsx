@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { Node } from "@xyflow/react";
-import { Activity, History, Info, Lock, Palette, Redo2, Sparkles, Undo2, Unlock } from "lucide-react";
+import { Activity, History, Info, Lock, Palette, Redo2, Settings, Sparkles, Undo2, Unlock } from "lucide-react";
 
 import type { ComponentNodeData, ComponentType } from "@/types/component";
 import type { ProjectVersion } from "@/types/project";
@@ -41,6 +41,8 @@ interface WorkspaceHeaderProps {
 	onToggleTokenHealth?: () => void;
 	/** Opens the advisor command bar. Cmd+K is the primary shortcut. */
 	onOpenAiReview?: () => void;
+	/** Opens the app settings dialog. */
+	onOpenSettings?: () => void;
 	/** Shared projects are read-only, so the editing controls are hidden. */
 	readOnly?: boolean;
 	/** When set, the header shows the preview context and actions instead of the editor controls. */
@@ -68,7 +70,7 @@ interface WorkspaceHeaderProps {
  * actions while a saved version is being previewed. Staying mounted in every
  * mode keeps its height stable, so the floating aside never shifts position.
  */
-export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, onSwitchToCanvas, isLocked = false, onToggleLock, canUndo, canRedo, onUndo, onRedo, onShowHistory, showTokenHealth = false, onToggleTokenHealth, onOpenAiReview, readOnly = false, previewVersion = null, previewMode = false, projectName, colorThemes = [], colorThemeId, onColorThemeChange, paletteNodesVisible = false, onTogglePaletteNodes, restoringVersionId, onExitPreview, onRestoreVersion }: WorkspaceHeaderProps) => {
+export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, onSwitchToCanvas, isLocked = false, onToggleLock, canUndo, canRedo, onUndo, onRedo, onShowHistory, showTokenHealth = false, onToggleTokenHealth, onOpenAiReview, onOpenSettings, readOnly = false, previewVersion = null, previewMode = false, projectName, colorThemes = [], colorThemeId, onColorThemeChange, paletteNodesVisible = false, onTogglePaletteNodes, restoringVersionId, onExitPreview, onRestoreVersion }: WorkspaceHeaderProps) => {
 	const isPreviewing = previewMode || !!previewVersion;
 	const isMapView = viewMode === "tokens";
 	const isRestoring = !!previewVersion && restoringVersionId === previewVersion.id;

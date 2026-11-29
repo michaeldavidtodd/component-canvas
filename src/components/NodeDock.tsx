@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useReactFlow, useStore } from "@xyflow/react";
 import type { User as AuthUser } from "@supabase/supabase-js";
-import { Copy, Plus, LayoutGrid, Sparkles, ToggleLeft, ToggleRight, Save, History, Share, Check, ExternalLink, Edit2, User, LogIn, LogOut, FolderOpen, HelpCircle, EyeOff, Table2, Workflow, Lock, Unlock, ChevronLeft, ChevronRight, X, FileUp, Palette } from "lucide-react";
+import { Copy, Plus, LayoutGrid, Sparkles, ToggleLeft, ToggleRight, Save, History, Share, Check, ExternalLink, Edit2, User, LogIn, LogOut, FolderOpen, HelpCircle, EyeOff, Table2, Workflow, Lock, Unlock, ChevronLeft, ChevronRight, X, FileUp, Palette, Settings } from "lucide-react";
 import { ComponentType } from "@/types/component";
 import type { ViewMode } from "@/types/view";
 import { COMPONENT_TYPES } from "@/lib/componentTypes";
@@ -153,6 +153,9 @@ interface NodeDockProps {
 	onSignOut?: () => void;
 	onNavigateToAuth?: () => void;
 	onResetOnboarding?: () => void;
+	// Settings
+	/** Open the app settings dialog. */
+	onOpenSettings?: () => void;
 }
 
 /**
@@ -164,7 +167,7 @@ interface NodeDockProps {
  * and expand a panel upward when activated. The dock is the app's primary
  * navigation.
  */
-export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, onCleanupLayout, autoSmartLayout, onToggleAutoSmartLayout, onToggleUI, viewMode = "canvas", onViewModeChange, isLocked = false, onToggleLock, user, isAnonymous, currentProject, onSave, onShowVersions, onShowProjects, autoSaveEnabled, onToggleAutoSave, onSignOut, onNavigateToAuth, onResetOnboarding }: NodeDockProps) => {
+export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, onCleanupLayout, autoSmartLayout, onToggleAutoSmartLayout, onToggleUI, viewMode = "canvas", onViewModeChange, isLocked = false, onToggleLock, user, isAnonymous, currentProject, onSave, onShowVersions, onShowProjects, autoSaveEnabled, onToggleAutoSave, onSignOut, onNavigateToAuth, onResetOnboarding, onOpenSettings }: NodeDockProps) => {
 	const [activeGroup, setActiveGroup] = useState<DockGroupId | null>(null);
 	// Keep the last opened group mounted so its content stays visible while the
 	// container animates closed.
@@ -585,6 +588,17 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 								const isActive = isPanelOpen && activeGroup === group.id;
 								return <DockButton key={group.id} icon={group.icon} label={group.label} description={group.description} expanded={isActive} showTooltip={false} ariaExpanded={isActive} ariaControls="node-dock-panel" onMouseEnter={() => showGroup(group.id)} onFocus={() => showGroup(group.id)} onClick={() => showGroup(group.id)} />;
 							})}
+							<DockButton
+								icon={<Settings className="size-4" />}
+								label="Settings"
+								description="App settings"
+								onMouseEnter={() => setActiveGroup(null)}
+								onFocus={() => setActiveGroup(null)}
+								onClick={() => {
+									setActiveGroup(null);
+									onOpenSettings?.();
+								}}
+							/>
 						</div>
 					</div>
 				</div>
