@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
-import { Check, Copy, FolderOpen, Loader2, Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Check, Copy, FolderOpen, Loader2, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -248,14 +248,21 @@ export const ProjectBrowser = ({ open, onOpenChange }: ProjectBrowserProps) => {
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="!flex h-[min(640px,85vh)] max-w-2xl flex-col">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <FolderOpen className="h-5 w-5" />
-            Projects
-          </DialogTitle>
+      <DialogContent variant="fullscreen" showCloseButton={false}>
+        <DialogHeader className="flex shrink-0 flex-row items-center gap-3 border-b border-border px-4 py-3 sm:px-6">
+          <FolderOpen className="size-4 shrink-0 text-primary" />
+          <div className="min-w-0 flex-1">
+            <DialogTitle className="text-sm font-medium">Projects</DialogTitle>
+          </div>
+          <DialogClose asChild>
+            <Button variant="ghost" size="icon-sm" aria-label="Close projects">
+              <X className="size-4" />
+            </Button>
+          </DialogClose>
         </DialogHeader>
 
+        <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col">
+        <div className="shrink-0 space-y-2 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
             <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -313,9 +320,10 @@ export const ProjectBrowser = ({ open, onOpenChange }: ProjectBrowserProps) => {
             </div>
           </div>
         )}
+        </div>
 
         <ScrollArea className="min-h-0 flex-1">
-          <div className="min-h-full space-y-2 pr-3">
+          <div className="min-h-full space-y-2 px-4 pb-6 sm:px-6">
             {loading || summariesLoading || !summariesLoaded ? (
               <div className="flex h-full items-center justify-center py-8 text-sm text-muted-foreground">
                 <Loader2 className="mr-2 size-4 animate-spin" />
@@ -324,12 +332,27 @@ export const ProjectBrowser = ({ open, onOpenChange }: ProjectBrowserProps) => {
             ) : filteredProjects.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center py-8 text-center text-muted-foreground">
                 <FolderOpen className="mb-2 h-10 w-10 opacity-50" />
-                <p>{projects.length === 0 ? 'No projects yet' : 'No projects match your search'}</p>
-                {projects.length === 0 && (
-                  <Button variant="outline" size="sm" className="mt-3 gap-2" onClick={() => setShowCreate(true)}>
-                    <Plus className="size-4" />
-                    Create your first project
-                  </Button>
+                {projects.length === 0 ? (
+                  <>
+                    <p>No projects yet</p>
+                    <Button variant="outline" size="sm" className="mt-3 gap-2" onClick={() => setShowCreate(true)}>
+                      <Plus className="size-4" />
+                      Create your first project
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <p>No projects match “{query.trim()}”</p>
+                    <div className="mt-3 flex items-center gap-2">
+                      <Button variant="outline" size="sm" onClick={() => setQuery('')}>
+                        Clear search
+                      </Button>
+                      <Button variant="outline" size="sm" className="gap-2" onClick={() => setShowCreate(true)}>
+                        <Plus className="size-4" />
+                        Create a new project
+                      </Button>
+                    </div>
+                  </>
                 )}
               </div>
             ) : (
@@ -474,6 +497,7 @@ export const ProjectBrowser = ({ open, onOpenChange }: ProjectBrowserProps) => {
             )}
           </div>
         </ScrollArea>
+        </div>
       </DialogContent>
       </Dialog>
 
