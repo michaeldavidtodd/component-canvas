@@ -8,6 +8,7 @@ export interface KeyboardShortcutHandlers {
 	onUndo: () => void;
 	onRedo: () => void;
 	onToggleUI: () => void;
+	onFitView: () => void;
 }
 
 interface UseKeyboardShortcutsOptions {
@@ -18,6 +19,13 @@ interface UseKeyboardShortcutsOptions {
 	 * them must never strand the user.
 	 */
 	uiToggleEnabled?: boolean;
+	/**
+	 * Keeps the fit-view shortcut active even when the canvas is locked. Fit
+	 * view is a view action — the controls' Fit View button stays clickable in
+	 * the locked state — so the shortcut must not be stranded with the editing
+	 * shortcuts.
+	 */
+	fitViewEnabled?: boolean;
 }
 
 export const isEditableTarget = (target: EventTarget | null): boolean => {
@@ -35,12 +43,12 @@ export const isModalOpen = (): boolean =>
  * open. `Cmd` is the primary modifier (macOS); history uses `Ctrl+H` because
  * macOS reserves `Cmd+H` for hiding the app.
  */
-export const useKeyboardShortcuts = (handlers: KeyboardShortcutHandlers, { enabled = true, uiToggleEnabled = enabled }: UseKeyboardShortcutsOptions = {}) => {
+export const useKeyboardShortcuts = (handlers: KeyboardShortcutHandlers, { enabled = true, uiToggleEnabled = enabled, fitViewEnabled = enabled }: UseKeyboardShortcutsOptions = {}) => {
 	const handlersRef = useRef(handlers);
 	handlersRef.current = handlers;
 
 	useEffect(() => {
-		if (!enabled && !uiToggleEnabled) return;
+		if (!enabled && !uiToggleEnabled && !fitViewEnabled) return;
 
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (isEditableTarget(event.target) || isModalOpen()) return;
@@ -55,6 +63,16 @@ export const useKeyboardShortcuts = (handlers: KeyboardShortcutHandlers, { enabl
 				if (!uiToggleEnabled) return;
 				event.preventDefault();
 				handlersRef.current.onToggleUI();
+				return;
+			}
+
+			// Cmd+0 fits the view, matching the controls' Fit View button. Checked
+			// before the `enabled` gate so it stays available while the canvas is
+			// locked, where the button remains clickable.
+			if (command && !event.shiftKey && noAlt && key === "0") {
+				if (!fitViewEnabled) return;
+				event.preventDefault();
+				handlersRef.current.onFitView();
 				return;
 			}
 
@@ -101,5 +119,5 @@ export const useKeyboardShortcuts = (handlers: KeyboardShortcutHandlers, { enabl
 
 		window.addEventListener("keydown", handleKeyDown);
 		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [enabled, uiToggleEnabled]);
+	}, [enabled, uiToggleEnabled, fitViewEnabled]);
 };

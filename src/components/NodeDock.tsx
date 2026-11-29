@@ -114,7 +114,7 @@ const DockButton = ({ icon, label, description, selected, expanded, showTooltip 
 			<TooltipTrigger asChild>{button}</TooltipTrigger>
 			{/* Portal so the tooltip isn't clipped by the dock card's overflow-hidden. */}
 			<TooltipPrimitive.Portal>
-				<TooltipContent side="top" sideOffset={12} className="max-w-[220px]">
+				<TooltipContent side="top" sideOffset={12} className="max-w-55">
 					<span className="font-medium leading-none">{label}</span>
 					{description ? <span className="text-xs leading-snug text-muted-foreground">{description}</span> : null}
 				</TooltipContent>

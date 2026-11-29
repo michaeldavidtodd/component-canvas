@@ -163,10 +163,15 @@ const NEW_NODE_HEIGHT = 100;
  * Registers the canvas keyboard shortcuts. Lives inside ReactFlowProvider so it
  * can place new nodes at the center of the visible canvas, matching the dock.
  */
-const KeyboardShortcuts = ({ enabled, uiToggleEnabled, onAddNode, onSave, onOptimizeLayout, onShowHistory, onUndo, onRedo, onToggleUI }: { enabled: boolean; uiToggleEnabled: boolean; onAddNode: (type: ComponentType, position: { x: number; y: number }) => void; onSave: () => void; onOptimizeLayout: () => void; onShowHistory: () => void; onUndo: () => void; onRedo: () => void; onToggleUI: () => void }) => {
+const KeyboardShortcuts = ({ enabled, uiToggleEnabled, fitViewEnabled, dockVisible, onAddNode, onSave, onOptimizeLayout, onShowHistory, onUndo, onRedo, onToggleUI }: { enabled: boolean; uiToggleEnabled: boolean; fitViewEnabled: boolean; dockVisible: boolean; onAddNode: (type: ComponentType, position: { x: number; y: number }) => void; onSave: () => void; onOptimizeLayout: () => void; onShowHistory: () => void; onUndo: () => void; onRedo: () => void; onToggleUI: () => void }) => {
 	const { getViewport } = useReactFlow();
 	const width = useStore((state) => state.width);
 	const height = useStore((state) => state.height);
+	const fitViewWithDockOffset = useFitViewWithDockOffset(dockVisible ? DOCK_CLEARANCE : 0);
+
+	const handleFitView = useCallback(() => {
+		void fitViewWithDockOffset();
+	}, [fitViewWithDockOffset]);
 
 	const handleAddNode = useCallback(() => {
 		const { x, y, zoom } = getViewport();
@@ -185,8 +190,9 @@ const KeyboardShortcuts = ({ enabled, uiToggleEnabled, onAddNode, onSave, onOpti
 			onUndo,
 			onRedo,
 			onToggleUI,
+			onFitView: handleFitView,
 		},
-		{ enabled, uiToggleEnabled },
+		{ enabled, uiToggleEnabled, fitViewEnabled },
 	);
 
 	return null;
@@ -1668,7 +1674,7 @@ export const ComponentLibraryPlanner = ({
 										{/* Auto layout handler */}
 										<AutoLayoutHandler autoSmartLayout={autoSmartLayout} onLayout={onLayout} skipNextRef={skipNextAutoLayoutRef} />
 										{/* Keyboard shortcuts */}
-										<KeyboardShortcuts enabled={!isSharedView && !isMobile && !isCanvasLocked && !showOnboarding && !pendingFirstLayout} uiToggleEnabled={!isSharedView && !isMobile && !showOnboarding} onAddNode={addNode} onSave={handleManualSave} onOptimizeLayout={() => onLayout("TB")} onShowHistory={handleToggleVersionHistory} onUndo={undo} onRedo={redo} onToggleUI={() => setIsUIHidden((hidden) => !hidden)} />
+										<KeyboardShortcuts enabled={!isSharedView && !isMobile && !isCanvasLocked && !showOnboarding && !pendingFirstLayout} uiToggleEnabled={!isSharedView && !isMobile && !showOnboarding} fitViewEnabled={!isSharedView && !isMobile && !showOnboarding && !pendingFirstLayout} dockVisible={!isSharedView && !isMobile} onAddNode={addNode} onSave={handleManualSave} onOptimizeLayout={() => onLayout("TB")} onShowHistory={handleToggleVersionHistory} onUndo={undo} onRedo={redo} onToggleUI={() => setIsUIHidden((hidden) => !hidden)} />
 									</ReactFlow>
 									</ColorThemesContext.Provider>
 								) : viewMode === "tokens" ? (
