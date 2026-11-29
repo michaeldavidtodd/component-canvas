@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { Edge, Node } from "@xyflow/react";
 
 import { getNodeSize } from "@/lib/canvas";
-import { MIN_EDGE_LENGTH, MIN_NODE_GAP, getLayoutedElements } from "@/lib/graphLayout";
+import { createTailwindPalette, isPaletteNode } from "@/lib/colorPalettes";
+import { MIN_EDGE_LENGTH, MIN_NODE_GAP, areTreeNodesMeasured, getLayoutedDocument, getLayoutedElements } from "@/lib/graphLayout";
+import type { ComponentNodeData } from "@/types/component";
 
 /** A node with the size React Flow would report for it after rendering. */
 const node = (id: string, measured: { width: number; height: number } = { width: 200, height: 80 }): Node => ({
@@ -135,5 +137,60 @@ describe("getLayoutedElements", () => {
 		expect(layouted.nodes).toHaveLength(2);
 		expect(layouted.nodes.map((candidate) => candidate.id).sort()).toEqual(["main", "variant"]);
 		expect(byId(layouted.nodes, "main").measured).toEqual({ width: 200, height: 80 });
+	});
+});
+
+/** A component node as the canvas holds it before anything has measured it. */
+const unmeasured = (id: string): Node<ComponentNodeData> => ({
+	id,
+	type: "component",
+	position: { x: 0, y: 0 },
+	data: { label: id, componentType: "main-component", description: "" },
+});
+
+describe("areTreeNodesMeasured", () => {
+	it("holds until every node of the tree has reported a size", () => {
+		expect(areTreeNodesMeasured([unmeasured("main")])).toBe(false);
+		expect(areTreeNodesMeasured([node("main"), node("variant")])).toBe(true);
+	});
+
+	it("ignores a palette, whose swatches are hidden rather than laid out", () => {
+		// A palette owns its grid, so its nodes come with the group and its swatches.
+		const palette = createTailwindPalette([unmeasured("main")], []).nodes.filter((candidate) => isPaletteNode(candidate.data));
+
+		// The swatches have never rendered, so they have no size — but the tree is ready.
+		expect(palette.length).toBeGreaterThan(0);
+		expect(areTreeNodesMeasured([node("main"), ...palette])).toBe(true);
+	});
+});
+
+describe("getLayoutedDocument", () => {
+	const planNodes = [unmeasured("main"), unmeasured("variant")];
+	const planEdges = [edge("main", "variant")];
+
+	it("arranges the tree and leaves the palette's own grid alone", () => {
+		const created = createTailwindPalette(planNodes, planEdges);
+		// The helper returns the document it was handed plus the grid it made.
+		const paletteNodes = created.nodes.slice(planNodes.length);
+		const nodes = [
+			{ ...planNodes[0], measured: { width: 320, height: 200 } },
+			{ ...planNodes[1], measured: { width: 320, height: 200 } },
+			...paletteNodes,
+		];
+
+		const arranged = getLayoutedDocument(nodes, [...planEdges, ...created.edges]);
+
+		// Hundreds of swatches folded into the tree would be unreadable, so every
+		// palette node keeps the place the grid gives it.
+		for (const paletteNode of paletteNodes) {
+			expect(byId(arranged, paletteNode.id).position).toEqual(paletteNode.position);
+		}
+		expect(edgeLength(arranged, "main", "variant")).toBeGreaterThanOrEqual(MIN_EDGE_LENGTH - 0.001);
+	});
+
+	it("leaves a document that has no tree at all where it is", () => {
+		const paletteOnly = createTailwindPalette([], []).nodes;
+
+		expect(getLayoutedDocument(paletteOnly, [])).toBe(paletteOnly);
 	});
 });

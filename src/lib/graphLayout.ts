@@ -1,7 +1,9 @@
 import type { Edge, Node } from "@xyflow/react";
 import dagre from "@dagrejs/dagre";
 
+import type { ComponentNodeData } from "@/types/component";
 import { getNodeSize } from "@/lib/canvas";
+import { isPaletteNode } from "@/lib/colorPalettes";
 
 /**
  * Minimum vertical gap between a node and its children. Dagre separates ranks by
@@ -76,4 +78,47 @@ export const getLayoutedElements = <N extends Node>(nodes: N[], edges: Edge[], d
 		}),
 		edges,
 	};
+};
+
+/** Whether a node belongs to a palette rather than to the document's tree. */
+const isPalette = (node: Node): boolean => isPaletteNode(node.data as ComponentNodeData);
+
+/**
+ * Whether React Flow has measured every node the tree layout arranges.
+ *
+ * Dagre can only leave the right amount of room around a card it is told the real
+ * size of, and a card has no size until it has rendered — so an arrangement
+ * computed earlier is spaced for a nominal card and has to be corrected once the
+ * measurements land. Callers that would rather not show that correction wait for
+ * this to hold before they arrange.
+ */
+export const areTreeNodesMeasured = (nodes: Node[]): boolean =>
+	nodes
+		.filter((node) => !isPalette(node))
+		.every((node) => {
+			const width = node.measured?.width;
+			const height = node.measured?.height;
+			return typeof width === "number" && width > 0 && typeof height === "number" && height > 0;
+		});
+
+/**
+ * Arrange a whole document: the tree is laid out, and the palettes keep the
+ * places their own grid gives them, because a palette is an ordered block of
+ * swatches rather than part of the hierarchy. Every arrange path goes through
+ * here — Cmd+O, a new file's first open, and the hero — so they all produce the
+ * same document.
+ */
+export const getLayoutedDocument = <N extends Node>(nodes: N[], edges: Edge[], direction: LayoutDirection = "TB"): N[] => {
+	const treeNodes = nodes.filter((node) => !isPalette(node));
+	if (treeNodes.length === 0) return nodes;
+
+	const treeIds = new Set(treeNodes.map((node) => node.id));
+	const treeEdges = edges.filter((edge) => treeIds.has(edge.source) && treeIds.has(edge.target));
+	const { nodes: positioned } = getLayoutedElements(treeNodes, treeEdges, direction);
+	const positionById = new Map(positioned.map((node) => [node.id, node.position]));
+
+	return nodes.map((node) => {
+		const position = positionById.get(node.id);
+		return position ? { ...node, position } : node;
+	});
 };

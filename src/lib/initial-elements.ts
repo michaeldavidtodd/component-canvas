@@ -1,8 +1,9 @@
 import type { Edge, Node } from "@xyflow/react";
 
 import type { ComponentNodeData } from "@/types/component";
-import { createTailwindPalette, listColorPalettes, paletteCellKey, type PaletteMutation } from "@/lib/colorPalettes";
+import { createTailwindPalette, isPaletteNode, listColorPalettes, paletteCellKey, type PaletteMutation } from "@/lib/colorPalettes";
 import { getEdgeColor } from "@/lib/connectionTypes";
+import { getLayoutedElements } from "@/lib/graphLayout";
 
 /**
  * The plan a new document opens with.
@@ -14,15 +15,17 @@ import { getEdgeColor } from "@/lib/connectionTypes";
  * and the landing hero draw this plan, so what a first visitor sees is what they
  * get when they start a file.
  *
- * Components sit in the left column and the token tree in the right one, roughly
- * mirroring how Figma lays a component out beside its variables.
+ * The plan's arrangement is not authored here: it is laid out by the same
+ * optimizer the canvas runs on Cmd+O, so a file opens on a laid-out map rather
+ * than on a scatter that jumps into shape the first time someone optimizes it.
+ * A node still needs a position, so each one starts at the canvas origin.
  */
 
 const createStarterNodes = (): Node<ComponentNodeData>[] => [
 	{
 		id: "1",
 		type: "component",
-		position: { x: 120, y: 60 },
+		position: { x: 0, y: 0 },
 		data: {
 			label: "Button",
 			componentType: "main-component",
@@ -32,7 +35,7 @@ const createStarterNodes = (): Node<ComponentNodeData>[] => [
 	{
 		id: "2",
 		type: "component",
-		position: { x: 40, y: 250 },
+		position: { x: 0, y: 0 },
 		data: {
 			label: "Primary Button",
 			componentType: "variant",
@@ -49,7 +52,7 @@ const createStarterNodes = (): Node<ComponentNodeData>[] => [
 	{
 		id: "3",
 		type: "component",
-		position: { x: 60, y: 480 },
+		position: { x: 0, y: 0 },
 		data: {
 			label: "Button Icon",
 			componentType: "sub-component",
@@ -64,7 +67,7 @@ const createStarterNodes = (): Node<ComponentNodeData>[] => [
 	{
 		id: "20",
 		type: "component",
-		position: { x: 880, y: 60 },
+		position: { x: 0, y: 0 },
 		data: {
 			label: "brand",
 			componentType: "token",
@@ -76,7 +79,7 @@ const createStarterNodes = (): Node<ComponentNodeData>[] => [
 	{
 		id: "21",
 		type: "component",
-		position: { x: 870, y: 230 },
+		position: { x: 0, y: 0 },
 		data: {
 			label: "primary",
 			componentType: "token",
@@ -88,7 +91,7 @@ const createStarterNodes = (): Node<ComponentNodeData>[] => [
 	{
 		id: "22",
 		type: "component",
-		position: { x: 520, y: 450 },
+		position: { x: 0, y: 0 },
 		data: {
 			label: "foreground",
 			componentType: "token",
@@ -100,7 +103,7 @@ const createStarterNodes = (): Node<ComponentNodeData>[] => [
 	{
 		id: "23",
 		type: "component",
-		position: { x: 860, y: 450 },
+		position: { x: 0, y: 0 },
 		data: {
 			label: "background",
 			componentType: "token",
@@ -137,19 +140,13 @@ const findNode = (nodes: readonly Node<ComponentNodeData>[], id: string): Node<C
 	return node;
 };
 
-/**
- * The starter plan and the palette its colors are imported from.
- *
- * The palette is laid out beside the plan, and the plan's leaves then point at
- * the four swatches they map to. The two are built together because a swatch's
- * node id is only known once the palette exists.
- */
-export const createStarterDocument = (): { plan: PaletteMutation; palette: PaletteMutation } => {
-	const planNodes = createStarterNodes();
+/** The plan's nodes and connections, before its leaves are pointed at any swatch. */
+const createPlan = (): { nodes: Node<ComponentNodeData>[]; edges: Edge[] } => {
+	const nodes = createStarterNodes();
 	// An edge takes the colour a connection between these two types would draw.
-	const planEdges: Edge[] = STARTER_CONNECTIONS.map(([sourceId, targetId]) => {
-		const source = findNode(planNodes, sourceId);
-		const target = findNode(planNodes, targetId);
+	const edges: Edge[] = STARTER_CONNECTIONS.map(([sourceId, targetId]) => {
+		const source = findNode(nodes, sourceId);
+		const target = findNode(nodes, targetId);
 		return {
 			id: `e${sourceId}-${targetId}`,
 			source: sourceId,
@@ -158,6 +155,24 @@ export const createStarterDocument = (): { plan: PaletteMutation; palette: Palet
 			style: { stroke: getEdgeColor(source.data.componentType, target.data.componentType) },
 		};
 	});
+
+	return { nodes, edges };
+};
+
+/**
+ * The starter plan and the palette its colors are imported from.
+ *
+ * The palette is laid out beside the plan, and the plan's leaves then point at
+ * the four swatches they map to. The two are built together because a swatch's
+ * node id is only known once the palette exists.
+ */
+export const createStarterDocument = (): { plan: PaletteMutation; palette: PaletteMutation } => {
+	const { nodes: seededNodes, edges: planEdges } = createPlan();
+
+	// The plan arrives arranged, at the spacing dagre gives cards it has no
+	// measured size for. The canvas re-runs this once the cards have rendered, so
+	// the file opens at the spacing of the real cards (see `ComponentLibraryPlanner`).
+	const planNodes = getLayoutedElements(seededNodes, planEdges, "TB").nodes;
 
 	// The palette helper places the grid beside the document it is handed and
 	// returns that document plus the grid. Only the grid belongs to the palette.
@@ -194,4 +209,41 @@ export const createStarterDocument = (): { plan: PaletteMutation; palette: Palet
 export const createInitialDocument = (): { nodes: Node<ComponentNodeData>[]; edges: Edge[] } => {
 	const { plan, palette } = createStarterDocument();
 	return { nodes: [...palette.nodes, ...plan.nodes], edges: [...palette.edges, ...plan.edges] };
+};
+
+/**
+ * Where the seed puts the plan, worked out once and cached. The plan's ids are
+ * fixed, so this doubles as the list of nodes an unarranged plan holds.
+ */
+let seededPlan: ReadonlyMap<string, { x: number; y: number }> | null = null;
+
+const getSeededPlan = (): ReadonlyMap<string, { x: number; y: number }> => {
+	if (!seededPlan) {
+		const { nodes, edges } = createPlan();
+		seededPlan = new Map(getLayoutedElements(nodes, edges, "TB").nodes.map((node) => [node.id, node.position]));
+	}
+	return seededPlan;
+};
+
+/** Whether two positions agree to a precision no one can drag to. */
+const samePosition = (a: { x: number; y: number }, b: { x: number; y: number }): boolean => Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5;
+
+/**
+ * Whether a document is a file that has never been arranged: its plan is still
+ * exactly where a new file's seed puts it.
+ *
+ * The canvas arranges such a file the first time it opens it, at the spacing the
+ * real cards need, and then leaves the arrangement to the document. Once it has
+ * been arranged, or someone has moved a node, the plan no longer matches and is
+ * never re-laid out behind their back.
+ */
+export const isUnarrangedStarterDocument = (nodes: Node<ComponentNodeData>[]): boolean => {
+	const seeded = getSeededPlan();
+	const plan = nodes.filter((node) => !isPaletteNode(node.data));
+	if (plan.length !== seeded.size) return false;
+
+	return plan.every((node) => {
+		const seededPosition = seeded.get(node.id);
+		return !!seededPosition && samePosition(seededPosition, node.position);
+	});
 };

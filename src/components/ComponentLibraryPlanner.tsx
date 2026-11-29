@@ -24,7 +24,7 @@ import { OnboardingFlow } from "./OnboardingFlow";
 import { ComponentNodeData, ComponentType } from "@/types/component";
 import { COMPONENT_TYPES, CONNECTION_TYPES, getComponentColor, getEdgeColor } from "@/lib/componentTypes";
 import { FIT_VIEW_OPTIONS, MIN_ZOOM, getBelowTreePlacement } from "@/lib/canvas";
-import { getLayoutedElements, type LayoutDirection } from "@/lib/graphLayout";
+import { getLayoutedDocument, areTreeNodesMeasured, type LayoutDirection } from "@/lib/graphLayout";
 import { normalizeEdges } from "@/lib/edges";
 import { normalizeDocument } from "@/lib/nodes";
 import { disposeCssImportWorker, runCssImport } from "@/lib/cssImportWorker";
@@ -35,6 +35,7 @@ import { applyOperations } from "@/lib/documentOperations";
 import { projectDocument } from "@/lib/documentProjection";
 import { DEFAULT_COLOR_THEME_ID, listColorThemes } from "@/lib/colorThemes";
 import { addPaletteColumn, addPaletteRow, createTailwindPalette, deletePalette, deletePaletteColumn, deletePaletteRow, hidePaletteNodes, isPaletteNode } from "@/lib/colorPalettes";
+import { isUnarrangedStarterDocument } from "@/lib/initial-elements";
 import type { ReviewFix } from "@/lib/aiReviewStream";
 import type { ProjectVersion, SharedProjectData } from "@/types/project";
 import type { ViewMode } from "@/types/view";
@@ -233,9 +234,11 @@ const useFitViewWithDockOffset = (offset: number) => {
 
 /**
  * React Flow's Controls, with fit-view biased upward to clear the dock. Also
- * performs the initial fit so the first view is offset the same way.
+ * performs the initial fit so the first view is offset the same way. The fit
+ * waits for `ready`, so a file that opens on a fresh arrangement is framed once
+ * that arrangement is in place rather than around the seed positions.
  */
-const DockAwareControls = ({ dockVisible, onLockChange }: { dockVisible: boolean; onLockChange?: (locked: boolean) => void }) => {
+const DockAwareControls = ({ dockVisible, onLockChange, ready = true }: { dockVisible: boolean; onLockChange?: (locked: boolean) => void; ready?: boolean }) => {
 	const fitViewWithDockOffset = useFitViewWithDockOffset(dockVisible ? DOCK_CLEARANCE : 0);
 	const nodesInitialized = useStore((s) => s.nodesInitialized);
 	// Palette nodes are hidden, and a new project contains only those, so they must
@@ -246,10 +249,10 @@ const DockAwareControls = ({ dockVisible, onLockChange }: { dockVisible: boolean
 	const hasFitted = useRef(false);
 
 	useEffect(() => {
-		if (!nodesInitialized || !hasVisibleNodes || hasFitted.current) return;
+		if (!ready || !nodesInitialized || !hasVisibleNodes || hasFitted.current) return;
 		hasFitted.current = true;
 		void fitViewWithDockOffset();
-	}, [nodesInitialized, hasVisibleNodes, fitViewWithDockOffset]);
+	}, [ready, nodesInitialized, hasVisibleNodes, fitViewWithDockOffset]);
 
 	// .react-flow__controls
 	return <Controls className={isInteractive ? undefined : "is-locked"} fitViewOptions={FIT_VIEW_OPTIONS} onFitView={() => void fitViewWithDockOffset()} onInteractiveChange={(interactive) => onLockChange?.(!interactive)} />;
@@ -301,6 +304,11 @@ export const ComponentLibraryPlanner = ({
 	const [showProjectBrowser, setShowProjectBrowser] = useState(false);
 	const [showCssImport, setShowCssImport] = useState(false);
 	const [isProjectInitialized, setIsProjectInitialized] = useState(false);
+	// A new file is seeded with the plan in the optimizer's order but without the
+	// cards' real sizes. The canvas arranges it once React Flow has measured them,
+	// and covers the canvas until then, so the file opens on that arrangement
+	// instead of showing the seed and then correcting it.
+	const [pendingFirstLayout, setPendingFirstLayout] = useState(false);
 	// Tracks which project's data is currently on the canvas so auto-save can't
 	// write the previous project's nodes into a newly selected project.
 	const [loadedProjectId, setLoadedProjectId] = useState<string | null>(null);
@@ -712,10 +720,11 @@ export const ComponentLibraryPlanner = ({
 			if (optimize) {
 				// Re-laying out the tree invalidates any remembered below-tree row.
 				belowTreeRowYRef.current = null;
-				const layouted = getLayoutedElements([...deselected, committed], [...edges, ...newEdges], "TB");
-				setNodes(layouted.nodes);
-				setEdges(layouted.edges);
-				const positioned = layouted.nodes.find((candidate) => candidate.id === committed.id) ?? committed;
+				const nextEdges = [...edges, ...newEdges];
+				const arranged = getLayoutedDocument([...deselected, committed], nextEdges, "TB");
+				setNodes(arranged);
+				setEdges(nextEdges);
+				const positioned = arranged.find((candidate) => candidate.id === committed.id) ?? committed;
 				setSelectedNode(positioned as Node<ComponentNodeData>);
 			} else {
 				const placement = getBelowTreePlacement(nodes, belowTreeRowYRef.current);
@@ -999,21 +1008,10 @@ export const ComponentLibraryPlanner = ({
 	);
 
 	const onLayout = useCallback(
-                (direction: LayoutDirection = "TB") => {
-                        // Palette nodes are laid out by the palette itself and normally sit off the
-                        // canvas, so the tree layout leaves them where they are instead of folding
-                        // hundreds of swatches into the tree.
-                        const treeNodes = nodes.filter((node) => !paletteNodeIds.has(node.id));
-                        const treeEdges = edges.filter((edge) => !paletteNodeIds.has(edge.source) && !paletteNodeIds.has(edge.target));
-                        const { nodes: positioned } = getLayoutedElements(treeNodes, treeEdges, direction);
-                        const positionById = new Map(positioned.map((node) => [node.id, node.position]));
-
-			setNodes(nodes.map((node) => {
-				const position = positionById.get(node.id);
-				return position ? { ...node, position } : node;
-			}));
+		(direction: LayoutDirection = "TB") => {
+			setNodes(getLayoutedDocument(nodes, edges, direction));
 		},
-		[nodes, edges, paletteNodeIds, setNodes],
+		[nodes, edges, setNodes],
 	);
 
 	const cleanupLayout = useCallback(() => {
@@ -1078,6 +1076,9 @@ export const ComponentLibraryPlanner = ({
 			setNodes(loadedDocument.nodes);
 			setEdges(loadedDocument.edges);
 			resetHistory(loadedDocument);
+			// A file that no one has arranged yet opens on the optimizer's arrangement,
+			// computed below from the measured cards.
+			setPendingFirstLayout(isUnarrangedStarterDocument(loadedDocument.nodes));
 			// A new project starts a fresh below-tree row and abandons any draft.
 			belowTreeRowYRef.current = null;
 			setDraft(null);
@@ -1086,6 +1087,18 @@ export const ComponentLibraryPlanner = ({
 		},
 		[setNodes, setEdges, resetHistory, currentProject?.id],
 	);
+
+	// Arrange a new file once its cards have reported their sizes, so the layout it
+	// opens on is the one Cmd+O would produce. The arrangement becomes the undo
+	// baseline: Cmd+Z shouldn't step back to a seed the user never saw.
+	useEffect(() => {
+		if (!pendingFirstLayout || !areTreeNodesMeasured(nodes)) return;
+
+		const arranged = getLayoutedDocument(nodes, edges);
+		setNodes(arranged);
+		resetHistory({ nodes: arranged, edges });
+		setPendingFirstLayout(false);
+	}, [pendingFirstLayout, nodes, edges, setNodes, resetHistory]);
 
 	const handleManualSave = useCallback(async () => {
 		if (!currentProject) return;
@@ -1648,13 +1661,13 @@ export const ComponentLibraryPlanner = ({
 											<div id="floating-ui" className="z-10 absolute left-4 top-4 flex flex-col gap-4">
 												<ConnectionLegend />
 												<MiniMap className="minimap max-lg:hidden m-0 border border-border rounded-xl [&>svg]:bg-card overflow-hidden" nodeColor={(node) => getComponentColor((node.data as ComponentNodeData).componentType)} />
-												<DockAwareControls dockVisible={!isSharedView && !isMobile} onLockChange={handleCanvasLockChange} />
+												<DockAwareControls dockVisible={!isSharedView && !isMobile} onLockChange={handleCanvasLockChange} ready={!pendingFirstLayout} />
 											</div>
 										)}
 										{/* Auto layout handler */}
 										<AutoLayoutHandler autoSmartLayout={autoSmartLayout} onLayout={onLayout} skipNextRef={skipNextAutoLayoutRef} />
 										{/* Keyboard shortcuts */}
-										<KeyboardShortcuts enabled={!isSharedView && !isMobile && !isCanvasLocked && !showOnboarding} uiToggleEnabled={!isSharedView && !isMobile && !showOnboarding} onAddNode={addNode} onSave={handleManualSave} onOptimizeLayout={() => onLayout("TB")} onShowHistory={handleToggleVersionHistory} onUndo={undo} onRedo={redo} onToggleUI={() => setIsUIHidden((hidden) => !hidden)} />
+										<KeyboardShortcuts enabled={!isSharedView && !isMobile && !isCanvasLocked && !showOnboarding && !pendingFirstLayout} uiToggleEnabled={!isSharedView && !isMobile && !showOnboarding} onAddNode={addNode} onSave={handleManualSave} onOptimizeLayout={() => onLayout("TB")} onShowHistory={handleToggleVersionHistory} onUndo={undo} onRedo={redo} onToggleUI={() => setIsUIHidden((hidden) => !hidden)} />
 									</ReactFlow>
 									</ColorThemesContext.Provider>
 								) : viewMode === "tokens" ? (
@@ -1701,7 +1714,18 @@ export const ComponentLibraryPlanner = ({
 								{user && !isAnonymous && currentProject && !isSharedView && <AutoSaveHandler currentProject={currentProject} autoSaveEnabled={autoSaveEnabled} isInitialized={isProjectInitialized && loadedProjectId === currentProject?.id} nodes={nodes} edges={edges} onAutoSave={autoSave} />}
 								</>
 							)}
-					</div>
+
+							{/* A file nobody has arranged yet is covered while its cards are measured
+							    and the layout runs, so the seed it was saved with is never what someone
+							    sees settle into place. Only the canvas needs covering: the structured
+							    map and the palette view read the document, not its positions. */}
+							{pendingFirstLayout && viewMode === "canvas" && (
+								<div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-canvas" role="status" aria-live="polite">
+									<div className="size-8 animate-spin rounded-full border-b-2 border-primary" aria-hidden="true" />
+									<p className="text-sm text-muted-foreground">Arranging the layout…</p>
+								</div>
+							)}
+						</div>
 				</div>
 			</div>
 
