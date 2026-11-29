@@ -27,7 +27,6 @@ interface WorkspaceHeaderProps {
 	nodes: Node<ComponentNodeData>[];
 	visibleTypes: ReadonlySet<ComponentType>;
 	onToggleType: (type: ComponentType) => void;
-	onSwitchToCanvas: () => void;
 	isLocked?: boolean;
 	/** Toggles the editing lock from the header popover. */
 	onToggleLock?: () => void;
@@ -70,7 +69,7 @@ interface WorkspaceHeaderProps {
  * actions while a saved version is being previewed. Staying mounted in every
  * mode keeps its height stable, so the floating aside never shifts position.
  */
-export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, onSwitchToCanvas, isLocked = false, onToggleLock, canUndo, canRedo, onUndo, onRedo, onShowHistory, showTokenHealth = false, onToggleTokenHealth, onOpenAiReview, onOpenSettings, readOnly = false, previewVersion = null, previewMode = false, projectName, colorThemes = [], colorThemeId, onColorThemeChange, paletteNodesVisible = false, onTogglePaletteNodes, restoringVersionId, onExitPreview, onRestoreVersion }: WorkspaceHeaderProps) => {
+export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, isLocked = false, onToggleLock, canUndo, canRedo, onUndo, onRedo, onShowHistory, showTokenHealth = false, onToggleTokenHealth, onOpenAiReview, onOpenSettings, readOnly = false, previewVersion = null, previewMode = false, projectName, colorThemes = [], colorThemeId, onColorThemeChange, paletteNodesVisible = false, onTogglePaletteNodes, restoringVersionId, onExitPreview, onRestoreVersion }: WorkspaceHeaderProps) => {
 	const isPreviewing = previewMode || !!previewVersion;
 	const isMapView = viewMode === "tokens";
 	const isRestoring = !!previewVersion && restoringVersionId === previewVersion.id;
@@ -143,25 +142,6 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, o
 									</PopoverContent>
 								</Popover>
 							)}
-							{/* The canvas draws every theme at once, so only the map needs a
-							    preview theme: a chip has room for one swatch.*/}
-							{isMapView && colorThemes.length > 1 && (
-								<ToggleGroup
-									type="single"
-									value={colorThemeId}
-									onValueChange={(value) => {
-										if (value) onColorThemeChange?.(value);
-									}}
-									aria-label="Preview theme"
-									className="h-8 gap-0 rounded-full border border-border bg-background p-0.5"
-								>
-									{colorThemes.map((theme) => (
-										<ToggleGroupItem key={theme.id} value={theme.id} size="sm" className="h-7 rounded-full px-2.5 text-xs">
-											{theme.label}
-										</ToggleGroupItem>
-									))}
-								</ToggleGroup>
-							)}
 							{/* Palette nodes are hundreds of swatches, so the canvas hides them by
 							    default; this is the only place to bring them back. */}
 							{showsPaletteToggle && (
@@ -199,11 +179,7 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, o
 									</Button>
 								</div>
 							)}
-							{viewMode !== "canvas" && (
-								<Button variant="outline" size="sm" onClick={onSwitchToCanvas}>
-									Open canvas
-								</Button>
-							)}						</>
+						</>
 					)}
 				</div>
 			</div>
@@ -221,6 +197,25 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, o
 							</button>
 						);
 					})}
+					{/* The canvas draws every theme at once, so only the map needs a
+					    preview theme: a chip has room for one swatch. */}
+					{colorThemes.length > 1 && (
+						<ToggleGroup
+							type="single"
+							value={colorThemeId}
+							onValueChange={(value) => {
+								if (value) onColorThemeChange?.(value);
+							}}
+							aria-label="Preview theme"
+							className="ml-auto h-7 gap-0 rounded-full border border-border bg-background p-0.5"
+						>
+							{colorThemes.map((theme) => (
+								<ToggleGroupItem key={theme.id} value={theme.id} size="sm" className="h-6 rounded-full px-2.5 text-xs">
+									{theme.label}
+								</ToggleGroupItem>
+							))}
+						</ToggleGroup>
+					)}
 				</div>
 			)}
 		</header>

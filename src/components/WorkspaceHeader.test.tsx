@@ -41,7 +41,6 @@ const render = (options: { nodes?: Node<ComponentNodeData>[]; viewMode?: ViewMod
 			nodes={options.nodes ?? []}
 			visibleTypes={new Set()}
 			onToggleType={noop}
-			onSwitchToCanvas={noop}
 			canUndo={false}
 			canRedo={false}
 			onUndo={noop}

@@ -1497,7 +1497,6 @@ export const ComponentLibraryPlanner = ({
 						nodes={nodes as Node<ComponentNodeData>[]}
 						visibleTypes={visibleTypes}
 						onToggleType={toggleVisibleType}
-						onSwitchToCanvas={() => setViewMode("canvas")}
 						isLocked={isCanvasLocked}
 						onToggleLock={() => handleCanvasLockChange(!isCanvasLocked)}
 						canUndo={canUndo}
