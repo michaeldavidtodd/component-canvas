@@ -7,15 +7,53 @@ project_id = "izpffjklhgwulczoirce"
 [functions.ai-review]
 verify_jwt = true
 
+# Confirmation mail is built by `templates/confirmation.html`, whose link points
+# at `{{ .SiteURL }}/#/auth?token_hash=…` — the app's own origin, not
+# `*.supabase.co`. `site_url` must therefore be the canonical origin of the web
+# app. Without a scheme GoTrue answers every email redirect with
+# `{"error":"requested path is invalid"}`, and any redirect that misses the list
+# below falls back to `site_url`, so both have to agree.
 [auth]
-additional_redirect_urls = ["https://ee4c791c-1f2d-42df-8c29-0f47522e2016.lovableproject.com/**", "https://fig-node-planner.lovable.app/**", "https://id-preview--ee4c791c-1f2d-42df-8c29-0f47522e2016.lovable.app/**", "https://preview--fig-node-planner.lovable.app/**", "http://localhost:8080/", "http://localhost:8080/auth", "https://componentcanvas.io", "https://componentcanvas.io/auth", "https://component-canvas-pixeluiz.vercel.app/", "https://component-canvas-pixeluiz.vercel.app/**", "https://component-*-canvas-pixeluiz.vercel.app", "https://component-*-canvas-pixeluiz.vercel.app/**"]
+site_url = "https://www.componentcanvas.io"
+
+# The apex redirects to www. A `/**` pattern only matches when a path follows
+# the host, so the bare origins are listed too; Vercel previews get a new host
+# per branch. The local stack serves the app on 8080.
+additional_redirect_urls = [
+  "https://www.componentcanvas.io",
+  "https://www.componentcanvas.io/**",
+  "https://componentcanvas.io",
+  "https://componentcanvas.io/**",
+  "https://component-canvas-pixeluiz.vercel.app",
+  "https://component-canvas-pixeluiz.vercel.app/**",
+  "https://component-*-canvas-pixeluiz.vercel.app/**",
+  "http://localhost:8080/**",
+]
 enable_anonymous_sign_ins = false
-site_url = "componentcanvas.io"
 
 [auth.email]
 enable_confirmations = true
 max_frequency = "1m0s"
 otp_expiry = 86400
+
+# Resend sends the mail, so it leaves from our own domain instead of
+# `noreply@<project>.supabase.co` through Supabase's shared, rate-limited sender.
+# `config push` does not manage these fields: the hosted project takes them from
+# the dashboard (Authentication → Emails → SMTP settings) or the Management API,
+# with the Resend key as the password. They are declared here so the local stack
+# sends the same way, and so the values live next to the template that relies on
+# them.
+[auth.email.smtp]
+host = "smtp.resend.com"
+port = 465
+user = "resend"
+pass = "env(RESEND_API_KEY)"
+admin_email = "hello@componentcanvas.io"
+sender_name = "Component Canvas"
+
+[auth.email.template.confirmation]
+subject = "Confirm your Component Canvas account"
+content_path = "./supabase/templates/confirmation.html"
 
 [auth.sms]
 enable_confirmations = true

@@ -74,6 +74,29 @@ Database schema lives in `supabase/migrations`. The Supabase client and generate
 
 Create migrations with `supabase migration new <name>` rather than writing the filename by hand: the version is the CLI's UTC timestamp, and the remote history matches on it exactly. A renamed or hand-timestamped file makes `supabase db push` stop and ask for a history repair.
 
+### Sign-up emails
+
+Supabase Auth sends the confirmation mail itself, so it needs a sender on a domain with mail records behind it. The project sends through [Resend](https://resend.com), described in `supabase/config.toml`; the key is not in the repo. Supabase's built-in sender (rate-limited, `noreply@<project>.supabase.co`) is what this replaces.
+
+```sh
+# 1. Verify componentcanvas.io in Resend and add the DNS records it shows.
+# 2. The local stack sends through the same SMTP settings, so it needs the key:
+echo 'RESEND_API_KEY=re_...' >> supabase/.env
+# 3. Push the URL configuration and the confirmation mail. Needs a management-API
+#    token: `supabase login`, or SUPABASE_ACCESS_TOKEN from the account page.
+supabase config diff   # preview
+supabase config push   # prompts before writing
+```
+
+`config push` carries `site_url`, the redirect allowlist, and the confirmation subject and body — `supabase/templates/confirmation.html` travels with it, so the file stays the copy of record. It does *not* manage `[auth.email.smtp]`: the CLI lists those fields as unmanaged and leaves them alone. Set them once in the dashboard under **Authentication → Emails → SMTP settings** — host `smtp.resend.com`, port `465`, user `resend`, the Resend key as password, sender `hello@componentcanvas.io` named `Component Canvas`. Until they are set, mail still leaves from Supabase's shared sender, though the template and links inside it are already the ones below.
+
+The same `[auth.email.smtp]` block in `config.toml` keeps the local stack sending through Resend, which is why step 2 exists. Without `RESEND_API_KEY` in `supabase/.env`, `supabase start` cannot resolve the config.
+
+The confirmation template is `supabase/templates/confirmation.html`. It links to `{{ .SiteURL }}/#/auth?token_hash=…` rather than to Supabase's `auth/v1/verify` URL: `/auth` spends the token with `verifyOtp` (`src/lib/authConfirm.ts`), so the browser never leaves the app's origin and a mail scanner that pre-opens the link does not consume it. Keep the template and that page in step — a link that carries `token_hash` for an unknown `type` is ignored.
+
+That makes `site_url` part of the flow. It must be a full origin (`https://www.componentcanvas.io`): GoTrue falls back to `site_url` whenever a `redirect_to` is not in `additional_redirect_urls`, and a scheme-less value sends the browser to a path on `supabase.co`, which answers `{"error":"requested path is invalid"}` — the raw JSON a broken confirmation link shows. A `/**` pattern matches only when a path follows the host, so the allowlist lists bare origins too.
+
+Deliverability comes from the domain, not the template. Resend signs as `componentcanvas.io` (`resend._domainkey`) and the domain's DMARC record is `p=reject` with strict alignment, so authentication rests entirely on that signature: the apex SPF authorizes no sender (`v=spf1 -all`) and the envelope comes from `send.componentcanvas.io`. Two gaps remain — the domain has no MX, so `hello@` cannot receive a reply, and the DMARC record has no `rua=`, so authentication failures stay invisible. A new domain is filtered on reputation alone no matter how it is configured, so start with engaged recipients and follow it in Google Postmaster Tools; leave Resend's open and click tracking off, because link rewriting breaks the token link.
 ### AI advisor
 
 The design-system advisor (`Cmd+K`) calls the `ai-review` edge function, which proxies OpenRouter. The OpenRouter key is a Supabase secret and never reaches the client:

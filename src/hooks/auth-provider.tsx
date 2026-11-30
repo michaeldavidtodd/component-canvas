@@ -3,6 +3,7 @@ import type { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { AuthContext } from '@/hooks/useAuth';
 import { WEB_ORIGIN } from '@/lib/webOrigin';
+import type { ConfirmRequest } from '@/lib/authConfirm';
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -48,6 +49,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return { error };
   };
 
+  // Spends the token from a confirmation email; the link lands on /auth with it.
+  const confirmEmail = async ({ tokenHash, type }: ConfirmRequest) => {
+    const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+    return { error };
+  };
+
   const signIn = async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({
       email,
@@ -74,6 +81,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       isAnonymous,
       loading,
       signUp,
+      confirmEmail,
       signIn,
       signOut,
       switchToAnonymous

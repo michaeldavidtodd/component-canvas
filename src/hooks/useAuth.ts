@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { User, Session, AuthError } from '@supabase/supabase-js';
+import type { ConfirmRequest } from '@/lib/authConfirm';
 
 export interface AuthContextType {
   user: User | null;
@@ -8,6 +9,7 @@ export interface AuthContextType {
   loading: boolean;
   signUp: (email: string, password: string, username?: string) => Promise<{ error: AuthError | null }>;
   signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
+  confirmEmail: (request: ConfirmRequest) => Promise<{ error: AuthError | null }>;
   signOut: () => Promise<void>;
   switchToAnonymous: () => void;
 }

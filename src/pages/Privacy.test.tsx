@@ -11,6 +11,7 @@ const guestAuth: AuthContextType = {
 	loading: false,
 	signUp: async () => ({ error: null }),
 	signIn: async () => ({ error: null }),
+	confirmEmail: async () => ({ error: null }),
 	signOut: async () => {},
 	switchToAnonymous: () => {},
 };

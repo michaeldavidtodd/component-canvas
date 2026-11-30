@@ -1,21 +1,45 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
 import { useAuth } from '@/hooks/useAuth';
+import { parseConfirmRequest } from '@/lib/authConfirm';
 import { useToast } from '@/hooks/use-toast';
 import { UserCheck } from 'lucide-react';
 
 const Auth = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { signIn, signUp, switchToAnonymous } = useAuth();
+  const { signIn, signUp, confirmEmail, switchToAnonymous } = useAuth();
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+
+  // A confirmation link lands here with a `token_hash`. Verify it once and move
+  // into the app. The ref keeps a re-render — or StrictMode's second effect pass
+  // — from spending the same single-use token twice and reporting a false error.
+  const confirmRequest = parseConfirmRequest(searchParams.toString());
+  const verifyStarted = useRef(false);
+  const [confirming, setConfirming] = useState(!!confirmRequest);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!confirmRequest || verifyStarted.current) return;
+    verifyStarted.current = true;
+    confirmEmail(confirmRequest).then(({ error }) => {
+      setConfirming(false);
+      if (error) {
+        setConfirmError(error.message);
+        return;
+      }
+      toast({ title: 'Email confirmed', description: 'Your account is ready.' });
+      navigate('/app');
+    });
+  }, [confirmRequest, confirmEmail, navigate, toast]);
 
   // Marketing CTAs land here with ?mode=signup&email=... preselected.
   const defaultTab = searchParams.get('mode') === 'signup' ? 'signup' : 'signin';
@@ -91,6 +115,19 @@ const Auth = () => {
     navigate('/app');
   };
 
+  if (confirming) {
+    return (
+      <div className="min-h-dvh bg-background flex items-center justify-center p-4">
+        <Card className="w-full max-w-md">
+          <CardHeader>
+            <CardTitle>Confirming your email</CardTitle>
+            <CardDescription>Checking that link — this takes a moment.</CardDescription>
+          </CardHeader>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-dvh bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-md space-y-6">
@@ -100,6 +137,16 @@ const Auth = () => {
             {defaultTab === 'signup' ? 'Sign-up is open and free' : 'Sign in to save your work'}
           </p>
         </div>
+
+        {confirmError && confirmRequest && (
+          <Alert variant="destructive">
+            <AlertTitle>That confirmation link didn't work</AlertTitle>
+            <AlertDescription>
+              {confirmError} Sign in below if you already confirmed this address; otherwise sign up
+              again with the same email to get a fresh link.
+            </AlertDescription>
+          </Alert>
+        )}
 
         <Card>
           <CardHeader>
