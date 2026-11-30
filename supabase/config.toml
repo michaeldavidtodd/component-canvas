@@ -1,6 +1,8 @@
 project_id = "izpffjklhgwulczoirce"
 
-# The AI review proxy. The gateway verifies the caller's JWT, so the function
-# trusts the Authorization header and only needs the OpenRouter key.
+# The AI review proxy. The gateway turns away calls that carry no project token,
+# but that only proves the token was signed here — the app's publishable anon key
+# is such a token. The function asks GoTrue who the caller is before spending
+# anything; see `functions/_shared/auth.ts`.
 [functions.ai-review]
 verify_jwt = true

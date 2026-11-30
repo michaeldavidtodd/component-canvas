@@ -1,13 +1,16 @@
 /**
  * CORS for the edge functions.
  *
- * The JWT check (`verify_jwt = true`) is the security boundary; CORS only decides
- * which browser origins may read the response. The desktop shell and the dev
- * server both need to be listed, and the dev server's port is not fixed: Vite
- * falls back when 8080 is taken (AirPlay Receiver holds it on macOS), and the
- * desktop wrapper picks the next free port. A narrow allowlist turns those cases
- * into an opaque "Load failed" in the webview, so loopback origins are allowed on
- * any port.
+ * CORS only decides which browser origins may read a response; it is not an
+ * access boundary, because a caller that is not a browser ignores it. The
+ * function itself verifies who is calling (see `auth.ts`) and this module keeps
+ * the app's own origins able to read the answer.
+ *
+ * The desktop shell and the dev server both need to be listed, and the dev
+ * server's port is not fixed: Vite falls back when 8080 is taken (AirPlay
+ * Receiver holds it on macOS), and the desktop wrapper picks the next free port.
+ * A narrow allowlist turns those cases into an opaque "Load failed" in the
+ * webview, so loopback origins are allowed on any port.
  *
  * This module imports nothing, so it can be unit-tested outside the edge runtime.
  */

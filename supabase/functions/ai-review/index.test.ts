@@ -1,0 +1,110 @@
+/**
+ * The ai-review function's input contract, exercised through the handler.
+ *
+ * `index.ts` registers its handler with `Deno.serve` at import, so the Deno
+ * global is stubbed before the import and the handler is captured from there.
+ * Neither upstream is reached: GoTrue and OpenRouter are both faked.
+ */
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { MAX_CONTEXT_BYTES } from "../_shared/aiReview.ts";
+
+type Handler = (request: Request) => Response | Promise<Response>;
+
+const env: Record<string, string | undefined> = {};
+let handler: Handler;
+
+beforeAll(async () => {
+	vi.stubGlobal("Deno", {
+		env: { get: (key: string) => env[key] },
+		serve: (registered: Handler) => {
+			handler = registered;
+		},
+	});
+	await import("./index.ts");
+});
+
+beforeEach(() => {
+	// What the Edge Runtime injects into every function.
+	env.SUPABASE_URL = "https://ref.supabase.co";
+	env.SUPABASE_ANON_KEY = "anon";
+});
+
+afterEach(() => {
+	vi.restoreAllMocks();
+	for (const key of Object.keys(env)) delete env[key];
+});
+
+const review = {
+	messages: [{ role: "user", content: "Which token is unused?" }],
+	document: { nodes: [], edges: [] },
+	findings: [],
+};
+
+const post = (body: unknown, options: { authorization?: string; origin?: string } = {}) =>
+	new Request("https://ref.supabase.co/functions/v1/ai-review", {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+			...(options.authorization ? { Authorization: options.authorization } : {}),
+			...(options.origin ? { Origin: options.origin } : {}),
+		},
+		body: JSON.stringify(body),
+	});
+
+/** Stand in for GoTrue, which names the user behind a session token. */
+const gotrue = (status: number, body: unknown = {}) =>
+	vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(body), { status }));
+
+describe("ai-review handler", () => {
+	it("answers 401 to a call with no session", async () => {
+		const fetchSpy = vi.spyOn(globalThis, "fetch");
+		const response = await handler(post(review, { origin: "http://localhost:8080" }));
+
+		expect(response.status).toBe(401);
+		expect(await response.json()).toEqual({ error: "Sign in to ask the design-system advisor" });
+		// The web client has to be able to read the refusal.
+		expect(response.headers.get("Access-Control-Allow-Origin")).toBe("http://localhost:8080");
+		expect(fetchSpy).not.toHaveBeenCalled();
+	});
+
+	it("answers 401 when GoTrue can name no user behind the token", async () => {
+		// The publishable anon key is a project token the gateway accepts.
+		const fetchSpy = gotrue(401, { message: "invalid claim: missing sub claim" });
+		const response = await handler(post(review, { authorization: "Bearer anon-key-shaped-token" }));
+
+		expect(response.status).toBe(401);
+		expect(fetchSpy).toHaveBeenCalledTimes(1);
+		expect(fetchSpy.mock.calls[0][0]).toBe("https://ref.supabase.co/auth/v1/user");
+	});
+
+	it("stops a signed-in caller at the missing OpenRouter secret", async () => {
+		gotrue(200, { id: "user-1" });
+		const response = await handler(post(review, { authorization: "Bearer session-token" }));
+
+		expect(response.status).toBe(500);
+		expect(await response.json()).toEqual({ error: "OPENROUTER_API_KEY is not configured" });
+	});
+
+	it("refuses an oversized document from a signed-in caller", async () => {
+		gotrue(200, { id: "user-1" });
+		env.OPENROUTER_API_KEY = "sk-or-test";
+		const oversized = { ...review, document: { label: "x".repeat(MAX_CONTEXT_BYTES) } };
+		const response = await handler(post(oversized, { authorization: "Bearer session-token" }));
+
+		expect(response.status).toBe(413);
+	});
+
+	it("forwards a signed-in request with the answer bounded", async () => {
+		env.OPENROUTER_API_KEY = "sk-or-test";
+		const fetchSpy = vi.spyOn(globalThis, "fetch");
+		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ id: "user-1" }), { status: 200 }));
+		fetchSpy.mockResolvedValueOnce(new Response("ok", { status: 200 }));
+		const response = await handler(post(review, { authorization: "Bearer session-token" }));
+
+		expect(response.status).toBe(200);
+		const forwarded = JSON.parse(String(fetchSpy.mock.calls[1][1].body));
+		expect(forwarded.max_completion_tokens).toBeGreaterThan(0);
+		expect(forwarded.messages.map((message: { role: string }) => message.role)).toEqual(["system", "system", "user"]);
+	});
+});

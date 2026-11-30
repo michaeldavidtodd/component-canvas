@@ -82,7 +82,7 @@ supabase secrets set OPENROUTER_API_KEY=sk-or-...
 supabase functions deploy ai-review
 ```
 
-The function verifies the caller's JWT, so the user must be signed in, and it requests zero data retention from OpenRouter. If the secret is missing the function returns a 500 that names `OPENROUTER_API_KEY`.
+The function asks GoTrue who the caller is and rejects a request without a signed-in user — `verify_jwt` on its own accepts the public anon key — and it requests zero data retention from OpenRouter. It also caps the conversation and the document it forwards, and bounds the answer with `max_completion_tokens`. If the secret is missing the function returns a 500 that names `OPENROUTER_API_KEY`.
 
 ## Project structure
 
