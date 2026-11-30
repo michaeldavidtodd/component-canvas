@@ -152,4 +152,35 @@ describe("ai-review handler", () => {
 		const fallback = JSON.parse(String(fetchSpy.mock.calls[3][1].body));
 		expect(fallback.model).toBe("nvidia/nemotron-3.5-lightning:free");
 	});
+
+	it("retries once when the shared tier is briefly full", async () => {
+		env.OPENROUTER_API_KEY = "sk-or-test";
+		const fetchSpy = vi.spyOn(globalThis, "fetch");
+		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ id: "user-1" }), { status: 200 }));
+		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify([{ used: 1, allowed: true }]), { status: 200 }));
+		fetchSpy.mockResolvedValueOnce(new Response("busy", { status: 429, headers: { "retry-after": "0" } }));
+		fetchSpy.mockResolvedValueOnce(new Response("ok", { status: 200 }));
+
+		const response = await handler(post(review, { authorization: "Bearer session-token" }));
+
+		expect(response.status).toBe(200);
+		expect(fetchSpy).toHaveBeenCalledTimes(4);
+	});
+
+	it("tells the caller when the tier stays full after the retry", async () => {
+		env.OPENROUTER_API_KEY = "sk-or-test";
+		const fetchSpy = vi.spyOn(globalThis, "fetch");
+		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ id: "user-1" }), { status: 200 }));
+		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify([{ used: 1, allowed: true }]), { status: 200 }));
+		fetchSpy.mockResolvedValueOnce(new Response("busy", { status: 429, headers: { "retry-after": "0" } }));
+		fetchSpy.mockResolvedValueOnce(new Response("busy", { status: 429, headers: { "retry-after": "30" } }));
+
+		const response = await handler(post(review, { authorization: "Bearer session-token" }));
+		const body = (await response.json()) as { error: string };
+
+		expect(response.status).toBe(429);
+		expect(response.headers.get("Retry-After")).toBe("30");
+		expect(body.error).toContain("still full");
+		expect(body.error).toContain("Check back");
+	});
 });

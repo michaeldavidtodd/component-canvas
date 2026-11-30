@@ -30,11 +30,40 @@ const configuredOrigins = (): string[] => {
 		.filter(Boolean);
 };
 
-const json = (body: unknown, status: number, origin: string | null): Response =>
+const json = (body: unknown, status: number, origin: string | null, extra: Record<string, string> = {}): Response =>
 	new Response(JSON.stringify(body), {
 		status,
-		headers: { ...corsHeaders(origin, configuredOrigins()), "Content-Type": "application/json" },
+		headers: { ...corsHeaders(origin, configuredOrigins()), "Content-Type": "application/json", ...extra },
 	});
+
+/**
+ * How long a request may be held open waiting for the shared tier to clear.
+ *
+ * The free tier allows 20 requests a minute for the whole product, so a burst
+ * hits 429 and clears shortly after. Waiting is invisible to the caller — they
+ * are already watching a spinner — but only worth doing while they plausibly
+ * still are.
+ */
+const MAX_RETRY_WAIT_MS = 4_000;
+
+/** How long the provider says to wait, from either header it may send. */
+const retryAfterMs = (response: Response): number => {
+	const header = response.headers.get("retry-after") ?? response.headers.get("x-ratelimit-reset");
+	if (!header) return 1_000;
+	const seconds = Number(header);
+	if (Number.isFinite(seconds)) return Math.max(0, seconds * 1_000);
+	const at = Date.parse(header);
+	return Number.isNaN(at) ? 1_000 : Math.max(0, at - Date.now());
+};
+
+/** What a caller sees when the shared tier is full, and whether we already waited. */
+const busyMessage = (waitMs: number, retried: boolean): string => {
+	const seconds = Math.max(5, Math.ceil(waitMs / 1_000));
+	const reset = seconds >= 60 ? "in a minute" : `in about ${seconds} seconds`;
+	return retried
+		? `The advisor is shared by everyone and its free capacity is still full. Check back ${reset}.`
+		: `The advisor is shared by everyone and its free capacity is full right now. Check back ${reset}.`;
+};
 
 /** The project's base URL, which the service calls below start from. */
 const projectUrl = (): string | null => Deno.env.get("SUPABASE_URL") ?? null;
@@ -198,6 +227,7 @@ Deno.serve(async (request) => {
 			});
 
 		let upstream: Response;
+		let retriedOn429 = false;
 		try {
 			upstream = await ask(chatRequest.model);
 			// A free provider failing is routine, so one fallback model gets a try
@@ -205,6 +235,16 @@ Deno.serve(async (request) => {
 			if (upstream.status >= 500) {
 				console.error("advisor primary failed, falling back", upstream.status);
 				upstream = await ask(ADVISOR_FALLBACK_MODEL);
+			}
+			// Full capacity for the minute is worth waiting out, once, if the wait is
+			// short — the caller is looking at a spinner either way.
+			if (upstream.status === 429) {
+				const wait = retryAfterMs(upstream);
+				if (wait <= MAX_RETRY_WAIT_MS) {
+					await new Promise((resolve) => setTimeout(resolve, Math.max(wait, 300)));
+					upstream = await ask(chatRequest.model);
+					retriedOn429 = true;
+				}
 			}
 		} catch (error) {
 			// The caller gets nothing about our account; the log keeps the detail.
@@ -220,9 +260,10 @@ Deno.serve(async (request) => {
 		if (!upstream.ok) {
 			const detail = await upstream.text();
 			console.error("advisor upstream rejected the request", upstream.status, detail);
-			// A full free tier is a fact the caller can act on by waiting.
+			// A full free tier is a fact the caller can act on by checking back.
 			if (upstream.status === 429) {
-				return json({ error: "The advisor is busy right now. Try again in a minute." }, 429, origin);
+				const wait = retryAfterMs(upstream);
+				return json({ error: busyMessage(wait, retriedOn429) }, 429, origin, { "Retry-After": String(Math.max(5, Math.ceil(wait / 1_000))) });
 			}
 			return json({ error: "The advisor provider rejected the request. Try again." }, 502, origin);
 		}
