@@ -367,11 +367,8 @@ export function EvolutionMap({ state, className }: {
 							</g>
 						</g>
 						<g className="lp-starter" aria-hidden="true">
-							<g className="lp-ede-g lp-ede-g1">
-								{STARTER_EDGES.map((e, i) => (
-									<path key={i} pathLength={1} d={e.d} className={`lp-ede lp-ede-${e.k}`} />
-								))}
-							</g>
+							{/* Column rules are the bottom layer of the structured state: a
+							    connector that crosses a divider stays whole. */}
 							<g className="lp-starter-cols">
 								{STARTER_COLUMNS.map((c) => (
 									<g key={c.x}>
@@ -384,6 +381,11 @@ export function EvolutionMap({ state, className }: {
 									</g>
 								))}
 								<line x1={STARTER_COLUMNS[0].x} x2={chipEnd(subChip) + COL_PAD} y1={46} y2={46} className="lp-colrule lp-colrule-top" />
+							</g>
+							<g className="lp-ede-g lp-ede-g1">
+								{STARTER_EDGES.map((e, i) => (
+									<path key={i} pathLength={1} d={e.d} className={`lp-ede lp-ede-${e.k}`} />
+								))}
 							</g>
 							{STARTER_CHIPS.map((chip) => {
 								const box = chipBox(chip.col);
