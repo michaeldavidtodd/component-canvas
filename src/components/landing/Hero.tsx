@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 
 import { HeroCanvas } from './HeroCanvas';
+import { Button } from '../ui/button';
 
 /* The first viewport is the app's canvas rather than a picture of it: the same
    React Flow surface, the same node cards and edges, and the plan a new file
@@ -34,17 +35,17 @@ export function Hero({ signedIn, loading, onGuest }: { signedIn: boolean; loadin
 			<HeroCanvas />
 			{!loading && (
 				<div className="lp-dock">
-					<span className="lp-hint">Free · open sign-up</span>
+					{/*<span className="lp-hint">Free</span>*/}
 					{signedIn
-						? <button type="button" className="lp-btn lp-btn-fill" onClick={() => navigate('/app')}>Open app</button>
-						: <button type="button" className="lp-btn lp-btn-fill" onClick={() => navigate('/auth?mode=signup')}>Start free</button>}
+						? <Button className="lp-btn-fill font-bold" radius="full" onClick={() => navigate('/app')}>Open app</Button>
+						: <Button className="lp-btn-fill font-bold" radius="full" onClick={() => navigate('/auth?mode=signup')}>Start free</Button>}
 					{!signedIn && (
-						<button type="button" className="lp-btn lp-btn-ghost" onClick={onGuest}>
-							Continue as guest
-						</button>
+						<Button variant="secondary" radius="full" onClick={onGuest}>
+							Demo
+						</Button>
 					)}
-					<span className="lp-dock-sep" aria-hidden="true" />
-					<span className="lp-hint">macOS — coming soon</span>
+					{/*<span className="lp-dock-sep" aria-hidden="true" />*/}
+					<span className="lp-hint px-4">Desktop App coming soon</span>
 				</div>
 			)}
 		</section>
