@@ -9,7 +9,7 @@ verify_jwt = true
 
 [auth]
 additional_redirect_urls = ["https://ee4c791c-1f2d-42df-8c29-0f47522e2016.lovableproject.com/**", "https://fig-node-planner.lovable.app/**", "https://id-preview--ee4c791c-1f2d-42df-8c29-0f47522e2016.lovable.app/**", "https://preview--fig-node-planner.lovable.app/**", "http://localhost:8080/", "http://localhost:8080/auth", "https://componentcanvas.io", "https://componentcanvas.io/auth", "https://component-canvas-pixeluiz.vercel.app/", "https://component-canvas-pixeluiz.vercel.app/**", "https://component-*-canvas-pixeluiz.vercel.app", "https://component-*-canvas-pixeluiz.vercel.app/**"]
-enable_anonymous_sign_ins = true
+enable_anonymous_sign_ins = false
 site_url = "componentcanvas.io"
 
 [auth.email]
