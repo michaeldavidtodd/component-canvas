@@ -188,7 +188,7 @@ const Disclosure = ({ onDismiss }: { onDismiss: () => void }) => (
 const SignedOutCard = ({ onSignIn }: { onSignIn: () => void }) => (
 <div className="rounded-xl border border-border bg-card px-5 py-5">
 	<h2 className="text-sm font-medium text-foreground">Create an account to use the advisor</h2>
-	<p className="mt-2 text-sm text-muted-foreground">Questions run on our key, so they're tied to an account. Accounts are free, and your projects are saved with one.</p>
+	<p className="mt-2 text-sm text-muted-foreground text-balance">The advisor runs on free OpenRouter models and your conversations are tied to your Component Canvas project. Bringing your own API key is roadmapped.</p>
 	{/* Keep in step with ADVISOR_REQUESTS_PER_DAY in supabase/functions/_shared/advisorBudget.ts. */}
 	<p className="mt-1 text-xs text-muted-foreground">Each account gets 20 advisor questions a day.</p>
 	<Button className="mt-4" size="sm" onClick={onSignIn}>
@@ -592,7 +592,7 @@ export const AiReviewChat = ({ open, onOpenChange, document: projection, finding
 							<div className="min-h-0 flex-1">
 								{turns.length === 0 && !streaming ? (
 									<div className="scroll-fade-b h-full overflow-y-auto overscroll-contain px-4 py-6 sm:px-6">
-										<div className="mx-auto flex min-h-full w-full max-w-3xl flex-col">
+										<div className="mx-auto flex min-h-full w-full max-w-lg flex-col">
 											<div className="my-auto flex flex-col gap-4">
 												{signedIn ? (
 													<>
