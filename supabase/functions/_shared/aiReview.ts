@@ -7,8 +7,16 @@
  * Deno, where the app's `@/` path aliases do not resolve.
  */
 
-/** The only model the advisor may use; `buildChatRequest` sends exactly this. */
-export const ADVISOR_MODEL = "deepseek/deepseek-v4.1-flash-1017";
+/**
+ * The model the advisor uses, and the one it falls back to.
+ *
+ * Both are free OpenRouter variants: the shared key is a separate account with no
+ * funded balance, so a successful attack buys requests from a daily allowance
+ * rather than money. Free variants train on prompts, which is why the disclosure
+ * says so and nothing here claims otherwise.
+ */
+export const ADVISOR_MODEL = "particle-ai/particle-1:free";
+export const ADVISOR_FALLBACK_MODEL = "nvidia/nemotron-3.5-lightning:free";
 
 /**
  * The operation kinds the agent may propose. Kept in sync with the `Operation`
@@ -60,7 +68,6 @@ export interface OpenRouterRequest {
 	messages: ChatMessage[];
 	tools: ToolDefinition[];
 	stream: true;
-	provider: { zdr: true };
 	/** A ceiling on the answer, so one request cannot stream an open-ended bill. */
 	max_completion_tokens: number;
 }
@@ -187,9 +194,8 @@ export const PROPOSE_FIXES_TOOL: ToolDefinition = {
  * Assemble the OpenRouter request.
  *
  * The document and findings are injected as a second system message so the
- * user's own turns stay clean. Zero data retention is always requested: the
- * document is the user's design system, and the product decision was to send it
- * only to providers that do not retain it.
+ * user's own turns stay clean. No provider preference is sent: the free variants
+ * this runs on cannot honour one, and asking would fail every request.
  */
 export const buildChatRequest = (request: ReviewRequest): OpenRouterRequest => ({
 	model: ADVISOR_MODEL,
@@ -203,7 +209,6 @@ export const buildChatRequest = (request: ReviewRequest): OpenRouterRequest => (
 	],
 	tools: [PROPOSE_FIXES_TOOL],
 	stream: true,
-	provider: { zdr: true },
 	max_completion_tokens: MAX_COMPLETION_TOKENS,
 });
 

@@ -199,15 +199,9 @@ describe("readReviewStream truncation", () => {
 	});
 });
 
-describe("describeFailure", () => {	it("passes the function's ZDR sentence through", () => {
-		const message = describeFailure(502, JSON.stringify({ error: "No zero-data-retention provider is available for deepseek/deepseek-v4.1-flash-1017." }));
-		expect(message).toContain("deepseek/deepseek-v4.1-flash-1017");
-		expect(message).toContain("zero-data-retention");
-	});
-
-	it("passes a spent allowance through unchanged", () => {
-		const message = describeFailure(402, JSON.stringify({ error: "Your advisor allowance is used up. Each account includes $1 of advisor usage." }));
-		expect(message).toBe("Your advisor allowance is used up. Each account includes $1 of advisor usage.");
+describe("describeFailure", () => {	it("passes today's used-up message through unchanged", () => {
+		const message = describeFailure(429, JSON.stringify({ error: "You've used today's 20 advisor questions. They reset at midnight UTC." }));
+		expect(message).toBe("You've used today's 20 advisor questions. They reset at midnight UTC.");
 	});
 
 	it("names the missing secret so the setup problem is obvious", () => {

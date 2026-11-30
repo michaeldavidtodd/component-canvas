@@ -57,10 +57,10 @@ describe("buildChatRequest", () => {
 		expect(buildChatRequest(request()).model).toBe(ADVISOR_MODEL);
 	});
 
-	it("always requests zero data retention and streaming", () => {
+	it("streams, and asks for no provider preference the free tier cannot honour", () => {
 		const built = buildChatRequest(request());
-		expect(built.provider).toEqual({ zdr: true });
 		expect(built.stream).toBe(true);
+		expect("provider" in built).toBe(false);
 	});
 
 	it("bounds the length of the answer it pays for", () => {

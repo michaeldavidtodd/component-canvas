@@ -20,7 +20,7 @@ Component Canvas is *modeled after* Figma's component structure — main compone
 
 ## Operating Context
 
-Used in design-system planning and audit workflows alongside Figma and code: mapping a new system's architecture, planning variant structures, documenting semantic token trees, reviewing a library's health, and sharing the plan via links. Ships as a web app (Supabase auth and persistence, static hosting, hash routing). A macOS desktop app via Tauri exists in the repo and is publicly **coming soon** — marketing may name it as coming soon, never as a download. An AI design-system advisor (Cmd+K) proxies OpenRouter through a Supabase edge function that verifies the caller is a signed-in user and requests zero data retention. It runs on one model and each account includes $1 of advisor usage, so guests are asked to create an account before they can ask anything.
+Used in design-system planning and audit workflows alongside Figma and code: mapping a new system's architecture, planning variant structures, documenting semantic token trees, reviewing a library's health, and sharing the plan via links. Ships as a web app (Supabase auth and persistence, static hosting, hash routing). A macOS desktop app via Tauri exists in the repo and is publicly **coming soon** — marketing may name it as coming soon, never as a download. An AI design-system advisor (Cmd+K) proxies OpenRouter through a Supabase edge function that verifies the caller is a signed-in user. It runs on free OpenRouter models, which may retain or train on prompts, and each account gets 20 advisor questions a day, so guests are asked to create an account before they can ask anything.
 
 ## Capabilities and Constraints
 

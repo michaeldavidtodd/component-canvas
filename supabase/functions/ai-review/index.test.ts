@@ -108,33 +108,48 @@ describe("ai-review handler", () => {
 		env.OPENROUTER_API_KEY = "sk-or-test";
 		const fetchSpy = vi.spyOn(globalThis, "fetch");
 		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ id: "user-1" }), { status: 200 }));
-		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify([{ spent: 1, allowed: false }]), { status: 200 }));
+		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify([{ used: 20, allowed: false }]), { status: 200 }));
 		const response = await handler(post(review, { authorization: "Bearer session-token" }));
 
-		expect(response.status).toBe(402);
-		expect(await response.json()).toEqual({ error: "Your advisor allowance is used up. Each account includes $1 of advisor usage." });
+		expect(response.status).toBe(429);
+		expect(await response.json()).toEqual({ error: "You've used today's 20 advisor questions. They reset at midnight UTC." });
 		// The charge is the last call made; OpenRouter was never reached.
 		expect(fetchSpy).toHaveBeenCalledTimes(2);
-		expect(String(fetchSpy.mock.calls[1][0])).toBe("https://ref.supabase.co/rest/v1/rpc/ai_advisor_charge");
+		expect(String(fetchSpy.mock.calls[1][0])).toBe("https://ref.supabase.co/rest/v1/rpc/ai_advisor_charge_request");
 	});
 
 	it("forwards a charged request with the answer bounded", async () => {
 		env.OPENROUTER_API_KEY = "sk-or-test";
 		const fetchSpy = vi.spyOn(globalThis, "fetch");
 		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ id: "user-1" }), { status: 200 }));
-		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify([{ spent: 0.01, allowed: true }]), { status: 200 }));
+		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify([{ used: 0.01, allowed: true }]), { status: 200 }));
 		fetchSpy.mockResolvedValueOnce(new Response("ok", { status: 200 }));
 		const response = await handler(post(review, { authorization: "Bearer session-token" }));
 
 		expect(response.status).toBe(200);
 		const charge = JSON.parse(String(fetchSpy.mock.calls[1][1].body));
-		expect(charge.p_limit).toBe(1);
-		expect(charge.p_cost).toBeGreaterThan(0);
-		expect(charge.p_cost).toBeLessThan(1);
+		expect(charge.p_limit).toBe(20);
+		expect(charge.p_model).toBe("particle-ai/particle-1:free");
 
 		const forwarded = JSON.parse(String(fetchSpy.mock.calls[2][1].body));
-		expect(forwarded.model).toBe("deepseek/deepseek-v4.1-flash-1017");
+		expect(forwarded.model).toBe("particle-ai/particle-1:free");
 		expect(forwarded.max_completion_tokens).toBeGreaterThan(0);
+		expect("provider" in forwarded).toBe(false);
 		expect(forwarded.messages.map((message: { role: string }) => message.role)).toEqual(["system", "system", "user"]);
+	});
+
+	it("falls back to the second model when the first fails", async () => {
+		env.OPENROUTER_API_KEY = "sk-or-test";
+		const fetchSpy = vi.spyOn(globalThis, "fetch");
+		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ id: "user-1" }), { status: 200 }));
+		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify([{ used: 1, allowed: true }]), { status: 200 }));
+		fetchSpy.mockResolvedValueOnce(new Response("upstream down", { status: 503 }));
+		fetchSpy.mockResolvedValueOnce(new Response("ok", { status: 200 }));
+
+		const response = await handler(post(review, { authorization: "Bearer session-token" }));
+
+		expect(response.status).toBe(200);
+		const fallback = JSON.parse(String(fetchSpy.mock.calls[3][1].body));
+		expect(fallback.model).toBe("nvidia/nemotron-3.5-lightning:free");
 	});
 });

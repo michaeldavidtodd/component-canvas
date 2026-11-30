@@ -171,7 +171,7 @@ const Disclosure = ({ onDismiss }: { onDismiss: () => void }) => (
 		</CollapsibleTrigger>
 		<CollapsibleContent className="pt-2 text-xs text-muted-foreground">
 			<p>Node fields: {PROJECTED_NODE_FIELDS.join(", ")}. Edges reduce to id, source, and target.</p>
-			<p className="mt-1">Positions, styling, selection, and Figma links are never sent. Requests run with zero data retention.</p>
+			<p className="mt-1">Positions, styling, selection, and Figma links are never sent. Questions run on free models, which may log or train on prompts — don't send anything you wouldn't share.</p>
 			<Button variant="ghost" size="xs" className="-ml-2 mt-1" onClick={onDismiss}>
 				Don't show again
 			</Button>
@@ -189,8 +189,8 @@ const SignedOutCard = ({ onSignIn }: { onSignIn: () => void }) => (
 <div className="rounded-xl border border-border bg-card px-5 py-5">
 	<h2 className="text-sm font-medium text-foreground">Create an account to use the advisor</h2>
 	<p className="mt-2 text-sm text-muted-foreground">Questions run on our key, so they're tied to an account. Accounts are free, and your projects are saved with one.</p>
-	{/* Keep in step with ADVISOR_BUDGET_USD in supabase/functions/_shared/advisorCost.ts. */}
-	<p className="mt-1 text-xs text-muted-foreground">Each account includes $1 of advisor usage.</p>
+	{/* Keep in step with ADVISOR_REQUESTS_PER_DAY in supabase/functions/_shared/advisorBudget.ts. */}
+	<p className="mt-1 text-xs text-muted-foreground">Each account gets 20 advisor questions a day.</p>
 	<Button className="mt-4" size="sm" onClick={onSignIn}>
 		Create an account
 	</Button>

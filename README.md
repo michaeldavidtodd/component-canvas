@@ -82,7 +82,7 @@ supabase secrets set OPENROUTER_API_KEY=sk-or-...
 supabase functions deploy ai-review
 ```
 
-The function asks GoTrue who the caller is and rejects a request without a signed-in user — `verify_jwt` on its own accepts the public anon key — and it requests zero data retention from OpenRouter. It also caps the conversation and the document it forwards, and bounds the answer with `max_completion_tokens`. It always asks for `deepseek/deepseek-v4.1-flash-1017`, and charges each request against a $1 per-account allowance recorded in `ai_usage` (`supabase/migrations`), so a free account cannot spend the shared key without limit. If the secret is missing the function returns a 500 that names `OPENROUTER_API_KEY`.
+The function asks GoTrue who the caller is and rejects a request without a signed-in user — `verify_jwt` on its own accepts the public anon key — and it requests zero data retention from OpenRouter. It also caps the conversation and the document it forwards, and bounds the answer with `max_completion_tokens`. It asks for `particle-ai/particle-1:free`, falling back to `nvidia/nemotron-3.5-lightning:free`, and charges each question against a per-account daily allowance in `ai_usage` (`supabase/migrations`): the shared free tier allows 20 requests a minute and 1,000 a day for the whole product, so no single account can take the day. Free variants may log or train on prompts — there is no zero-retention guarantee on this path. If the secret is missing the function returns a 500 that names `OPENROUTER_API_KEY`.
 
 ## Project structure
 

@@ -1,0 +1,198 @@
+Title,Description,Priority,Labels
+"Give the semantic type colours a light-mode ink","**What**: The five component-type colours are used as 12px text in light mode and measure 1.6–2.1:1 against white. They were tuned as fills and borders, then reused as ink.
+
+| token | on white | as chip fill (white text) |
+|---|---|---|
+| variant `197 100% 58%` | 2.00 | 2.04 |
+| sub `152 100% 45%` | 1.64 | 1.67 |
+| token `45 100% 48%` | 1.76 | 1.80 |
+| instance `21 100% 68%` | 2.12 | 2.17 |
+| main `258 100% 68%` | 4.03 | 4.12 |
+
+Dark mode is fine (8.5–14:1); this is light-only.
+
+**Where**
+- `src/components/nodes/ComponentNode.tsx:346` — node type label via `getComponentTextClass()`
+- `src/components/WorkspaceHeader.tsx:210,213` — type filter chips use `text-white` on the bright fills
+- `src/components/NodeDock.tsx` — add-menu tiles (`bgClass` + `text-white`)
+
+**Why it matters**: WCAG 1.4.3 (AA) for the labels, 1.4.11 for the chip glyphs. These labels carry the product's core meaning — which kind of node this is — and they are the least readable text on the canvas.
+
+**Fix**: add a paired ink token per hue (e.g. `--component-variant-ink` at ~45% lightness for light mode) and a matching `*-ink` Tailwind colour. Use the ink for text and chip labels; keep the saturated value for fills, borders and handles. Keep dark mode on the current values.
+
+**Verify**: recompute contrast for every ink pair (≥4.5:1 for 12px text, ≥3:1 for glyphs), then eyeball the canvas and the header filter row in both themes.","High","Accessibility,Theming"
+"Keep navigation and view switching on mobile","**What**: Below 768px the app drops its entire navigation instead of adapting it. A phone user gets a read-only canvas and one floating Sign in / Sign out button.
+
+**Where** (`src/components/ComponentLibraryPlanner.tsx`)
+- `:1706–1707` — `NodeDock` is gated behind `!isMobile`
+- `:1533` — the properties/history aside is gated the same way
+- `:1684` — `KeyboardShortcuts` is disabled on mobile
+- editing callbacks (`onNodesChange`, `onConnect`, `onNodeClick`, `nodesDraggable`, `elementsSelectable`) are `undefined` when `isMobile`
+
+**Why it matters**: `viewMode` never leaves `""canvas""` on a phone, so the Structured map, the Palettes view, All projects, Settings, Share and the advisor are all unreachable — not just editing. That is the ""hide critical functionality on mobile"" failure: a shared link opened on a phone is a dead end.
+
+**Fix**: render the dock on mobile. The view toggles, the account group and the project group are all useful read-only; only the edit-only rows (Add, Layout, Import) need suppressing. If editing stays desktop-only by design, say so in the UI (""Editing is available on desktop"") rather than leaving the canvas inert with no explanation.
+
+**Verify**: walk 390px and 768px viewports — switch to the structured map, open palettes, open All projects, reach settings.","High","Responsive,Accessibility"
+"Fix the 404 route in dark mode","**What**: `src/pages/NotFound.tsx` is untouched shadcn starter markup. `bg-gray-100` (§L15) with no text colour means the `<h1>` inherits `--foreground` (`210 40% 98%`) — roughly **1.1:1** in dark mode.
+
+**Where**: `src/pages/NotFound.tsx:15,18,19`; also a bare `<a href=""/"">` (§L19), which forces a full reload under HashRouter.
+
+**Why it matters**: WCAG 1.4.3. A 404 is the page a user hits when a link rots, so an unreadable one compounds the failure. It is also the only route that still looks like a different product.
+
+**Fix**: `bg-background text-foreground`, `text-muted-foreground` for the body copy, `text-primary` for the link, and `<Link to=""/"">` from react-router-dom. Match the empty-state pattern already used in `PaletteView`/`TokenHealth`.
+
+**Verify**: visit an unknown hash route in both themes.","High","Theming,Accessibility"
+"Make canvas add/delete reachable without a mouse","**What**: The two affording actions on the canvas only exist while a pointer hovers.
+
+**Where**
+- `src/components/nodes/ComponentNode.tsx` — the add-above button renders only when `hoveredSide === ""top""`, the add-below button only when `canAddChild && hoveredSide === ""bottom""`; `hoveredSide` is set exclusively from `onMouseEnter`. Buttons are 24px (`w-6 h-6`).
+- `src/components/edges/SimpleDeleteEdge.tsx:19,58` — `showButton = !isLocked && (isHovered || props.selected)`, and `isHovered` is mouse-only.
+
+**Why it matters**: WCAG 2.1.1 (A). A keyboard user can tab to a node (React Flow makes nodes focusable) but has no way to add a child from the canvas or delete a connection; the node card also carries no `role` or `aria-label`, so focus on the card is announced as loose text.
+
+**Fix**: reveal on `group-focus-within` as well as hover — `GridView`'s token chips already do exactly this (`opacity-0 … group-hover:opacity-100 group-focus-within:opacity-100`); reuse the pattern. Give the card root `role=""group""` with an accessible name (`{{type}}: {{label}}`). For edges, keep the delete button mounted when the edge is keyboard-selected.
+
+**Verify**: keyboard-only pass — tab to a node, add a child; tab to an edge, delete it.","High","Accessibility"
+"Raise error and validation text to AA contrast","**What**: `--destructive` (`0 84% 60%`) measures **3.70:1** on white — below the 4.5:1 needed for normal-size text — and is used as text in 14 places.
+
+**Where**: `src/index.css:155` (token); e.g. `src/components/PropertiesPanel.tsx:832` (""Enter a valid HEX value""), `src/components/nodes/ComponentNode.tsx` (missing-token rows), `AiReviewChat`, `ColorTokenPicker`.
+
+**Why it matters**: the text that fails is the text that explains what went wrong. WCAG 1.4.3 (AA).
+
+**Fix**: darken the token used for ink (≈`0 72% 51%`) or add a dedicated `--destructive-ink`; keep the lighter value for fills and borders. Check the dark theme equivalent (currently 3.23:1 against white, ~5.5:1 on the dark card — verify on `--card`, not on white).
+
+**Verify**: recompute against `--background`, `--card` and `--workspace` in both themes.","Medium","Accessibility,Theming"
+"Don't close the dock panel while focus is inside it","**What**: The dock's menu panel closes on `onMouseLeave` (`src/components/NodeDock.tsx:519`) in addition to `onBlur` and Escape. If a keyboard user tabs into the panel and the pointer happens to leave the dock, the panel collapses to `height: 0` with `invisible`, and the focused row goes hidden — focus is silently lost.
+
+**Why it matters**: WCAG 2.4.7 (focus visible) and 2.1.1. It only bites mixed-input users, but it bites hard: the next Tab starts from `<body>`.
+
+**Fix**: gate the pointer close on the panel not containing focus — `if (panelRef.current?.contains(document.activeElement)) return;` — or drive visibility from a single `focus-within || hover` state.
+
+**Verify**: focus a dock group, tab into the panel, move the pointer off the dock; the panel and focus must stay.","Medium","Accessibility"
+"Accept Ctrl as well as Cmd for keyboard shortcuts","**What**: Shortcut handling reads `event.metaKey` only, and the UI labels every chord with `⌘`.
+
+**Where**: `src/hooks/useKeyboardShortcuts.ts:57`; `src/components/GridView.tsx:712` repeats the pattern for its own handler; `src/components/SettingsDialog.tsx:45–55` prints the `⌘` list.
+
+**Why it matters**: the repo ships a Windows desktop target (`vite.config.ts` sets `chrome105` for `TAURI_ENV_PLATFORM=windows`) and web users on Windows/Linux get no shortcuts at all — Cmd+N, Cmd+S, Cmd+O, Cmd+K, Cmd+\\ all silently do nothing. WCAG 2.1.1 for a keyboard-only user on those platforms.
+
+**Fix**: `const command = event.metaKey || event.ctrlKey`, then label by platform (`navigator.platform`/`userAgentData`) so the Settings list and the hint pill read `Ctrl` off-mac. Keep `⌃H`→`Ctrl+H` (or `Shift+Ctrl+H`) away from the browser's history panel.
+
+**Verify**: exercise every chord on macOS and on Windows/Linux.","Medium","Accessibility,Platform"
+"Give the structured map a keyboard path for re-linking connections","**What**: The reconnect handles in the structured map are `tabIndex={-1}` and 12px, so re-pointing a connection is pointer-only.
+
+**Where**: `src/components/GridView.tsx:1076,1078` (`role`-less `<button>` with `size-3`, deliberately out of the tab order); the delete button beside them is reachable.
+
+**Why it matters**: everything else in `GridView` is careful — chips are `role=""button""` + `aria-pressed` + Enter/Space, reorder works on arrows, resize handles are separaters with `aria-valuenow`. This one gap breaks an otherwise complete keyboard story for the view. WCAG 2.1.1.
+
+**Fix**: put the handles in the tab order (at least when the chip is selected), give them a real accessible name including source and target, and keep the 12px visual size with a larger hit area (`size-3` glyph inside a `size-8` button, or a `::before` inset). The `focus-visible` ring is already styled.
+
+**Verify**: keyboard-only re-link of a token chip, then of a variant.","Medium","Accessibility"
+"Announce advisor answers and new findings to screen readers","**What**: Nothing in the advisor conversation is in a live region, so a streamed answer arrives in silence for a screen reader user; the same is true when `TokenHealth` findings change.
+
+**Where**: `src/components/AiReviewChat.tsx:579` (`MessageScrollerViewport aria-label=""Advisor conversation""` — no `aria-live`); `src/components/TokenHealth.tsx:26` (finding count is plain text); `MessageScroller` itself has no live-region hook. The only `aria-live` in the app is the layout spinner at `ComponentLibraryPlanner.tsx:1737`.
+
+**Why it matters**: the advisor is the product's headline feature and it is a chat. WCAG 4.1.3 (status messages).
+
+**Fix**: one polite region announcing the completed answer (""Advisor answered"") and errors; do **not** announce every streamed token. For findings, announce the count when it changes.
+
+**Verify**: with VoiceOver/NVDA, ask a question and confirm the answer is announced once on completion.","Medium","Accessibility"
+"Stop re-serialising the whole document on every canvas change","**What**: `AutoSaveHandler` computes a content fingerprint of the entire document inside an effect keyed on `nodes` and `edges` — arrays that are replaced on every pointer move during a drag — and logs three lines per run.
+
+**Where**: `src/components/AutoSaveHandler.tsx:52` (`serializeDocument(nodes, edges)`), plus the `console.log` calls at `:30,40,46,56,63,67,70`.
+
+**Why it matters**: a project that turns on ""Include color palette on the canvas"" holds ~300 nodes and ~300 edges; `serializeDocument` walks and stable-stringifies all of them on every drag frame. The debounce at the end mitigates the write, not the fingerprinting.
+
+**Fix**: debounce the fingerprint (e.g. 300ms trailing) or mark the document dirty from the mutation handlers instead of diffing in an effect; `useProjectPersistence.tsx:367` serialises twice more on save, worth folding into the same helper.
+
+**Verify**: React DevTools profiler during a node drag, with a Tailwind palette present.","Medium","Performance"
+"Remove the per-node edge scan and per-render layout reads in ComponentNode","**What**: Two per-card hot spots.
+
+**Where** (`src/components/nodes/ComponentNode.tsx`)
+- `:60–70` — a `useStore` selector that walks **all** edges to find the stroke colour on this node's handles. The selector body runs for every mounted card on every store update (including during a drag), so this is O(nodes × edges) per frame.
+- `:94–111` — a `useLayoutEffect` with no dependency array that forces three synchronous layout reads (`min-content`, `max-content`, restore) on every render of the selected card.
+
+**Why it matters**: both are in a `memo` component that is rendered once per node, so the cost multiplies by document size — exactly where a design-system map gets large.
+
+**Fix**: compute handle colours once for the selected node from a single store subscription (or derive them in the parent and pass down), and key the measuring effect on the data that actually changes the content (`data.label`, `description`, colour rows) instead of running it unconditionally.
+
+**Verify**: profiler on a 100-node document; selection and drag should not trigger more than one layout pass.","Medium","Performance"
+"Code-split routes so marketing doesn't ship the editor","**What**: Every route component is statically imported, so one chunk carries the landing page, the canvas editor, the advisor, `react-markdown`, `cmdk`, Supabase and all of React Flow.
+
+**Where**: `src/App.tsx:9–13` (static page imports). Measured on this tree: **1,647 kB minified / 498 kB gzip** in a single `index-*.js`; Vite warns ""Some chunks are larger than 500 kB after minification"".
+
+**Why it matters**: the marketing landing is the entry point for every first-time visitor and pays for the whole editor before the hero can paint. React Flow is genuinely needed by the hero; `cmdk`, the advisor, `react-markdown` and the project/history surfaces are not.
+
+**Fix**: `React.lazy` + `Suspense` per route (`/app`, `/auth`, `/share/:token`), and `build.rollupOptions.output.manualChunks` for `@xyflow/react`, `@supabase/supabase-js` and `lucide-react`. Target: landing chunk under ~250 kB gzip.
+
+**Verify**: compare `dist/assets/*.js` sizes and a Lighthouse run on `/` before and after.","Medium","Performance"
+"Use the warning token in the CSS import dialog instead of amber-*","**What**: The Tailwind v4 notice in the import dialog hard-codes Tailwind's amber palette where the design system already has a warning token.
+
+**Where**: `src/components/CssImportDialog.tsx:384` (`text-amber-700 dark:text-amber-300`) and `:417` (`border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300`); `--warning` is defined at `src/index.css:158`.
+
+**Why it matters**: it is the last raw-palette escape hatch in shipped UI (the onboarding surface was rewritten in `4659ed4` and no longer has any). A hex that is not in `DESIGN.md` will not survive the next theme pass.
+
+**Fix**: use `--warning` (and a `--warning-ink` if the contrast needs it) via `bg-warning/10 border-warning/40 text-warning`; delete the dark-mode variants.
+
+**Verify**: the notice in both themes, and a grep for `amber-` returning nothing outside `components/ui`.","Medium","Theming"
+"Honour prefers-reduced-motion in the app shell","**What**: Only the marketing surface has a reduced-motion path (`landing.css:1310`). The app shell animates regardless.
+
+**Where**
+- `src/components/NodeDock.tsx:503–525` — `transition-[height]`, `transition-[bottom]`, `transition-[padding]` with an overshoot spring (`cubic-bezier(0.34, 1.4, 0.64, 1)`)
+- `src/components/VersionHistory.tsx:87` — `hover:scale-105` on every version card
+- `src/components/theme-provider.tsx` — theme switch transitions
+- no `@media (prefers-reduced-motion: reduce)` block in `src/index.css`
+
+**Why it matters**: WCAG 2.3.3 (AAA, but the one most users actually set) and a real comfort issue for the overshoot easing, which travels further than a linear ease.
+
+**Fix**: one global reduce block in `index.css` that collapses animation/transition durations and turns the spring into `ease-out`, plus drop the hover scale under reduce. Also consider the skill's guidance to animate `grid-template-rows` rather than `height` (see the companion perf note).
+
+**Verify**: with ""Reduce motion"" on, open and close a dock menu and hover a version card.","Medium","Accessibility,Motion"
+"Remove debug logging from production code","**What**: 63 `console.*` calls ship in app code, many emoji-prefixed, and one logs the user's email address.
+
+**Where**: `src/components/AutoSaveHandler.tsx` (7), `src/components/ProjectManager.tsx` (8), `src/hooks/useProjectPersistence.tsx` (~10), `src/components/ComponentLibraryPlanner.tsx` (4), `src/components/nodes/ComponentNode.tsx:204,331,467` (`""ADD NODE CALLED!""`), `src/components/edges/DeleteButtonEdge.tsx`, `src/pages/Auth.tsx:39` (`Attempting sign in … { email }`).
+
+**Why it matters**: the email line puts an identifier in the browser console (and in any error reporter that captures console output); the rest is noise in every production session and, in the autosave path, fires on every drag frame.
+
+**Fix**: a tiny `debug(namespace, …)` helper that is a no-op unless `import.meta.env.DEV` or an explicit flag; delete the emoji logs outright, keep real failures on `console.error`.
+
+**Verify**: no `console.log` in `src` except the helper; a sign-in leaves no identifier in the console.","Low","Code health,Privacy"
+"Delete unreferenced UI modules and dead files","**What**: 23 modules under `src/components/ui/` are never imported, plus two dead files.
+
+**Where** — unreferenced: `accordion, alert, aspect-ratio, avatar, breadcrumb, calendar, carousel, chart, context-menu, dropdown-menu, field, form, hover-card, input-otp, menubar, navigation-menu, pagination, radio-group, resizable, sheet, sidebar, slider, toggle`. Dead files: `src/App.css` (Vite boilerplate, `#root { max-width: 1280px; padding: 2rem }`, imported nowhere) and `src/components/edges/DeleteButtonEdge.tsx` (unused, logs on every render).
+
+**Why it matters**: a reader cannot tell which of the 47 UI primitives is live; the dead dependencies behind them (`recharts`, `embla-carousel-react`, `react-day-picker`, `input-otp`, `react-resizable-panels`, `react-hook-form`, `@hookform/resolvers`, the unused `@radix-ui/*` packages) stay in `package.json` and in the review surface for every dependency bump. `drawer.tsx` and `vaul` were already removed in `4659ed4` — this finishes that job.
+
+**Fix**: delete the modules and the imports they pull, then `pnpm remove` the now-unused packages. Keep anything the design system genuinely intends to use by importing it somewhere real.
+
+**Verify**: `pnpm build`, `pnpm test`, `pnpm lint` clean; `pnpm why <pkg>` empty for each removed dependency.","Low","Code health"
+"Add a main landmark and a skip link","**What**: The app shell has a `<header>` (`WorkspaceHeader`) and content, but no `<main>` and no skip link; the landing page has a `<footer>` and `aria-label`ed sections but also no `<main>`.
+
+**Where**: `src/components/ComponentLibraryPlanner.tsx` (the `relative flex flex-1 min-h-0` content wrapper below the header), `src/pages/Landing.tsx:31–72`, `src/pages/Auth.tsx:95`.
+
+**Why it matters**: WCAG 1.3.1 / 2.4.1. A screen reader user with the dock, minimap, legend, header controls and 8 toolbar buttons has no way to jump to the diagram.
+
+**Fix**: wrap the workspace body in `<main id=""main"">`; add a visually-hidden ""Skip to canvas"" link as the first focusable element in the shell and on the landing.
+
+**Verify**: landmark list in VoiceOver/NVDA rotor; Tab once from page load reveals the skip link.","Low","Accessibility"
+"Trim the glass, hover-scale and nested-card tells","**What**: Three styling habits that DESIGN.md's own rules argue against.
+
+**Where**
+- Glass: `src/components/NodeDock.tsx:518` (`bg-background/90 backdrop-blur-md`), `src/components/WorkspaceHeader.tsx:116` (`bg-canvas/95 backdrop-blur`), `ComponentLibraryPlanner.tsx:1628` (`bg-background/80 backdrop-blur-xs`). DESIGN.md forbids glass panels on the marketing world; the app uses blur ""purposefully"" but it is doing decorative work under a floating dock whose shadow already separates it.
+- Hover scale: `src/components/VersionHistory.tsx:87` (`hover:scale-105` on a scrollable list row — the hit target moves under the cursor). `GridView.tsx:280` (`hover:scale-105` on a radial-menu option) is more defensible.
+- Nested card: `src/components/PropertiesPanel.tsx:425` — a `Card` containing a bordered `CardContent` inside another `Card`.
+
+**Why it matters**: precision over decoration is the stated brand. Each of these adds depth where a hairline would read cleaner, and the hover scale actively hurts usability in a list.
+
+**Fix**: drop the blur (or keep one, on the dock only, with an explicit note); replace the version-row scale with a border/background change; flatten the properties panel to one surface with dividers.
+
+**Verify**: visual pass in both themes; no residual `backdrop-blur` outside the dock.","Low","Design"
+"Drop unused font weights from the build","**What**: 14 font faces are imported; at least three weights are never referenced.
+
+**Where**: `src/main.tsx:7–20` — Inter 400/500/600/700/800/900, Unbounded 400/500/600/700, DM Mono 300/400/500, Boldonse 400. No `font-black`/`font-extrabold` usage exists; heading weights top out at `font-semibold` (600); DM Mono is only used at 400/500.
+
+**Why it matters**: browsers only fetch faces that render, so runtime cost is small — but ~80 kB of `inter-800`/`inter-900`/`dm-mono-300` still ships in `dist/` and in every deployment artifact, and the `@font-face` set is the first thing a reader checks to learn the type system.
+
+**Fix**: trim to the weights in use (Inter 400/500/600/700, Unbounded 400/600, DM Mono 400/500, Boldonse 400) and note the allowed set in DESIGN.md's Typography section.
+
+**Verify**: `dist/assets/*.woff2` shrinks; no glyph synthesised (false-bold) in headings.","Low","Performance,Code health"

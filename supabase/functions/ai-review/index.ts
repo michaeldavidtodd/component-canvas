@@ -10,8 +10,8 @@
  * and streams the response back unchanged.
  */
 import { bearerToken, parseUser, userEndpoint } from "../_shared/auth.ts";
-import { ADVISOR_BUDGET_USD, estimatePromptTokens, requestCostUsd } from "../_shared/advisorCost.ts";
-import { ADVISOR_MODEL, MAX_COMPLETION_TOKENS, buildChatRequest, validateReviewRequest, type ReviewRequest } from "../_shared/aiReview.ts";
+import { ADVISOR_REQUESTS_PER_DAY } from "../_shared/advisorBudget.ts";
+import { ADVISOR_FALLBACK_MODEL, ADVISOR_MODEL, buildChatRequest, validateReviewRequest } from "../_shared/aiReview.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
@@ -58,8 +58,8 @@ const SIGN_IN_REQUIRED: Caller = { kind: "refusal", status: 401, error: "Sign in
 /** What the budget check said about a request. */
 type Charge = { kind: "charged" } | { kind: "refusal"; status: number; error: string };
 
-/** What a caller sees when the allowance is gone. */
-const BUDGET_SPENT = `Your advisor allowance is used up. Each account includes $${ADVISOR_BUDGET_USD} of advisor usage.`;
+/** What a caller sees when the day's questions are gone. */
+const BUDGET_SPENT = `You've used today's ${ADVISOR_REQUESTS_PER_DAY} advisor questions. They reset at midnight UTC.`;
 
 /**
  * Who is behind the Authorization header.
@@ -102,33 +102,24 @@ const caller = async (authorization: string | null): Promise<Caller> => {
 };
 
 /**
- * Charge one request against the caller's advisor budget.
+ * Charge one question against the caller's daily allowance.
  *
- * The charge is the request's ceiling — the input estimate plus the whole
- * completion allowance — rather than its final cost. The proxy streams and never
- * sees the provider's token count, and charging afterwards would let a caller
- * stop each response just before completion and spend for free. At this model's
- * price the ceiling is a few cents, so it tracks the real cost closely.
+ * Counting requests rather than money is the point of the free tier: the key holds
+ * no balance, so what one account can take is a share of the day's free requests.
+ * A refused charge records nothing.
  */
-const chargeAdvisor = async (userId: string, request: ReviewRequest): Promise<Charge> => {
+const chargeAdvisor = async (userId: string): Promise<Charge> => {
 	const baseUrl = projectUrl();
 	const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 	if (!baseUrl || !serviceKey) {
 		return { kind: "refusal", status: 500, error: "The advisor function has no SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY" };
 	}
 
-	const charge = {
-		p_user: userId,
-		p_model: ADVISOR_MODEL,
-		p_prompt_tokens: estimatePromptTokens(request),
-		p_completion_tokens: MAX_COMPLETION_TOKENS,
-		p_cost: requestCostUsd(request, MAX_COMPLETION_TOKENS),
-		p_limit: ADVISOR_BUDGET_USD,
-	};
+	const charge = { p_user: userId, p_model: ADVISOR_MODEL, p_limit: ADVISOR_REQUESTS_PER_DAY };
 
 	let response: Response;
 	try {
-		response = await fetch(`${baseUrl.replace(/\/+$/, "")}/rest/v1/rpc/ai_advisor_charge`, {
+		response = await fetch(`${baseUrl.replace(/\/+$/, "")}/rest/v1/rpc/ai_advisor_charge_request`, {
 			method: "POST",
 			headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" },
 			body: JSON.stringify(charge),
@@ -143,7 +134,7 @@ const chargeAdvisor = async (userId: string, request: ReviewRequest): Promise<Ch
 		return { kind: "refusal", status: 502, error: "The usage service could not answer" };
 	}
 	// A refused charge records nothing, so a request that never ran costs nothing.
-	if (rows[0].allowed !== true) return { kind: "refusal", status: 402, error: BUDGET_SPENT };
+	if (rows[0].allowed !== true) return { kind: "refusal", status: 429, error: BUDGET_SPENT };
 	return { kind: "charged" };
 };
 
@@ -184,40 +175,54 @@ Deno.serve(async (request) => {
 
 		// Charge before spending. The caller's allowance is the only thing standing
 		// between a script and the shared OpenRouter key.
-		const charged = await chargeAdvisor(identified.userId, accepted.request);
+		const charged = await chargeAdvisor(identified.userId);
 		if (charged.kind === "refusal") {
 			return json({ error: charged.error }, charged.status, origin);
 		}
 
 		const chatRequest = buildChatRequest(accepted.request);
 
-		let upstream: Response;
-		try {
-			upstream = await fetch(OPENROUTER_URL, {
+		/** One attempt against a named model, on the same abort signal. */
+		const ask = (model: string) =>
+			fetch(OPENROUTER_URL, {
 				method: "POST",
 				headers: {
 					Authorization: `Bearer ${apiKey}`,
 					"Content-Type": "application/json",
 					"X-Title": "Design System Planner",
 				},
-				body: JSON.stringify(chatRequest),
+				body: JSON.stringify({ ...chatRequest, model }),
 				// Propagate the client's disconnect so stopping the response also stops
 				// generation, rather than paying for tokens nobody reads.
 				signal: request.signal,
 			});
+
+		let upstream: Response;
+		try {
+			upstream = await ask(chatRequest.model);
+			// A free provider failing is routine, so one fallback model gets a try
+			// before the caller is told the advisor is down.
+			if (upstream.status >= 500) {
+				console.error("advisor primary failed, falling back", upstream.status);
+				upstream = await ask(ADVISOR_FALLBACK_MODEL);
+			}
 		} catch (error) {
 			// The caller gets nothing about our account; the log keeps the detail.
 			console.error("advisor upstream unreachable", error);
-			return json({ error: "The advisor is unavailable. Try again." }, 502, origin);
+			try {
+				upstream = await ask(ADVISOR_FALLBACK_MODEL);
+			} catch (fallbackError) {
+				console.error("advisor fallback unreachable", fallbackError);
+				return json({ error: "The advisor is unavailable. Try again." }, 502, origin);
+			}
 		}
 
 		if (!upstream.ok) {
 			const detail = await upstream.text();
 			console.error("advisor upstream rejected the request", upstream.status, detail);
-			// The one upstream failure a person can act on: ZDR leaves no provider for
-			// the model. Everything else is our problem, not theirs.
-			if (/no allowed providers|no provider|zero data retention|zdr/i.test(detail)) {
-				return json({ error: `No zero-data-retention provider is available for ${chatRequest.model}.` }, 502, origin);
+			// A full free tier is a fact the caller can act on by waiting.
+			if (upstream.status === 429) {
+				return json({ error: "The advisor is busy right now. Try again in a minute." }, 429, origin);
 			}
 			return json({ error: "The advisor provider rejected the request. Try again." }, 502, origin);
 		}
