@@ -1,6 +1,8 @@
 import { useInViewOnce } from './useInViewOnce';
 
-/* Why map first: four outcomes, each with a small live diagram fragment. */
+/* Why map first: three outcomes, each with a small live diagram fragment. The
+   advisor moved to its own section, where the three capabilities that work on
+   the map are drawn together. */
 
 function GlyphSystem({ on }: { on: boolean }) {
 	return (
@@ -82,24 +84,6 @@ function GlyphStructure({ on }: { on: boolean }) {
 	);
 }
 
-function GlyphAdvisor({ on }: { on: boolean }) {
-	return (
-		<svg className="lp-glyph border" viewBox="0 0 230 140" data-on={on} aria-hidden="true">
-			<g className="g-node">
-				<rect x="60" y="46" width="110" height="48" rx="9" fill="#1E293B" stroke="#2A3750" />
-				<rect x="68" y="65" width="10" height="10" rx="3" fill="#8D5CFF" />
-				<rect x="84" y="60" width="64" height="4" rx="2" fill="#3A4666" />
-				<rect x="84" y="70" width="46" height="4" rx="2" fill="#2A3554" />
-				<rect x="84" y="80" width="54" height="4" rx="2" fill="#2A3554" />
-			</g>
-			<rect className="g-scan" x="64" y="46" width="3" height="48" rx="1.5" fill="#66FFFF" />
-			<g className="g-spark" transform="translate(186, 34)">
-				<path d="M0 -11 C 1.2 -3.5 3.5 -1.2 11 0 C 3.5 1.2 1.2 3.5 0 11 C -1.2 3.5 -3.5 1.2 -11 0 C -3.5 -1.2 -1.2 -3.5 0 -11 Z" fill="#66FFFF" />
-			</g>
-		</svg>
-	);
-}
-
 const ROWS = [
 	{
 		h: 'See the whole system at once.',
@@ -115,11 +99,6 @@ const ROWS = [
 		h: "Speak Figma's structure.",
 		p: 'Main → variant, literal → alias → usage: the map mirrors the model you already build in, so the plan replicates into Figma or code without translation.',
 		Glyph: GlyphStructure,
-	},
-	{
-		h: 'A second pair of eyes.',
-		p: 'Cmd+K calls the design-system advisor for an on-demand architecture review of the map — naming what a tired team stopped seeing.',
-		Glyph: GlyphAdvisor,
 	},
 ];
 

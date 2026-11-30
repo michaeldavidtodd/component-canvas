@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Ref } from 'react';
-import { ArrowLeft, ArrowRight, ExternalLink, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { COMPONENT_TYPES } from '@/lib/componentTypes';
@@ -217,18 +217,6 @@ export const OnboardingPanel = ({ step, index, total, style, className, ref, onN
           <p className="mt-3 rounded-lg bg-muted px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
             {step.hint}
           </p>
-        ) : null}
-
-        {step.link ? (
-          <a
-            href={step.link.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-3 inline-flex items-center gap-1.5 text-sm text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
-          >
-            {step.link.label}
-            <ExternalLink className="size-3.5" aria-hidden="true" />
-          </a>
         ) : null}
 
         <div className="mt-4 flex items-center justify-between gap-2">

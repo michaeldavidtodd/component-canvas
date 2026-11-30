@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { Hero } from '@/components/landing/Hero';
 import { Chapters } from '@/components/landing/Chapters';
+import { Checks } from '@/components/landing/Checks';
 import { Benefits } from '@/components/landing/Benefits';
 import { Closing } from '@/components/landing/Closing';
 import '@/components/landing/landing.css';
@@ -47,6 +48,7 @@ const Landing = () => {
 			</section>
 
 			<Chapters />
+			<Checks />
 			<Benefits />
 			<Closing signedIn={signedIn} onGuest={handleGuest} />
 

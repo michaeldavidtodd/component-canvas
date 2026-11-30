@@ -36,7 +36,7 @@ Used in design-system planning and audit workflows alongside Figma and code: map
 - Auth: email/password sign-up and sign-in, plus an anonymous guest mode that does not save. **Sign-up is open and free.**
 - Sharing: read-only share links (`/share/:token`).
 - AI advisor (Cmd+K) requires sign-in.
-- CSS token import is a plan (`docs/css-token-import-plan.md`), not shipped; do not claim it.
+- CSS token import is **shipped**: paste custom properties or upload the file, review the parsed table (type, scope, light/dark value), then commit it as one undoable step. A Tailwind v4 theme is detected and merged. `docs/css-token-import-plan.md` is historical — it was written against the old token model; `src/lib/importCssTokens.ts` is the current one.
 
 ## Brand Commitments
 

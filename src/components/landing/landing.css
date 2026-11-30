@@ -1055,6 +1055,72 @@
 	margin: 0 -6px;
 }
 
+/* ---------- checks: import, audit, advisor ----------
+   The ledger's drawing language, mirrored: the glyph holds the left column and
+   the copy sits in one measure, so three capability rows read as a spec strip
+   rather than a second list of benefits. */
+
+.lp-checks {
+	border-top: 1px solid var(--lp-line);
+	padding: 15vh 24px 13vh;
+}
+
+.lp-checks-inner {
+	max-width: 1160px;
+	margin: 0 auto;
+}
+
+.lp-checks-head {
+	max-width: 640px;
+	margin-bottom: 9vh;
+}
+
+.lp-checks-head p {
+	margin-top: 20px;
+	font-size: 17px;
+	line-height: 1.6;
+	color: var(--lp-dim);
+}
+
+.lp-check {
+	display: grid;
+	grid-template-columns: 230px minmax(0, 1fr);
+	gap: 40px;
+	align-items: center;
+	padding: 42px 0;
+	border-top: 1px solid var(--lp-line);
+}
+
+.lp-check:last-child {
+	border-bottom: 1px solid var(--lp-line);
+}
+
+.lp-check .lp-glyph {
+	justify-self: start;
+}
+
+.lp-check-index {
+	display: block;
+	margin-bottom: 12px;
+	color: var(--lp-dim);
+}
+
+.lp-check h3 {
+	font-family: Boldonse, Inter, system-ui, sans-serif;
+	font-weight: 400;
+	font-size: clamp(21px, 2vw, 28px);
+	line-height: 1.55;
+	letter-spacing: -0.01em;
+}
+
+.lp-check p {
+	margin-top: 14px;
+	max-width: 54ch;
+	font-size: 16px;
+	line-height: 1.6;
+	color: var(--lp-dim);
+}
+
 /* ---------- responsive ---------- */
 
 @media (max-width: 1180px) {
@@ -1067,6 +1133,10 @@
 	}
 	.lp-glyph {
 		width: 200px;
+	}
+	.lp-check {
+		grid-template-columns: 200px minmax(0, 1fr);
+		gap: 28px;
 	}
 }
 
@@ -1082,6 +1152,15 @@
 	}
 	.lp-glyph {
 		justify-self: start;
+	}
+	.lp-check {
+		grid-template-columns: 1fr;
+		gap: 26px;
+	}
+	/* Stacked, the drawing follows the copy — the same reading order as the
+	   ledger above it. */
+	.lp-check .lp-glyph {
+		order: 2;
 	}
 }
 
@@ -1171,6 +1250,7 @@
 		min-height: 48px;
 	}
 	.lp-ledger,
+	.lp-checks,
 	.lp-statement,
 	.lp-close {
 		padding-left: 22px;

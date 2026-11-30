@@ -13,7 +13,7 @@ const CHAPTERS = [
 	},
 	{
 		h: 'Trace every token to its usage.',
-		p: 'Follow a value from the swatch that defines it through the alias that names it. Dead ends and broken chains read as gaps in the map — not surprises in production.',
+		p: 'Follow a value from the swatch that defines it, through the alias that names it, to the place it lands. The palette view holds the ramps underneath — one hue per row, one shade per column, one color token per cell — and a new plan opens with Tailwind’s 26 hues at 11 shades already in place. Edit a shade and every token that resolves to it moves. Dead ends and broken chains read as gaps in the map, not surprises in production.',
 		Stage: TokensStage,
 	},
 	{
@@ -45,7 +45,7 @@ export function Chapters() {
 		<section className="lp-chapters" aria-label="How it works">
 			<div className="lp-chapters-head">
 				<h2 className="lp-h2">How the map works</h2>
-				<p>Four views of the same system. Scroll — each one assembles as it arrives.</p>
+				<p>Every way into the same system. Scroll — each one assembles as it arrives.</p>
 			</div>
 			<div className="lp-chapters-grid">
 				{CHAPTERS.map((c) => (

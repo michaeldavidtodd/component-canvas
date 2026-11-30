@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useReactFlow, useStore } from "@xyflow/react";
 import type { User as AuthUser } from "@supabase/supabase-js";
-import { Copy, Plus, LayoutGrid, Sparkles, ToggleLeft, ToggleRight, Save, History, Share, Check, ExternalLink, Edit2, User, LogIn, LogOut, FolderOpen, HelpCircle, EyeOff, Table2, Workflow, Lock, Unlock, ChevronLeft, ChevronRight, X, FileUp, Palette, Settings } from "lucide-react";
+import { MessageCircleQuestion, Copy, Plus, LayoutGrid, Sparkles, ToggleLeft, ToggleRight, Save, History, Share, Check, ExternalLink, Edit2, User, LogIn, LogOut, FolderOpen, HelpCircle, EyeOff, Table2, Workflow, Lock, Unlock, ChevronLeft, ChevronRight, X, FileUp, Palette, Settings } from "lucide-react";
 import { ComponentType } from "@/types/component";
 import type { ViewMode } from "@/types/view";
 import { COMPONENT_TYPES } from "@/lib/componentTypes";
@@ -75,6 +75,14 @@ const DockRow = ({ icon, title, description, badge, badgeVariant = "outline", ti
 		</button>
 	);
 };
+
+const REPOSITORY_URL = "https://github.com/michaeldavidtodd/fig-node-planner";
+
+/**
+ * Support lives in the dock rather than in the first-run tour: a bug report is
+ * somewhere you go back to, not a step you read once at the start.
+ */
+const SupportRow = () => <DockRow icon={<MessageCircleQuestion className="size-4" />} title="Support & feedback" description="Report a bug or request a feature" onClick={() => void openExternal(REPOSITORY_URL)} />;
 
 interface DockButtonProps {
 	icon: ReactNode;
@@ -467,6 +475,7 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 						<DockRow icon={<User className="size-4" />} title="Guest mode" description="Changes aren't saved" />
 						<DockRow icon={<LogIn className="size-4" />} title="Sign in" description="Save and share your projects" tileClassName="bg-primary text-primary-foreground" onClick={onNavigateToAuth} />
 						<DockRow icon={<HelpCircle className="size-4" />} title="Tutorial" description="Replay the onboarding tour" onClick={onResetOnboarding} />
+						<SupportRow />
 					</div>
 				);
 			}
@@ -487,6 +496,7 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 
 					<DockRow icon={<LogOut className="size-4" />} title={isSigningOut ? "Signing out…" : "Sign out"} onClick={handleSignOut} disabled={isSigningOut} />
 					<DockRow icon={<HelpCircle className="size-4" />} title="Tutorial" description="Replay the onboarding tour" onClick={onResetOnboarding} />
+					<SupportRow />
 
 					<div className="space-y-1 rounded-xl p-2">
 						{/*<span className="text-xs font-medium text-muted-foreground">Theme</span>*/}
@@ -556,6 +566,7 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 								}}
 							/>
 							<DockButton
+								onboardingTarget="view-palettes"
 								icon={<Palette className="size-4" />}
 								label="Palettes"
 								description="Color palettes: one hue per row, one shade per column"

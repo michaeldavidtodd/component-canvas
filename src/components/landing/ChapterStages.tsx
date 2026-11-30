@@ -409,7 +409,7 @@ export function TokensStage() {
 	return (
 		<Stage
 			label="Token trace"
-			description="The brand, primary, foreground and background tokens on the canvas beside the palette cells they resolve to"
+			description="The alias chain on the canvas beside the palette view: one hue per row, one shade per column, one token per cell"
 			className="lp-stage-split"
 		>
 			<div className="lp-stage-half">

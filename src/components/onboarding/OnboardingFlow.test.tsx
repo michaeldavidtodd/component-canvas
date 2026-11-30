@@ -22,27 +22,71 @@ const renderPanel = (steps: OnboardingStep[], index: number): string =>
 const ids = (steps: OnboardingStep[]) => steps.map((step) => step.id);
 
 describe("buildOnboardingSteps", () => {
-	it("teaches the model, then the dock, for a signed-in session on a desktop", () => {
+	it("teaches the model, then what the app does with it, for a signed-in desktop", () => {
 		expect(ids(buildOnboardingSteps({ isAnonymous: false, isMobile: false }))).toEqual([
 			"plan",
 			"tokens",
 			"views",
+			"palettes",
+			"health",
+			"advisor",
+			"import",
 			"layout",
 			"project",
-			"feedback",
 		]);
 	});
 
-	it("warns a guest that nothing is saved before the feature steps", () => {
+	it("warns a guest that nothing is saved before the capability steps", () => {
 		expect(ids(buildOnboardingSteps({ isAnonymous: true, isMobile: false }))).toEqual([
 			"plan",
 			"guest",
 			"tokens",
 			"views",
+			"palettes",
+			"health",
+			"advisor",
+			"import",
 			"layout",
-			"project",
-			"feedback",
 		]);
+	});
+
+	it("leaves the Project menu out for a guest, who has none", () => {
+		const guest = buildOnboardingSteps({ isAnonymous: true, isMobile: false });
+
+		expect(ids(guest)).not.toContain("project");
+		expect(guest.at(-1)?.id).toBe("layout");
+	});
+
+	it("ends on the product rather than on a feedback form", () => {
+		const last = buildOnboardingSteps({ isAnonymous: false, isMobile: false }).at(-1);
+
+		expect(last?.id).toBe("project");
+		expect(ids(buildOnboardingSteps({ isAnonymous: false, isMobile: false }))).not.toContain("feedback");
+	});
+
+	it("says the Tailwind ramp ships with the project", () => {
+		const palettes = buildOnboardingSteps({ isAnonymous: false, isMobile: false }).find((step) => step.id === "palettes");
+
+		expect(palettes?.description).toContain("Tailwind");
+		expect(palettes?.description).toContain("26 hues at 11 shades");
+	});
+
+	it("says the advisor needs an account rather than walking a guest to a locked door", () => {
+		const advisorHint = (isAnonymous: boolean) =>
+			buildOnboardingSteps({ isAnonymous, isMobile: false }).find((step) => step.id === "advisor")?.hint;
+
+		expect(advisorHint(false)).toBe("Advisor ⌘K");
+		expect(advisorHint(true)).toContain("sign in");
+	});
+
+	it("points the audit, the import, and the advisor at their own controls", () => {
+		const steps = buildOnboardingSteps({ isAnonymous: false, isMobile: false });
+		const ring = (id: string) => steps.find((step) => step.id === id)?.target?.ring;
+
+		expect(ring("health")).toBe('[data-onboarding-target="token-health"]');
+		expect(ring("advisor")).toBe('[data-onboarding-target="advisor"]');
+		expect(ring("palettes")).toBe('[data-onboarding-target="view-palettes"]');
+		expect(ring("import")).toBe('[data-onboarding-target="dock-group-import"]');
 	});
 
 	it("never points a phone at the dock, the panels, or the view switch", () => {
@@ -97,11 +141,10 @@ describe("OnboardingPanel", () => {
 	});
 
 	it("states each fact once, without exclamations", () => {
-		for (const [index, step] of desktop.entries()) {
+		for (const [index] of desktop.entries()) {
 			const html = renderPanel(desktop, index);
 
 			expect(html).not.toContain("!");
-			if (step.link) expect(html.split(step.link.label)).toHaveLength(2);
 		}
 	});
 });

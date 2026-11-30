@@ -188,10 +188,10 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 									<Button variant="outline" size="icon" className="size-8" onClick={onShowHistory} aria-label="Version history">
 										<History className="size-3.5" />
 									</Button>
-									<Button variant="outline" size="icon" className="size-8" onClick={onToggleTokenHealth} aria-label="Token health" aria-pressed={showTokenHealth} title="Token health">
+									<Button variant="outline" size="icon" className="size-8" onClick={onToggleTokenHealth} aria-label="Token health" aria-pressed={showTokenHealth} title="Token health" data-onboarding-target="token-health">
 										<Activity className="size-3.5" />
 									</Button>
-									<Button variant="outline" size="icon" className="size-8" onClick={onOpenAiReview} aria-label="Ask the advisor" title="Ask the advisor (⌘K)">
+									<Button variant="outline" size="icon" className="size-8" onClick={onOpenAiReview} aria-label="Ask the advisor" title="Ask the advisor (⌘K)" data-onboarding-target="advisor">
 										<Sparkles className="size-3.5" />
 									</Button>
 								</div>

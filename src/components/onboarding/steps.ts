@@ -28,7 +28,6 @@ export interface OnboardingStep {
   legend?: boolean;
   /** A menu path, set in the mono register. */
   hint?: string;
-  link?: { href: string; label: string };
   /** `null` centres the panel over a full scrim: nothing on screen to point at. */
   target: SpotlightTarget | null;
 }
@@ -37,8 +36,6 @@ export interface OnboardingContext {
   isAnonymous: boolean;
   isMobile: boolean;
 }
-
-const REPOSITORY = 'https://github.com/michaeldavidtodd/fig-node-planner';
 
 /**
  * Node cards carry `data-component-type`, so a step can frame every node of a
@@ -71,8 +68,45 @@ const viewsStep: OnboardingStep = {
   id: 'views',
   title: 'One plan, three views',
   description:
-    'Canvas is for building. The structured map reads the same plan as a hierarchy grid — columns are levels, rows are leaves. Palettes holds the colour ramps your tokens point at.',
+    'Canvas is for building. The structured map reads the same plan as a hierarchy grid — columns are levels, rows are leaves.',
   target: { ring: '[data-onboarding-target="view-toggles"]' },
+};
+
+const palettesStep: OnboardingStep = {
+  id: 'palettes',
+  title: 'Every shade is a token',
+  description:
+    "One hue per row, one shade per column, one color token per cell — Tailwind's 26 hues at 11 shades (50–950) are already there in a new project. A swatch edits like any other token, and removing a hue or a shade takes its tokens with it.",
+  hint: 'Palettes view',
+  target: { ring: '[data-onboarding-target="view-palettes"]' },
+};
+
+const healthStep: OnboardingStep = {
+  id: 'health',
+  title: 'The plan audits itself',
+  description:
+    'Token health lists invalid values, dangling theme entries, aliases sitting on a branch segment, and color roles bound straight to a literal. Pick a finding and the canvas points at the node it came from.',
+  hint: 'Token health',
+  target: { ring: '[data-onboarding-target="token-health"]' },
+};
+
+/** The advisor needs an account, so a guest is told that instead of being walked to a locked door. */
+const advisorStep = (isAnonymous: boolean): OnboardingStep => ({
+  id: 'advisor',
+  title: 'A second opinion, on request',
+  description:
+    'The advisor reads a whitelisted projection of the plan and proposes fixes, each one checked against the live document before it can be applied.',
+  hint: isAnonymous ? 'Advisor ⌘K · sign in to use' : 'Advisor ⌘K',
+  target: { ring: '[data-onboarding-target="advisor"]' },
+});
+
+const importStep: OnboardingStep = {
+  id: 'import',
+  title: 'Bring a stylesheet in',
+  description:
+    'Paste custom properties, or upload the file, and each one becomes a typed token with its scope for light and dark. The parsed table is a preview — nothing lands until you accept it.',
+  hint: 'Import → CSS',
+  target: { ring: '[data-onboarding-target="dock-group-import"]', mask: DOCK },
 };
 
 const layoutStep: OnboardingStep = {
@@ -91,15 +125,6 @@ const projectStep: OnboardingStep = {
     'Every change is versioned. History browses and restores any version; Invite your team for a review with a read-only share link.',
   hint: 'Project → History, Share',
   target: { ring: '[data-onboarding-target="dock-group-project"]', mask: DOCK },
-};
-
-const feedbackStep: OnboardingStep = {
-  id: 'feedback',
-  title: 'Support and feedback',
-  description:
-    'Bugs, feature requests, and contributions all go through the repository. The tour can be replayed from the Account menu or from Settings.',
-  link: { href: REPOSITORY, label: 'Open the repository' },
-  target: null,
 };
 
 /** Guests start on an unsaved demo project, so they learn that before they invest in it. */
@@ -137,8 +162,13 @@ export const buildOnboardingSteps = ({ isAnonymous, isMobile }: OnboardingContex
     ...(isAnonymous ? [guestStep(false)] : []),
     tokensStep,
     viewsStep,
+    palettesStep,
+    healthStep,
+    advisorStep(isAnonymous),
+    importStep,
     layoutStep,
-    projectStep,
-    feedbackStep,
+    // The Project menu holds auto-save and share links and is only rendered for
+    // a signed-in session: a guest has no group to point at and no work to save.
+    ...(isAnonymous ? [] : [projectStep]),
   ];
 };
