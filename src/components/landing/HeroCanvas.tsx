@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { BaseEdge, Background, getBezierPath, getViewportForBounds, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow, useStore, type Edge, type EdgeProps, type Node } from '@xyflow/react';
+import { BaseEdge, Background, getBezierPath, ReactFlow, ReactFlowProvider, useNodesState, useReactFlow, useStore, type Edge, type EdgeProps, type Node } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
 import { ComponentNode } from '@/components/nodes/ComponentNode';
-import { MIN_ZOOM } from '@/lib/canvas';
 import { hidePaletteNodes } from '@/lib/colorPalettes';
 import { areTreeNodesMeasured, getLayoutedDocument } from '@/lib/graphLayout';
+import { getHeroViewport } from '@/lib/heroFit';
 import { createStarterDocument } from '@/lib/initial-elements';
 import type { ComponentNodeData } from '@/types/component';
 
@@ -91,39 +91,10 @@ const HeroEdge = (props: EdgeProps) => {
 const EDGE_TYPES = { default: HeroEdge };
 
 /**
- * Where the plan is composed inside the canvas, as a fraction of it. The wide
- * hero keeps its left third for the copy, so the plan is framed in the space to
- * the right of it rather than under the headline; in portrait the block has no
- * copy beside it, so the plan may use all of it.
- *
- * The breakpoint matches the hero's CSS: below it the canvas stops being a
- * full-bleed background and becomes an in-flow block under the copy.
- */
-const WIDE_AREA_MIN_WIDTH = 1150;
-const WIDE_AREA = { left: 0.4, right: 0.97, top: 0.1, bottom: 0.9 };
-const PORTRAIT_AREA = { left: 0.04, right: 0.96, top: 0.04, bottom: 0.96 };
-/**
- * A whole-plan fit in portrait lands near 0.3, where a card is a smudge. The
- * floor keeps the cards at a size a phone can read; where the plan is then
- * wider than the block it runs past the right edge instead, which is what a
- * canvas does.
- */
-const PORTRAIT_MIN_ZOOM = 0.5;
-/**
- * The hero renders the plan smaller than 1:1 — it is a backdrop beside the copy,
- * not a second copy of the app — so the fit is capped below 1 even where the plan
- * would fit at native size. Doubling the band's margin alone cannot shrink it: the
- * cap pins the zoom.
- */
-const MAX_FIT_ZOOM = 0.75;
-const AREA_PADDING = 0.03;
-/** The margin the plan keeps from the portrait block's left edge when it crops. */
-const PORTRAIT_GUTTER = 16;
-
-/**
  * Frames the plan in its area of the canvas. The copy's width is a layout fact,
- * not a document fact, so the fit is composed here instead of leaving the plan
- * centred under the headline; it re-frames whenever the canvas changes size.
+ * not a document fact, so the fit is composed instead of leaving the plan centred
+ * under the headline; it re-frames whenever the canvas changes size. The framing
+ * itself — where the plan sits and how large it may be — is in heroFit.
  */
 const FitToPlan = () => {
 	const { setViewport, getNodesBounds } = useReactFlow();
@@ -137,18 +108,7 @@ const FitToPlan = () => {
 		const visible = nodes.filter((node) => !node.hidden);
 		if (visible.length === 0) return;
 
-		const wide = width >= WIDE_AREA_MIN_WIDTH;
-		const area = wide ? WIDE_AREA : PORTRAIT_AREA;
-		const areaWidth = width * (area.right - area.left);
-		const areaHeight = height * (area.bottom - area.top);
-		const bounds = getNodesBounds(visible);
-		const { x, y, zoom } = getViewportForBounds(bounds, areaWidth, areaHeight, wide ? MIN_ZOOM : PORTRAIT_MIN_ZOOM, MAX_FIT_ZOOM, AREA_PADDING);
-		// A portrait plan that fits is centred. One that does not keeps its left edge
-		// put and crops on the right, so the block reads as the same canvas scrolled
-		// to its start rather than as a card sliced in half on both sides.
-		const fits = bounds.width * zoom <= areaWidth - PORTRAIT_GUTTER * 2;
-		const offsetX = wide || fits ? x : PORTRAIT_GUTTER - bounds.x * zoom;
-		setViewport({ x: offsetX + width * area.left, y: y + height * area.top, zoom });
+		setViewport(getHeroViewport(getNodesBounds(visible), width, height));
 	}, [setViewport, getNodesBounds, nodes, nodesInitialized, width, height]);
 
 	return null;

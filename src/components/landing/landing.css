@@ -131,16 +131,18 @@
 /* ---------- hero ---------- */
 
 .lp-hero {
+	overflow: hidden;
+	position: relative;
+}
+.lp-hero-content  {
 	position: relative;
 	min-height: 100svh;
-	overflow: hidden;
 	/* Ultra-wide cap: past ~1600px the copy at the left and the plan framed in the
 	   right band drift far apart. Centring the hero keeps both inside a comfortable
 	   band, with the page ground showing as a seamless margin either side. */
 	max-width: 1600px;
 	margin: 0 auto;
 }
-
 /* The app's own canvas, mounted behind the copy and composed so the plan sits
    right of the headline (see HeroCanvas). It never takes a pointer, so scrolling
    and the links above it behave as usual. */
@@ -1081,30 +1083,38 @@
 }
 
 @media (max-width: 1150px) {
-	.lp-hero {
+	.lp-hero-content {
 		display: flex;
 		flex-direction: column;
-		min-height: 100svh;
+		min-height: auto;
 	}
 	/* Portrait has no room to sit the canvas behind the copy, so the plane becomes
 	   an in-flow block after it. It is framed at a readable zoom, which leaves the
 	   plan running off its right side; that edge fades, so the block reads as a
-	   view of a larger canvas rather than a picture with its corners cut off. */
+	   view of a larger canvas rather than a picture with its corners cut off.
+
+	   The band's height is the plan's as much as the viewport's: at 42svh a short
+	   window leaves a band the plan no longer fits, and the framing would have to
+	   shrink it to keep a margin. The floor is the plan at the zoom the framing
+	   keeps it at, plus the margin on either side — see src/lib/heroFit.ts. */
 	.lp-hero-canvas {
 		position: static;
 		flex: none;
 		width: 100%;
-		height: clamp(260px, 42svh, 440px);
+		height: clamp(380px, 42svh, 440px);
 		margin-top: 24px;
 		/* Fade the right and the block's top and bottom into the page: the plan
-		   continues past the right edge, and the canvas band has no box. */
+		   continues past the right edge, and the canvas band has no box. The vertical
+		   fade ends where the framing stops, so a card's top edge sits clear of it and
+		   the band shows a margin. 16px is PORTRAIT_MARGIN in src/lib/heroFit.ts. */
+		--lp-hero-margin: 16px;
 		-webkit-mask-image:
 			linear-gradient(90deg, #000 0%, #000 82%, transparent 100%),
-			linear-gradient(180deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+			linear-gradient(180deg, transparent 0, #000 var(--lp-hero-margin), #000 calc(100% - var(--lp-hero-margin)), transparent 100%);
 		-webkit-mask-composite: source-in;
 		mask-image:
 			linear-gradient(90deg, #000 0%, #000 82%, transparent 100%),
-			linear-gradient(180deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+			linear-gradient(180deg, transparent 0, #000 var(--lp-hero-margin), #000 calc(100% - var(--lp-hero-margin)), transparent 100%);
 		mask-composite: intersect;
 	}
 	.lp-hero-copy {
@@ -1112,6 +1122,7 @@
 		transform: none;
 		max-width: none;
 		padding: 76px 40px 0;
+		margin-bottom: 2rem;
 	}
 	.lp-dock {
 		position: static;
