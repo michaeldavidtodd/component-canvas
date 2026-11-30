@@ -1,23 +1,46 @@
 import { useEffect, useRef, useState } from 'react';
 
-/* One-shot in-view trigger for diagram entrances. */
+/*
+ * One-shot in-view trigger for diagram entrances.
+ *
+ * A block the visitor jumped past counts as seen: it was in view on the way by,
+ * even if no frame caught it there, and leaving a diagram blank behind them —
+ * after a scrollbar drag or a restored scroll position — reads as broken. An
+ * IntersectionObserver cannot see that case (it only reports threshold
+ * crossings, and a jump from below the viewport to above it crosses none), so
+ * the check is read from the box directly: the share of the element on screen,
+ * or a box that now sits above the viewport.
+ */
 export function useInViewOnce<T extends HTMLElement>(threshold = 0.3) {
 	const ref = useRef<T>(null);
 	const [on, setOn] = useState(false);
+
 	useEffect(() => {
 		const el = ref.current;
 		if (!el) return;
-		const io = new IntersectionObserver(
-			(entries) => {
-				if (entries[0].isIntersecting) {
-					setOn(true);
-					io.disconnect();
-				}
-			},
-			{ threshold },
-		);
-		io.observe(el);
-		return () => io.disconnect();
+
+		let seen = false;
+		const check = () => {
+			if (seen) return;
+			const box = el.getBoundingClientRect();
+			const onScreen = Math.min(box.bottom, window.innerHeight) - Math.max(box.top, 0);
+			const share = onScreen / Math.max(box.height, 1);
+			if (share < threshold && box.bottom >= 0) return;
+
+			seen = true;
+			setOn(true);
+			window.removeEventListener('scroll', check);
+			window.removeEventListener('resize', check);
+		};
+
+		check();
+		window.addEventListener('scroll', check, { passive: true });
+		window.addEventListener('resize', check);
+		return () => {
+			window.removeEventListener('scroll', check);
+			window.removeEventListener('resize', check);
+		};
 	}, [threshold]);
+
 	return { ref, on };
 }

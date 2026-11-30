@@ -161,8 +161,10 @@
    It runs only once the canvas is arranged, never while it is being measured:
    React Flow caches each handle's position from getBoundingClientRect, which a
    scale on this wrapper would inflate. Measuring under the animation leaves the
-   edges drawn a hair off their handles until the next resize re-measures them. */
-.lp-hero-canvas.is-arranged {
+   edges drawn a hair off their handles until the next resize re-measures them.
+   The class also starts the assembly the hero shares with the chapter stages (see
+   the assembly rules below). */
+.lp-hero-canvas.is-revealed {
 	animation: lp-settle 1.2s var(--lp-out) 0.05s both;
 }
 
@@ -177,18 +179,6 @@
 	}
 }
 
-/* The plan arrives tree by tree once composed: each card pops in, then the edge
-   that grows its child draws itself in — the reading order the arrangement gives
-   it. The reveal only runs under .is-arranged, so it never plays behind the hidden
-   canvas; the delays ride in on the wrapper as an inherited custom property (the
-   per-edge delay stays inline on the path). */
-/* Each card pops on the product's spring: it scales up out of a hair small with a
-   soft overshoot while its opacity settles — on the inner card, never the wrapper,
-   whose transform React Flow owns. */
-.lp-hero-canvas.is-arranged .react-flow__node > div {
-	animation: lp-node-pop 0.55s var(--lp-spring) var(--stagger-delay, 0ms) both;
-}
-
 @keyframes lp-node-pop {
 	from {
 		opacity: 0;
@@ -198,23 +188,6 @@
 		opacity: 1;
 		transform: scale(1);
 	}
-}
-.lp-hero-canvas.is-arranged .lp-hero-edge-base {
-	stroke-dasharray: 1;
-	animation: lp-draw 0.7s var(--lp-out) both;
-}
-
-/* A soft light travels each connection after the canvas has arrived: a hair of
-   energy moving through the plan, repeating. pathLength=1 normalizes the dash
-   to a fraction of every edge, however long it is; each light starts just after
-   its edge has grown in (inline animation-delay). */
-.lp-hero-edge-pulse {
-	stroke: #e8ecf6;
-	stroke-width: 2;
-	stroke-linecap: round;
-	stroke-dasharray: 0.06 0.94;
-	opacity: 0;
-	animation: lp-hero-pulse 3s linear infinite;
 }
 
 @keyframes lp-hero-pulse {
@@ -359,15 +332,6 @@
 	}
 }
 
-@keyframes lp-pulse {
-	from {
-		stroke-dashoffset: 1;
-	}
-	to {
-		stroke-dashoffset: -1;
-	}
-}
-
 /* ---------- statement ---------- */
 
 .lp-statement {
@@ -444,7 +408,7 @@
 	max-width: 42ch;
 }
 
-.lp-chapter h3 {
+.lp-chapter-inner h3 {
 	font-family: Boldonse, Inter, system-ui, sans-serif;
 	font-weight: 400;
 	font-size: clamp(26px, 2.5vw, 36px);
@@ -454,7 +418,7 @@
 	text-wrap: balance;
 }
 
-.lp-chapter p {
+.lp-chapter-inner p {
 	color: var(--lp-dim);
 	font-size: 17px;
 	line-height: 1.65;
@@ -476,26 +440,104 @@
 	height: 100%;
 }
 
-.lp-evo-map {
-	transform-box: fill-box;
-	transform-origin: center;
-	transition:
-		transform 0.9s var(--lp-spring),
-		opacity 0.55s ease;
+/* A live canvas is the app's own React Flow surface, framed into the stage well.
+   It keeps the app's mono face, which the marketing surface sets in DM Mono. */
+.lp-stage-canvas {
+	position: absolute;
+	inset: 0;
+	--app-font-mono: "DM Mono";
 }
 
-.lp-stage[data-state="3"] .lp-evo-map {
-	transform: translate(-80px, 8px) scale(0.94);
-	opacity: 0.28;
+/* How a stage is laid out. The split view halves the well — one live view either
+   side of a hairline — and the share stage centres its card in the empty well.
+
+   The split well is squarer than the diagram stages': a token chain three ranks
+   deep and a palette seventeen rows deep need the height, and a split view has
+   two views to fit rather than one. */
+.lp-stage-split {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	aspect-ratio: 1250 / 900;
 }
 
-.lp-en {
-	transition:
-		transform 0.9s var(--lp-spring),
-		opacity 0.5s ease;
+.lp-stage-half {
+	position: relative;
+	min-width: 0;
+	min-height: 0;
 }
 
-/* Diagram vocabulary, mirroring the in-app node language */
+.lp-stage-split .lp-stage-half + .lp-stage-half {
+	border-left: 1px solid var(--lp-line);
+}
+
+.lp-stage-palette {
+	display: grid;
+	place-items: center;
+	padding: 8px;
+	opacity: 0;
+	transition: opacity 0.7s ease 0.15s;
+}
+
+.lp-stage.is-revealed .lp-stage-palette {
+	opacity: 1;
+}
+
+.lp-stage-share {
+	display: grid;
+	place-items: center;
+	padding: 24px;
+}
+
+/* Nothing draws before its stage is revealed: a diagram assembles as it rises
+   into view rather than sitting finished and then snapping back to the start. */
+.lp-stage:not(.is-revealed) .lp-stage-canvas,
+.lp-stage:not(.is-revealed) .lp-evo {
+	opacity: 0;
+}
+
+/* The share card holds the one focusable thing in a stage, so it is taken out of
+   the tab order until it is actually drawn. */
+.lp-stage:not(.is-revealed) .lp-share {
+	visibility: hidden;
+}
+
+/* ---------- assembly ---------- */
+
+/* Both live canvases — the hero's and every stage's — assemble the same way: each
+   card pops in on the product's spring, then the edge that grows its child draws
+   itself in. The delays ride in from the document (see revealPlan): one per card
+   as --stagger-delay, one per edge inline. Nothing runs until its canvas is
+   revealed. */
+.lp-stage.is-revealed .react-flow__node > div,
+.lp-hero-canvas.is-revealed .react-flow__node > div {
+	animation: lp-node-pop 0.55s var(--lp-spring) var(--stagger-delay, 0ms) both;
+}
+
+.lp-stage.is-revealed .lp-edge-base,
+.lp-hero-canvas.is-revealed .lp-edge-base {
+	stroke-dasharray: 1;
+	animation: lp-draw 0.7s var(--lp-out) both;
+}
+
+/* A soft light travels each connection after the canvas has arrived: a hair of
+   energy moving through the plan, repeating. pathLength=1 normalizes the dash to
+   a fraction of every edge, however long it is; each light starts just after its
+   edge has grown in (inline animation-delay). */
+.lp-edge-pulse {
+	stroke: #e8ecf6;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-dasharray: 0.06 0.94;
+	opacity: 0;
+}
+
+.lp-stage.is-revealed .lp-edge-pulse,
+.lp-hero-canvas.is-revealed .lp-edge-pulse {
+	animation: lp-hero-pulse 3s linear infinite;
+}
+
+/* Diagram vocabulary, mirroring the in-app node language. The chips are the
+   structured map's own anatomy; the live stages draw the app's cards instead. */
 
 .lp-ncard {
 	fill: #1e293b;
@@ -503,49 +545,8 @@
 	stroke-width: 2;
 }
 
-.lp-nkind {
-	font-family: Inter, system-ui, sans-serif;
-	font-weight: 500;
-	font-size: 13px;
-}
-
-.lp-nname {
-	font-family: Inter, system-ui, sans-serif;
-	font-weight: 600;
-	font-size: 19px;
-	fill: #f2f6fc;
-}
-
 .lp-mono-name {
 	font-family: "DM Mono", ui-monospace, monospace;
-	font-weight: 500;
-	font-size: 18px;
-}
-
-.lp-ndiv {
-	stroke: #2a3750;
-	stroke-width: 1;
-	opacity: 0.7;
-}
-
-.lp-nmeta {
-	font-family: Inter, system-ui, sans-serif;
-	font-weight: 400;
-	font-size: 11.5px;
-	fill: #8b97ab;
-}
-
-.lp-nvalue {
-	font-family: "DM Mono", ui-monospace, monospace;
-	font-weight: 500;
-	font-size: 12px;
-	fill: #f2f6fc;
-}
-
-.lp-handle {
-	fill: #0b1220;
-	stroke: #2a3750;
-	stroke-width: 1.5;
 }
 
 .lp-cname {
@@ -558,18 +559,6 @@
 .lp-cprefix {
 	fill: #8b97ab;
 	font-weight: 400;
-}
-
-.lp-cname.lp-mono-name {
-	font-family: "DM Mono", ui-monospace, monospace;
-	font-size: 13px;
-}
-
-.lp-cvalue {
-	font-family: "DM Mono", ui-monospace, monospace;
-	font-weight: 400;
-	font-size: 10.5px;
-	fill: #8b97ab;
 }
 
 .lp-grip circle {
@@ -601,16 +590,13 @@
 	stroke-width: 1;
 }
 
-.lp-ede-g {
-	opacity: 0;
-	transition: opacity 0.25s ease;
-}
-
 .lp-ede {
 	fill: none;
 	stroke-width: 2;
 	stroke-dasharray: 1;
 	stroke-dashoffset: 0;
+	/* Drawn by its stage's assembly, so it is not already on the map before it. */
+	opacity: 0;
 }
 
 .lp-ede-violet {
@@ -621,85 +607,105 @@
 }
 .lp-ede-grey {
 	stroke: #9ba7bd;
-	opacity: 0.5;
+	opacity: 0;
+}
+.lp-ede-grey.lp-ede {
+	stroke-opacity: 0.5;
 }
 
-.lp-stage[data-state="0"] .lp-ede-g0,
-.lp-stage[data-state="1"] .lp-ede-g1,
-.lp-stage[data-state="2"] .lp-ede-g2,
-.lp-stage[data-state="3"] .lp-ede-g3 {
-	opacity: 1;
+/* The drawn stage assembles row by row: the column rules fade up, the chips pop
+   in reading order (their delays are inline), then the connectors draw between
+   them.
+
+   Chips are placed by a transform attribute, so their entrance scales the CSS
+   `scale` property rather than `transform`: animating `transform` here would
+   replace the placement and stack every chip on the origin. */
+.lp-stage.is-revealed .lp-starter-rules {
+	animation: lp-fade 0.6s var(--lp-out) both;
 }
 
-.lp-stage[data-state="0"] .lp-ede-g0 .lp-ede,
-.lp-stage[data-state="1"] .lp-ede-g1 .lp-ede,
-.lp-stage[data-state="2"] .lp-ede-g2 .lp-ede,
-.lp-stage[data-state="3"] .lp-ede-g3 .lp-ede {
+.lp-stage.is-revealed .lp-chip {
+	transform-box: fill-box;
+	transform-origin: center;
+	animation: lp-chip-pop 0.6s var(--lp-spring) both;
+}
+
+@keyframes lp-chip-pop {
+	from {
+		opacity: 0;
+		scale: 0.94;
+	}
+	to {
+		opacity: 1;
+		scale: 1;
+	}
+}
+
+.lp-stage.is-revealed .lp-ede {
 	animation: lp-draw 0.9s var(--lp-out) both;
-}
-
-.lp-cols {
-	opacity: 0;
-	transition: opacity 0.5s ease 0.15s;
-}
-
-.lp-stage[data-state="1"] .lp-cols {
 	opacity: 1;
 }
 
-/* The structured stage draws the starter plan as its own layer, crossfaded in
-   over the teaching map rather than re-flowed node by node. */
-
-.lp-chapter-layer {
-	transition: opacity 0.45s ease;
+@keyframes lp-fade {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
 }
 
-.lp-stage[data-state="1"] .lp-chapter-layer {
-	opacity: 0;
+/* ---------- palette crop ---------- */
+
+/* Half a stage's worth of the palette view: hue rows, shade columns, and a ring
+   on the cells the plan's token leaves resolve to. Drawn from the palette's own
+   swatches, so a value cannot drift from the document. The SVG's own ratio comes
+   from the viewBox, so the crop keeps it at any width. */
+.lp-palette {
+	display: block;
+	width: 100%;
+	height: auto;
+	max-height: 100%;
 }
 
-.lp-starter {
-	opacity: 0;
-	transition: opacity 0.45s ease 0.08s;
+.lp-pal-title {
+	font-family: Inter, system-ui, sans-serif;
+	font-weight: 600;
+	font-size: 13px;
+	fill: #f2f6fc;
 }
 
-.lp-stage[data-state="1"] .lp-starter {
-	opacity: 1;
+.lp-pal-meta {
+	font-family: "DM Mono", ui-monospace, monospace;
+	font-size: 8.5px;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	fill: #7c86a0;
 }
 
-/* The two anatomies: canvas card in map/trace/share, grid chip in structured. */
-
-.lp-anat {
-	transition: opacity 0.4s ease;
+.lp-pal-hue {
+	font-family: Inter, system-ui, sans-serif;
+	font-weight: 500;
+	font-size: 9.5px;
+	fill: #9aa4b8;
 }
 
-.lp-anat-chip {
-	opacity: 0;
+.lp-pal-shade {
+	font-family: "DM Mono", ui-monospace, monospace;
+	font-size: 8px;
+	letter-spacing: 0.04em;
+	fill: #7c86a0;
 }
 
-.lp-stage[data-state="1"] .lp-anat-card {
-	opacity: 0;
-}
-.lp-stage[data-state="1"] .lp-anat-chip {
-	opacity: 1;
-}
-
-.lp-trace {
-	opacity: 0;
-	transition: opacity 0.4s ease;
+.lp-pal-caption {
+	font-family: Inter, system-ui, sans-serif;
+	font-size: 10px;
+	fill: #9aa4b8;
 }
 
-.lp-stage[data-state="2"] .lp-trace {
-	opacity: 1;
-}
-
-.lp-trace path {
-	fill: none;
-	stroke: #ffd84d;
-	stroke-width: 2.5;
-	stroke-dasharray: 0.08 0.92;
-	stroke-linecap: round;
-	animation: lp-pulse 2.6s linear infinite;
+.lp-pal-rule {
+	stroke: #1d2540;
+	stroke-width: 1;
 }
 
 .lp-stage-wrap {
@@ -719,27 +725,24 @@
 	color: var(--lp-dim);
 }
 
+/* The share card, alone in its stage: the one thing a teammate opens the plan
+   through, with no map behind it to compete with it. */
 .lp-share {
-	position: absolute;
-	right: 6%;
-	top: 50%;
-	width: min(360px, 44%);
+	width: min(360px, 100%);
 	background: #0c1120;
 	border: 1px solid #2a3454;
 	border-radius: 14px;
 	padding: 20px;
 	opacity: 0;
-	transform: translateY(-50%) translateX(28px);
+	transform: translateY(20px);
 	transition:
-		opacity 0.6s ease,
-		transform 0.8s var(--lp-spring);
-	pointer-events: none;
+		opacity 0.6s ease 0.1s,
+		transform 0.8s var(--lp-spring) 0.1s;
 }
 
-.lp-stage[data-state="3"] .lp-share {
+.lp-stage.is-revealed .lp-share {
 	opacity: 1;
-	transform: translateY(-50%) translateX(0);
-	pointer-events: auto;
+	transform: none;
 }
 
 .lp-share-kind {
@@ -1177,18 +1180,23 @@
 		padding: 28px 22px calc(36px + env(safe-area-inset-bottom, 0px));
 	}
 
-	/* Chapter diagrams stay legible: fixed-width canvas inside a pan frame. */
+	/* A chapter stage keeps a window rather than a band: at phone width the
+	   diagram's own aspect would flatten it to a strip. The drawn map pans inside
+	   a fixed-width frame; a live canvas crops at a readable zoom instead, so its
+	   right edge fades where the map runs on. */
 	.lp-stage {
 		aspect-ratio: auto;
 		height: 340px;
+	}
+	.lp-stage-drawn {
 		overflow-x: auto;
 		overflow-y: hidden;
 	}
-	.lp-evo {
+	.lp-stage-drawn .lp-evo {
 		width: 640px;
 		max-width: none;
 	}
-	.lp-stage:not([data-state="3"])::after {
+	.lp-stage-drawn::after {
 		content: "";
 		position: absolute;
 		top: 0;
@@ -1198,16 +1206,22 @@
 		background: linear-gradient(90deg, rgba(7, 11, 22, 0), #070b16);
 		pointer-events: none;
 	}
-	.lp-share {
-		left: 12px;
-		right: 12px;
-		top: auto;
-		bottom: 12px;
-		width: auto;
-		transform: translateY(16px);
+	.lp-stage-canvas {
+		-webkit-mask-image: linear-gradient(90deg, #000 0%, #000 86%, transparent 100%);
+		mask-image: linear-gradient(90deg, #000 0%, #000 86%, transparent 100%);
 	}
-	.lp-stage[data-state="3"] .lp-share {
-		transform: none;
+	/* The split view stacks: the token chain over the palette. */
+	.lp-stage-split {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: 320px minmax(0, 1fr);
+		height: auto;
+	}
+	.lp-stage-split .lp-stage-half + .lp-stage-half {
+		border-left: 0;
+		border-top: 1px solid var(--lp-line);
+	}
+	.lp-stage-palette {
+		padding: 12px 16px 16px;
 	}
 }
 

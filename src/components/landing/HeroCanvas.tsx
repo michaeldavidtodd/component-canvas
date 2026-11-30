@@ -7,6 +7,7 @@ import { hidePaletteNodes } from '@/lib/colorPalettes';
 import { areTreeNodesMeasured, getLayoutedDocument } from '@/lib/graphLayout';
 import { getHeroViewport } from '@/lib/heroFit';
 import { createStarterDocument } from '@/lib/initial-elements';
+import { getAssemblyOrder, getRevealDelays, withRevealDelays } from '@/lib/revealPlan';
 import type { ComponentNodeData } from '@/types/component';
 
 /* The first viewport is the app's canvas rather than a drawing of it: the same
@@ -32,44 +33,15 @@ const NODE_TYPES = { component: ComponentNode };
 
 /* The plan arrives tree by tree, card by card: a root fades in, then the edge that
    grows its child, then the child — the same reading order the arrangement gives it.
-   The sequence is computed from the document once, here; delays are stamped onto the
-   nodes and read back by the edges, and the animations themselves start only once the
-   canvas is composed (see the is-arranged class), so the reveal never plays behind a
-   hidden canvas. */
-const VISIBLE_IDS = new Set(DOCUMENT.nodes.filter((node) => !node.hidden).map((node) => node.id));
+   The sequence is computed from the document once, here (see revealPlan); delays are
+   stamped onto the nodes and read back by the edges, and the animations themselves
+   start only once the canvas is composed (see the is-revealed class), so the reveal
+   never plays behind a hidden canvas. */
+const VISIBLE_NODES = DOCUMENT.nodes.filter((node) => !node.hidden);
+const VISIBLE_IDS = new Set(VISIBLE_NODES.map((node) => node.id));
 const PLAN_EDGES = DOCUMENT.edges.filter((edge) => VISIBLE_IDS.has(edge.source) && VISIBLE_IDS.has(edge.target));
-const CHILDREN_BY_SOURCE = new Map<string, Edge[]>();
-for (const edge of PLAN_EDGES) {
-	const siblings = CHILDREN_BY_SOURCE.get(edge.source) ?? [];
-	siblings.push(edge);
-	CHILDREN_BY_SOURCE.set(edge.source, siblings);
-}
-const APPEARANCE = (() => {
-	const sequence: { kind: 'node' | 'edge'; id: string }[] = [];
-	const visit = (id: string) => {
-		sequence.push({ kind: 'node', id });
-		for (const edge of CHILDREN_BY_SOURCE.get(id) ?? []) {
-			sequence.push({ kind: 'edge', id: edge.id });
-			visit(edge.target);
-		}
-	};
-	DOCUMENT.nodes
-		.filter((node) => !node.hidden && !PLAN_EDGES.some((edge) => edge.target === node.id))
-		.forEach((root) => visit(root.id));
-	return sequence;
-})();
-const STAGGER_START_MS = 350;
-const STAGGER_STEP_MS = 150;
-const NODE_DELAYS = new Map<string, number>();
-const EDGE_DELAYS = new Map<string, number>();
-APPEARANCE.forEach((item, index) => {
-	const delay = STAGGER_START_MS + index * STAGGER_STEP_MS;
-	(item.kind === 'node' ? NODE_DELAYS : EDGE_DELAYS).set(item.id, delay);
-});
-const STAGGERED_NODES = DOCUMENT.nodes.map((node) => {
-	const delay = NODE_DELAYS.get(node.id);
-	return delay === undefined ? node : { ...node, style: { ...node.style, '--stagger-delay': `${delay}ms` } };
-});
+const REVEAL = getRevealDelays(getAssemblyOrder(VISIBLE_NODES, PLAN_EDGES));
+const STAGGERED = withRevealDelays(DOCUMENT.nodes, PLAN_EDGES, REVEAL);
 
 /**
  * The hero's edges carry pathLength={1} so a light can travel along them after the
@@ -80,11 +52,11 @@ const STAGGERED_NODES = DOCUMENT.nodes.map((node) => {
  */
 const HeroEdge = (props: EdgeProps) => {
 	const [edgePath] = getBezierPath(props);
-	const delay = EDGE_DELAYS.get(props.id) ?? 0;
+	const delay = REVEAL.edge.get(props.id) ?? 0;
 	return (
 		<>
-			<BaseEdge path={edgePath} pathLength={1} className="lp-hero-edge-base" style={{ ...props.style, animationDelay: `${delay}ms` }} />
-			<path d={edgePath} pathLength={1} fill="none" className="lp-hero-edge-pulse" style={{ animationDelay: `${delay + 700}ms` }} />
+			<BaseEdge path={edgePath} pathLength={1} className="lp-edge-base" style={{ ...props.style, animationDelay: `${delay}ms` }} />
+			<path d={edgePath} pathLength={1} fill="none" className="lp-edge-pulse" style={{ animationDelay: `${delay + 700}ms` }} />
 		</>
 	);
 };
@@ -117,7 +89,7 @@ const FitToPlan = () => {
 export function HeroCanvas() {
 	// Measured sizes are what the fit frames, and they reach the canvas through
 	// the change handler — the same controlled state the app's canvas keeps.
-	const [nodes, setNodes, onNodesChange] = useNodesState<Node<ComponentNodeData>>(STAGGERED_NODES);
+	const [nodes, setNodes, onNodesChange] = useNodesState<Node<ComponentNodeData>>(STAGGERED.nodes);
 	// The plan is arranged at the spacing of the real cards, exactly as the app
 	// arranges a new file, and only then framed. The hero stays out of sight until
 	// both have happened, so it never shows the plan move into its arrangement.
@@ -131,14 +103,14 @@ export function HeroCanvas() {
 
 	return (
 		<div
-			className={`lp-hero-canvas dark${arranged ? ' is-arranged' : ''}`}
+			className={`lp-hero-canvas dark${arranged ? ' is-revealed' : ''}`}
 			aria-hidden="true"
 			style={{ visibility: arranged ? 'visible' : 'hidden' }}
 		>
 			<ReactFlowProvider>
 				<ReactFlow
 					nodes={nodes}
-					edges={DOCUMENT.edges}
+					edges={PLAN_EDGES}
 					onNodesChange={onNodesChange}
 					nodeTypes={NODE_TYPES}
 					edgeTypes={EDGE_TYPES}
@@ -146,6 +118,9 @@ export function HeroCanvas() {
 					nodesDraggable={false}
 					nodesConnectable={false}
 					elementsSelectable={false}
+					/* The canvas is a backdrop under the copy, so it gives no tab stops. */
+					nodesFocusable={false}
+					edgesFocusable={false}
 					panOnDrag={false}
 					panOnScroll={false}
 					zoomOnScroll={false}

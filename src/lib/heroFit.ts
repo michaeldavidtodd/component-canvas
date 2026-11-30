@@ -1,6 +1,7 @@
 import { getViewportForBounds, type Rect, type Viewport } from "@xyflow/react";
 
 import { MIN_ZOOM } from "@/lib/canvas";
+import { getFramedViewport } from "@/lib/framedViewport";
 
 /**
  * How the hero frames the plan in its canvas, kept here because it has to hold at
@@ -45,8 +46,9 @@ const AREA_PADDING = 0.03;
  * The portrait block has no slack vertically: its height comes from the viewport,
  * not from the plan, so a plan taller than the block would be cropped at the top
  * and bottom edges — and those edges are the fade band, so the cards there would
- * read as sliced off. The height is therefore the ceiling on the zoom: the plan
- * shrinks to keep its margin rather than running past the frame.
+ * read as sliced off. That is the framing `getFramedViewport` keeps, shared with
+ * the chapter stages; the wide composition bands the plan beside the copy
+ * instead, which is the hero's own rule.
  */
 export const getHeroViewport = (bounds: Rect, width: number, height: number): Viewport => {
 	if (width >= WIDE_AREA_MIN_WIDTH) {
@@ -56,20 +58,5 @@ export const getHeroViewport = (bounds: Rect, width: number, height: number): Vi
 		return { x: x + width * WIDE_AREA.left, y: y + height * WIDE_AREA.top, zoom };
 	}
 
-	const frameWidth = Math.max(width - PORTRAIT_MARGIN * 2, 1);
-	const frameHeight = Math.max(height - PORTRAIT_MARGIN * 2, 1);
-	const heightFit = frameHeight / bounds.height;
-	const fitZoom = Math.min(frameWidth / bounds.width, heightFit, MAX_FIT_ZOOM);
-	// The readable floor wins sideways — a plan wider than the frame runs past its
-	// right edge rather than shrinking to a smudge — but never vertically, so the
-	// height caps whatever zoom the floor asks for.
-	const zoom = Math.min(Math.max(fitZoom, PORTRAIT_MIN_ZOOM), heightFit);
-	// A plan that fits is centred. One that does not keeps its left edge put and
-	// crops on the right, so the block reads as the same canvas scrolled to its
-	// start rather than as a card sliced in half on both sides.
-	const fits = bounds.width * zoom <= frameWidth;
-	const offsetX = fits ? (frameWidth - bounds.width * zoom) / 2 : 0;
-	const offsetY = (frameHeight - bounds.height * zoom) / 2;
-	// A viewport translates the plan's origin, so the bounds' own offset comes off.
-	return { x: offsetX + PORTRAIT_MARGIN - bounds.x * zoom, y: offsetY + PORTRAIT_MARGIN - bounds.y * zoom, zoom };
+	return getFramedViewport(bounds, width, height, { margin: PORTRAIT_MARGIN, minZoom: PORTRAIT_MIN_ZOOM, maxZoom: MAX_FIT_ZOOM });
 };

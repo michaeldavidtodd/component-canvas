@@ -10,24 +10,24 @@ function GlyphSystem({ on }: { on: boolean }) {
 			<path className="g-edge" pathLength={1} d="M 62 70 C 90 70 92 102 118 102" style={{ animationDelay: '0.5s' }} />
 			<path className="g-edge" pathLength={1} d="M 170 102 L 196 102" style={{ animationDelay: '0.6s' }} />
 			<g className="g-node" style={{ animationDelay: '0s' }}>
-				<rect x="16" y="54" width="46" height="32" rx="7" fill="#1E293B" stroke="#2A3750" />
-				<rect x="24" y="66" width="10" height="10" rx="3" fill="#8D5CFF" />
+				<rect x="16" y="54" width="46" height="28" rx="7" fill="#1E293B" stroke="#2A3750" />
+				<rect x="24" y="63" width="10" height="10" rx="3" fill="#8D5CFF" />
 			</g>
 			<g className="g-node" style={{ animationDelay: '0.15s' }}>
-				<rect x="118" y="22" width="52" height="32" rx="7" fill="#1E293B" stroke="#2A3750" />
-				<rect x="126" y="33" width="10" height="10" rx="3" fill="#29C2FF" />
+				<rect x="118" y="22" width="52" height="28" rx="7" fill="#1E293B" stroke="#2A3750" />
+				<rect x="126" y="31" width="10" height="10" rx="3" fill="#29C2FF" />
 			</g>
 			<g className="g-node" style={{ animationDelay: '0.25s' }}>
-				<rect x="118" y="54" width="52" height="32" rx="7" fill="#1E293B" stroke="#2A3750" />
-				<rect x="126" y="65" width="10" height="10" rx="3" fill="#29C2FF" />
+				<rect x="118" y="54" width="52" height="28" rx="7" fill="#1E293B" stroke="#2A3750" />
+				<rect x="126" y="63" width="10" height="10" rx="3" fill="#29C2FF" />
 			</g>
 			<g className="g-node" style={{ animationDelay: '0.35s' }}>
-				<rect x="118" y="86" width="52" height="32" rx="7" fill="#1E293B" stroke="#2A3750" />
-				<rect x="126" y="97" width="10" height="10" rx="3" fill="#00E67A" />
+				<rect x="118" y="86" width="52" height="28" rx="7" fill="#1E293B" stroke="#2A3750" />
+				<rect x="126" y="95" width="10" height="10" rx="3" fill="#00E67A" />
 			</g>
 			<g className="g-node" style={{ animationDelay: '0.45s' }}>
-				<rect x="196" y="86" width="30" height="32" rx="7" fill="#1E293B" stroke="#2A3750" />
-				<rect x="203" y="97" width="10" height="10" rx="3" fill="#F5B800" />
+				<rect x="196" y="86" width="30" height="28" rx="7" fill="#1E293B" stroke="#2A3750" />
+				<rect x="203" y="95" width="10" height="10" rx="3" fill="#F5B800" />
 			</g>
 		</svg>
 	);
@@ -84,7 +84,7 @@ function GlyphStructure({ on }: { on: boolean }) {
 
 function GlyphAdvisor({ on }: { on: boolean }) {
 	return (
-		<svg className="lp-glyph" viewBox="0 0 230 140" data-on={on} aria-hidden="true">
+		<svg className="lp-glyph border" viewBox="0 0 230 140" data-on={on} aria-hidden="true">
 			<g className="g-node">
 				<rect x="60" y="46" width="110" height="48" rx="9" fill="#1E293B" stroke="#2A3750" />
 				<rect x="68" y="65" width="10" height="10" rx="3" fill="#8D5CFF" />
