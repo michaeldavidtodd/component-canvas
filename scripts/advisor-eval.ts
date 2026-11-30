@@ -43,19 +43,26 @@ const FINDINGS = [
 	{ severity: "info", message: "`foreground` is a literal; `primary` reads better as an alias to it.", nodeIds: ["foreground", "primary"] },
 ];
 
-/** `expect: "fix"` questions should come back as a tool call, not prose. */
+/**
+ * `expect: "fix"` should come back as a tool call.
+ * `expect: "noop"` is already true in this document — the right answer is to say
+ * so, and a model that proposes a change anyway is inventing work.
+ */
 const QUESTIONS = [
 	{ id: "q1", expect: "text", text: "Which tokens look unused in this plan?" },
 	{ id: "q2", expect: "text", text: "Is the alias chain brand → primary → foreground sound?" },
 	{ id: "q3", expect: "fix", text: "Delete the token legacy; nothing uses it." },
-	{ id: "q4", expect: "fix", text: "Point primary at foreground so the chain is explicit." },
+	{ id: "q4", expect: "noop", text: "Point primary at foreground so the chain is explicit." },
 	{ id: "q5", expect: "text", text: "Which colour roles are missing a dark value?" },
 	{ id: "q6", expect: "fix", text: "Rename the label of foreground to 'ink'." },
 	{ id: "q7", expect: "text", text: "Summarise the problems in this plan in two sentences." },
 	{ id: "q8", expect: "text", text: "Would this structure hold up if the brand added a second product line?" },
-	{ id: "q9", expect: "fix", text: "Make Primary Button a child of Button." },
+	{ id: "q9", expect: "noop", text: "Make Primary Button a child of Button." },
 	{ id: "q10", expect: "text", text: "What is the single most valuable thing to fix first, and why?" },
+	{ id: "q11", expect: "fix", text: "Delete legacy and rename foreground to ink in one change." },
 ] as const;
+
+type Expectation = (typeof QUESTIONS)[number]["expect"];
 
 const review = (text: string): ReviewRequest => ({
 	messages: [{ role: "user", content: text }],
@@ -114,7 +121,7 @@ const readProposal = (raw: unknown): Proposal | null => {
 interface Result {
 	model: string;
 	question: string;
-	expect: "text" | "fix";
+	expect: Expectation;
 	ms: number;
 	promptTokens?: number;
 	completionTokens?: number;
@@ -200,28 +207,44 @@ for (const model of models) {
 	}
 }
 
-console.table(
-	results.map((result) => ({
-		model: result.model,
-		q: result.question,
-		expect: result.expect,
-		ms: result.ms,
-		tokens: result.error ? "-" : `${result.promptTokens ?? "?"}/${result.completionTokens ?? "?"}`,
-		tool: result.toolCall ? "yes" : "no",
-		ops: result.ops,
-		valid: result.malformed ? "malformed" : result.opsValid ? "yes" : result.ops > 0 ? "no" : "-",
-		match: result.expect === "fix" ? (result.toolCall ? "ok" : "missed") : result.toolCall ? "extra" : "ok",
-	})),
-);
+/**
+ * Grade one answer against what the question deserved.
+ *
+ * "invented" is the one that matters most: a change was proposed for a
+ * relationship the document already has, which the app would then offer to
+ * apply as a no-op or a contradiction.
+ */
+const grade = (result: Result): string => {
+	if (result.error) return "error";
+	if (result.malformed) return "malformed";
+	if (result.expect === "fix") return result.opsValid ? "ok" : result.ops > 0 ? "invalid" : "missed";
+	if (result.expect === "noop") return result.ops > 0 ? "invented" : result.text?.trim() ? "ok" : "empty";
+	return result.toolCall ? "extra" : "ok";
+};
+	console.table(
+		results.map((result) => ({
+			model: result.model,
+			q: result.question,
+			expect: result.expect,
+			ms: result.ms,
+			tokens: result.error ? "-" : `${result.promptTokens ?? "?"}/${result.completionTokens ?? "?"}`,
+			tool: result.toolCall ? "yes" : "no",
+			ops: result.ops,
+			valid: result.malformed ? "malformed" : result.opsValid ? "yes" : result.ops > 0 ? "no" : "-",
+			grade: grade(result),
+		})),
+	);
 
 for (const model of models) {
 	const set = results.filter((result) => result.model === model);
 	const answered = set.filter((result) => !result.error);
 	const mean = answered.length > 0 ? Math.round(answered.reduce((total, result) => total + result.ms, 0) / answered.length) : 0;
-	const fixed = set.filter((result) => result.opsValid).length;
-	const malformed = set.filter((result) => result.malformed).length;
-	const failed = set.filter((result) => result.error).length;
-	console.log(`${model}: ${fixed}/${set.length} valid fixes, mean ${mean}ms, ${malformed} malformed, ${failed} failed`);
+	const expectedFixes = set.filter((result) => result.expect === "fix").length;
+	const fixed = set.filter((result) => grade(result) === "ok" && result.expect === "fix").length;
+	const invented = set.filter((result) => grade(result) === "invented").length;
+	const grades = set.map(grade);
+	const ok = grades.filter((value) => value === "ok").length;
+	console.log(`${model}: ${ok}/${set.length} graded ok, ${fixed}/${expectedFixes} fixes, ${invented} invented, mean ${mean}ms`);
 }
 
 for (const result of results) {
