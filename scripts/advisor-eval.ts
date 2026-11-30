@@ -144,8 +144,9 @@ interface OpenRouterReply {
 const run = async (model: string, question: (typeof QUESTIONS)[number], key: string): Promise<Result> => {
 	const body = buildChatRequest(review(question.text));
 	// Free variants cannot honour zero data retention, so the production request's
-	// provider pin is dropped here on purpose — this is the free-tier shape.
-	delete (body as { provider?: unknown }).provider;
+	// provider pin is dropped by default — this is the free-tier shape. Set
+	// KEEP_ZDR=1 to compare a paid model in its production shape instead.
+	if (!process.env.KEEP_ZDR) delete (body as { provider?: unknown }).provider;
 
 	const started = Date.now();
 	let response: Response;
