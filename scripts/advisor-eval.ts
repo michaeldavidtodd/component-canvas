@@ -1,0 +1,195 @@
+/**
+ * Compare candidate models on the advisor's own request shape.
+ *
+ * Ten representative questions go through `buildChatRequest` against each model,
+ * and the run reports latency, tokens, whether a `propose_fixes` call parsed, and
+ * whether its operations name nodes that exist. The answers themselves are
+ * printed: judging whether the advice is good is the part a machine can't do.
+ *
+ * ```sh
+ * OPENROUTER_API_KEY=sk-or-... pnpm advisor:eval
+ * OPENROUTER_API_KEY=sk-or-... pnpm advisor:eval google/gemma-4-26b-a4b-it:free openrouter/free
+ * ```
+ *
+ * Needs Node 22.6+ for `--experimental-strip-types`; the shared module imports
+ * nothing, which is what makes it runnable outside Deno and outside the app's
+ * bundler.
+ */
+import { buildChatRequest, type ReviewRequest } from "../supabase/functions/_shared/aiReview.ts";
+
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+
+const DEFAULT_MODELS = ["google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-lightning:free", "openrouter/free"];
+
+/** A small but honest plan: an alias chain, a variant, and two planted problems. */
+const DOCUMENT = {
+	nodes: [
+		{ id: "brand", componentType: "token", label: "brand", tokenKind: "semantic", tokenSegment: "brand" },
+		{ id: "primary", componentType: "token", label: "primary", tokenKind: "semantic", tokenSegment: "primary", tokenType: "color" },
+		{ id: "foreground", componentType: "token", label: "foreground", tokenKind: "literal", tokenType: "color", tokenValue: "#6366f1", tokenFormat: "hex" },
+		{ id: "legacy", componentType: "token", label: "legacy", tokenKind: "literal", tokenType: "color", tokenValue: "#ff0000", tokenFormat: "hex" },
+		{ id: "button", componentType: "main", label: "Button" },
+		{ id: "primary-button", componentType: "variant", label: "Primary Button", variantColors: [{ role: "background", light: "#6366f1", dark: "#818cf8" }] },
+	],
+	edges: [
+		{ id: "e1", source: "brand", target: "primary" },
+		{ id: "e2", source: "primary", target: "foreground" },
+		{ id: "e3", source: "button", target: "primary-button" },
+	],
+};
+
+const FINDINGS = [
+	{ severity: "warning", message: "`legacy` isn't referenced by anything.", nodeIds: ["legacy"] },
+	{ severity: "info", message: "`foreground` is a literal; `primary` reads better as an alias to it.", nodeIds: ["foreground", "primary"] },
+];
+
+/** `expect: "fix"` questions should come back as a tool call, not prose. */
+const QUESTIONS = [
+	{ id: "q1", expect: "text", text: "Which tokens look unused in this plan?" },
+	{ id: "q2", expect: "text", text: "Is the alias chain brand → primary → foreground sound?" },
+	{ id: "q3", expect: "fix", text: "Delete the token legacy; nothing uses it." },
+	{ id: "q4", expect: "fix", text: "Point primary at foreground so the chain is explicit." },
+	{ id: "q5", expect: "text", text: "Which colour roles are missing a dark value?" },
+	{ id: "q6", expect: "fix", text: "Rename the label of foreground to 'ink'." },
+	{ id: "q7", expect: "text", text: "Summarise the problems in this plan in two sentences." },
+	{ id: "q8", expect: "text", text: "Would this structure hold up if the brand added a second product line?" },
+	{ id: "q9", expect: "fix", text: "Make Primary Button a child of Button." },
+	{ id: "q10", expect: "text", text: "What is the single most valuable thing to fix first, and why?" },
+] as const;
+
+const review = (text: string): ReviewRequest => ({
+	messages: [{ role: "user", content: text }],
+	document: DOCUMENT,
+	findings: FINDINGS,
+});
+
+const nodeIds = new Set(DOCUMENT.nodes.map((node) => node.id));
+
+const parseArguments = (raw: unknown): { summary?: string; fixes?: { description?: string; operations?: { op?: string; nodeId?: string }[] }[] } | null => {
+	if (typeof raw !== "string") return null;
+	try {
+		return JSON.parse(raw);
+	} catch {
+		return null;
+	}
+};
+
+interface Result {
+	model: string;
+	question: string;
+	expect: "text" | "fix";
+	ms: number;
+	promptTokens?: number;
+	completionTokens?: number;
+	toolCall: boolean;
+	ops: number;
+	opsValid: boolean;
+	unknownIds: string[];
+	error?: string;
+	text?: string;
+	summary?: string;
+}
+
+interface OpenRouterReply {
+	choices?: { message?: { content?: string; tool_calls?: { function?: { arguments?: string } }[] } }[];
+	usage?: { prompt_tokens?: number; completion_tokens?: number };
+}
+
+const run = async (model: string, question: (typeof QUESTIONS)[number], key: string): Promise<Result> => {
+	const body = buildChatRequest(review(question.text));
+	// Free variants cannot honour zero data retention, so the production request's
+	// provider pin is dropped here on purpose — this is the free-tier shape.
+	delete (body as { provider?: unknown }).provider;
+
+	const started = Date.now();
+	let response: Response;
+	try {
+		response = await fetch(OPENROUTER_URL, {
+			method: "POST",
+			headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Title": "Design System Planner eval" },
+			body: JSON.stringify({ ...body, model, stream: false }),
+		});
+	} catch (error) {
+		return { model, question: question.id, expect: question.expect, ms: Date.now() - started, toolCall: false, ops: 0, opsValid: false, unknownIds: [], error: String(error) };
+	}
+
+	const ms = Date.now() - started;
+	if (!response.ok) {
+		const detail = (await response.text()).slice(0, 160);
+		return { model, question: question.id, expect: question.expect, ms, toolCall: false, ops: 0, opsValid: false, unknownIds: [], error: `${response.status} ${detail}` };
+	}
+
+	const payload = (await response.json()) as OpenRouterReply;
+	const message = payload.choices?.[0]?.message;
+	const proposal = parseArguments(message?.tool_calls?.[0]?.function?.arguments);
+	const operations = (proposal?.fixes ?? []).flatMap((fix) => fix.operations ?? []);
+	const unknownIds = operations.filter((operation) => !operation.nodeId || !nodeIds.has(operation.nodeId)).map((operation) => String(operation.nodeId));
+
+	return {
+		model,
+		question: question.id,
+		expect: question.expect,
+		ms,
+		promptTokens: payload.usage?.prompt_tokens,
+		completionTokens: payload.usage?.completion_tokens,
+		toolCall: (message?.tool_calls?.length ?? 0) > 0,
+		ops: operations.length,
+		opsValid: operations.length > 0 && unknownIds.length === 0,
+		unknownIds,
+		text: message?.content ?? "",
+		summary: proposal?.summary,
+	};
+};
+
+const key = process.env.OPENROUTER_API_KEY;
+if (!key) {
+	console.error("OPENROUTER_API_KEY is not set. Free model variants cost nothing, so any OpenRouter key works.");
+	process.exit(1);
+}
+
+const models = process.argv.slice(2).length > 0 ? process.argv.slice(2) : [...DEFAULT_MODELS];
+console.error(`Running ${QUESTIONS.length} questions against ${models.length} models…`);
+
+const results: Result[] = [];
+for (const model of models) {
+	for (const question of QUESTIONS) {
+		const result = await run(model, question, key);
+		results.push(result);
+		const verdict = result.error ? `failed: ${result.error}` : `${result.ms}ms ${result.toolCall ? (result.opsValid ? "fix ok" : "fix invalid") : "text"}`;
+		console.error(`  ${model} ${question.id} ${verdict}`);
+	}
+}
+
+console.table(
+	results.map((result) => ({
+		model: result.model,
+		q: result.question,
+		expect: result.expect,
+		ms: result.ms,
+		tokens: result.error ? "-" : `${result.promptTokens ?? "?"}/${result.completionTokens ?? "?"}`,
+		tool: result.toolCall ? "yes" : "no",
+		ops: result.ops,
+		valid: result.opsValid ? "yes" : result.ops > 0 ? "no" : "-",
+		match: result.expect === "fix" ? (result.toolCall ? "ok" : "missed") : result.toolCall ? "extra" : "ok",
+	})),
+);
+
+for (const model of models) {
+	const set = results.filter((result) => result.model === model);
+	const answered = set.filter((result) => !result.error);
+	const mean = answered.length > 0 ? Math.round(answered.reduce((total, result) => total + result.ms, 0) / answered.length) : 0;
+	const fixed = set.filter((result) => result.opsValid).length;
+	const failed = set.filter((result) => result.error).length;
+	console.log(`${model}: ${fixed}/${set.length} valid fixes, mean ${mean}ms, ${failed} failed`);
+}
+
+for (const result of results) {
+	console.log(`\n=== ${result.model} · ${result.question} (${result.expect}) ===`);
+	if (result.error) {
+		console.log(`error: ${result.error}`);
+		continue;
+	}
+	if (result.summary) console.log(`summary: ${result.summary}`);
+	if (result.text) console.log(result.text);
+	if (result.unknownIds.length > 0) console.log(`unknown node ids: ${result.unknownIds.join(", ")}`);
+}
