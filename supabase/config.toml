@@ -6,3 +6,30 @@ project_id = "izpffjklhgwulczoirce"
 # anything; see `functions/_shared/auth.ts`.
 [functions.ai-review]
 verify_jwt = true
+
+[auth]
+additional_redirect_urls = ["https://ee4c791c-1f2d-42df-8c29-0f47522e2016.lovableproject.com/**", "https://fig-node-planner.lovable.app/**", "https://id-preview--ee4c791c-1f2d-42df-8c29-0f47522e2016.lovable.app/**", "https://preview--fig-node-planner.lovable.app/**", "http://localhost:8080/", "http://localhost:8080/auth", "https://componentcanvas.io", "https://componentcanvas.io/auth", "https://component-canvas-pixeluiz.vercel.app/", "https://component-canvas-pixeluiz.vercel.app/**", "https://component-*-canvas-pixeluiz.vercel.app", "https://component-*-canvas-pixeluiz.vercel.app/**"]
+enable_anonymous_sign_ins = true
+site_url = "componentcanvas.io"
+
+[auth.email]
+enable_confirmations = true
+max_frequency = "1m0s"
+otp_expiry = 86400
+
+[auth.sms]
+enable_confirmations = true
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[db.pooler]
+default_pool_size = 15
+max_client_conn = 200
+
+[db.ssl_enforcement]
+enabled = true
+
+[storage.vector]
+enabled = false
