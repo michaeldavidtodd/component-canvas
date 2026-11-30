@@ -51,7 +51,7 @@ Used in design-system planning and audit workflows alongside Figma and code: map
 - `README.md` — product description, views, stack, deployment.
 - `.impeccable.md` — design context: users, brand personality, aesthetic direction, design principles.
 - A working, demonstrable app (initial demo canvas data in `src/lib`).
-- No testimonials, usage metrics, customer names, or press exist. Future work must not fabricate them; all demonstrations use clearly-labeled synthetic data.
+- No testimonials, usage metrics, customer names, or press exist. Future work must not fabricate them.
 
 ## Product Principles
 
@@ -59,4 +59,4 @@ Used in design-system planning and audit workflows alongside Figma and code: map
 2. **Structural fidelity to Figma, honestly stated.** The plan mirrors Figma's model so it transfers; never imply integration.
 3. **Precision over decoration.** Every element earns its place; no ornamental gradients, glows, or nested cards.
 4. **Color carries meaning.** Per-type colors are semantic, never generic accents.
-5. **Prove, don't claim.** Demonstrate with the real mechanism and labeled synthetic data; invent no proof.
+5. **Prove, don't claim.** Demonstrate with the real mechanism; invent no proof.

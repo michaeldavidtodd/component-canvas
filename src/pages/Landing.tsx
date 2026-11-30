@@ -56,7 +56,7 @@ const Landing = () => {
 					<span className="lp-mono" style={{ color: 'var(--lp-ink)' }}>Component Canvas</span>
 				</span>
 				<span className="lp-mono">
-					Modeled on Figma's structure — no plugin, no sync · Demonstrations use synthetic data
+					Modeled on Figma's structure — no plugin, no sync
 				</span>
 				<nav className="lp-footer-links" aria-label="Footer">
 					{signedIn ? (

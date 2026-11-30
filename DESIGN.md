@@ -202,7 +202,7 @@ glass panels on the marketing world, no gradient text, no hero-metric rows, and
 no eyebrow/kicker label above a headline: the hero begins with the headline
 itself, sitting in the map's negative space. Breadth of proof is expressed by
 structure and honesty — the hero names what it shows (`The plan every new file
-opens with`) and every chapter stage is labelled `synthetic data` in the diagram,
+opens with`) and every chapter stage is labelled in the diagram,
 and the product describes itself as "modeled on Figma's structure;
 replicates into Figma or code", with no superlatives and no implied
 integration.
@@ -572,7 +572,7 @@ stage 16px). Never pill a card, and never square off a dock button.
 - **The drawn card:** a chapter stage draws the same card as fixed geometry — 92 units tall (`CARD_H`), width fixed per node (150–214), `rx: 8`, on `#1E293B` (the dark `--workspace`) with a `2px #2A3750` stroke and nothing else.
 - **Contents, top to bottom:** the kind label — `Main Component`, `Variant`, `Sub Component`, `Token Literal`, `Token Semantic`, `Instance` (the app's own `getNodeTypeLabel` vocabulary, nothing more) — in Inter 500 13px filled with the node's type colour; a 20-unit icon tile at the top right (`rx: 5`, fill in the type colour) holding a `#0B1220` 1.7px-stroke glyph — a 2×2 grid for main, a stacked diamond for variant, a square for sub, a three-dot circle for token, two offset squares for instance; then the name.
 - **Stage card:** the name in Inter 600 19px `#F2F6FC` (`DM Mono 500` 18px for a semantic token, whose alias is its name — the family swaps, the size stays), then a `1px #2A3750` divider at 0.7 opacity drawn for tokens only, over a bare meta row: Inter 400 11.5px `#8B97AB` on the left, a literal token's value in DM Mono 500 12px `#F2F6FC` on the right.
-- **Content:** the canvas, trace and share stages draw the synthetic teaching system (`CHAPTER_NODES`) — a main component, two variants, a sub-component, a literal, an alias, a usage and an instance — because those stages teach the literal → alias → usage chain, which the starter plan is too short to show. The hero shows the starter plan instead, rendered by the app; the structured stage draws it as a fixed drawing (`STARTER_*`).
+- **Content:** the canvas, trace and share stages draw the teaching system (`CHAPTER_NODES`) — a main component, two variants, a sub-component, a literal, an alias, a usage and an instance — because those stages teach the literal → alias → usage chain, which the starter plan is too short to show. The hero shows the starter plan instead, rendered by the app; the structured stage draws it as a fixed drawing (`STARTER_*`).
 - **Handles:** a 9–10 unit circle at the top-centre and bottom-centre, `#0B1220` fill with a `#2A3750` stroke — the app's connection handles at the app's positions.
 - **Behaviour:** cards pop in with the spring (0.7s, 35–45ms stagger). In the stage they reseat with a 900ms spring; the trace state parks the four off-chain nodes at 0.3 opacity, and the share state takes the whole map to 0.4 and steps it 80 units left. Edges are drawn from the cards' own boxes, so a card that grows pushes its connections with it.
 
@@ -586,7 +586,7 @@ stage 16px). Never pill a card, and never square off a dock button.
 
 ### Share card (stage overlay)
 - **Form:** `#0c1120` panel, `1px #2a3454`, `14px` radius, `20px` padding, at `right: 6%, top: 50%`, `width: min(360px, 44%)`. It slides in on an 800ms spring only in the share state, and its `pointer-events` follow that visibility.
-- **Contents:** `Shared link` in DM Mono cyan, a 9px-radius read-only field on `#070b16` (`11px 14px` padding, 13.5px, ellipsised) holding the synthetic link `…/#/share/7f3k9w8d`, and a 12.5px `--lp-faint` meta line: "Read-only, always current with the map. Synthetic example."
+- **Contents:** `Shared link` in DM Mono cyan, a 9px-radius read-only field on `#070b16` (`11px 14px` padding, 13.5px, ellipsised) holding the link `…/#/share/7f3k9w8d`, and a 12.5px `--lp-faint` meta line: "Read-only, always current with the map."
 - **Copy button (`.lp-copy`):** 30×30, transparent, 7px radius, a 15px clipboard glyph in `#7c86a0`; hover lifts it to `--lp-ink` on `#131a2e` — the dot-grid tone doubling as a hover fill. A click writes the visible link to the clipboard and swaps the glyph for a Signal Cyan check for 1.4s, the only cyan in the card besides the kind label.
 - **On ≤720px** it stops floating: 12px insets along the bottom of the pan frame, no fixed width.
 
@@ -623,11 +623,11 @@ stage 16px). Never pill a card, and never square off a dock button.
 
 ### Navigation
 - **Marketing top bar:** brand mark + "Component Canvas" in DM Mono 12px/0.14em uppercase left, a mono sign-in or "Open app →" link right, absolutely positioned over the map at `26px 40px`. Links inherit colour, gain underline at 4px offset on hover. No border, no background — the map is behind it.
-- **Footer:** three-part flex row on a `--lp-line` rule: brand, the honesty line ("Modeled on Figma's structure — no plugin, no sync · Demonstrations use synthetic data"), and mono links.
+- **Footer:** three-part flex row on a `--lp-line` rule: brand, the honesty line ("Modeled on Figma's structure — no plugin, no sync"), and mono links.
 
 ### Labels and Hints
 - `.lp-mono` is the single label primitive: DM Mono 12px, 0.14em tracking, uppercase, in `--lp-ink-faint` unless it names something active. The 11px dock-hint and footer cut is the only smaller size.
-- **Stage label:** a `--lp-panel` pill (`7px 12px`, `1px #232b42`, `--lp-ink-dim`, `999px`) that sits **above** the stage well, right-aligned, in flow inside `.lp-stage-wrap` (`margin: 0 2px 10px`) — never an overlay on the diagram. Every one ends in `· synthetic data`: `Canvas · synthetic data`, `Structured map · synthetic data`, `Token trace · synthetic data`, `Share link · synthetic data`. It renders at every width, phones included; the pan frame below 721px never swallows it.
+- **Stage label:** a `--lp-panel` pill (`7px 12px`, `1px #232b42`, `--lp-ink-dim`, `999px`) that sits **above** the stage well, right-aligned, in flow inside `.lp-stage-wrap` (`margin: 0 2px 10px`) — never an overlay on the diagram. The pill carries the stage's name: `Canvas`, `Structured map`, `Token trace`, `Share link`. It renders at every width, phones included; the pan frame below 721px never swallows it.
 - **Hero note:** the hero states what it shows rather than apologising for it — `The plan every new file opens with`, DM Mono in `--lp-ink-faint` at `left: 40px, bottom: 108px`, clear of the dock's `bottom: 34px` and its height. Below 1150px it joins the column in flow, centred under the canvas block.
 - **Structured-state column headers:** `Mixed` in Inter 500 12px `#F2F6FC` over each hierarchy column, its count in a `#232B42` pill, the row closed by a full-width `#1D2540` hairline. The chips carry the type themselves — the icon tile in the type colour; no kind label in the diagram.
 
@@ -642,7 +642,7 @@ stage 16px). Never pill a card, and never square off a dock button.
 - **Do** draw every diagram node as the app's own card — `#1E293B` fill, `2px #2A3750` border, an icon tile in the type colour with a dark glyph, the kind label in that colour — and let the structured stage draw the starter plan as its own chips.
 - **Do** resolve diagram edges with the app's own `getEdgeColor` rule: main↔variant violet `#8D5CFF`, anything touching a token gold `#F5B800`, everything else `#9BA7BD` at 0.5. One palette, two surfaces.
 - **Do** keep every Boldonse block at leading **1.55** — hero, section openers, closing headline, chapter titles, ledger rows. One value, no ladder: the face's ink band runs to ~1.51em and needs the room.
-- **Do** say what each demonstration is: a chapter stage carries a pill ending `· synthetic data`, and the hero carries `The plan every new file opens with`, because it is the real starter document. Describe the product the way the footer and page meta do: modeled on Figma's structure, replicates into Figma or code, no plugin, no sync.
+- **Do** say what each demonstration is: a chapter stage carries its stage pill, and the hero carries `The plan every new file opens with`, because it is the real starter document. Describe the product the way the footer and page meta do: modeled on Figma's structure, replicates into Figma or code, no plugin, no sync.
 - **Do** carry the reduced-motion path with any new animation: everything collapses to `0.01ms` with a single iteration, and elements land in their final position.
 - **Do** let a surface be lighter and hairline-edged to read as raised in the marketing world, and reserve real shadows for app layers that float over the canvas.
 

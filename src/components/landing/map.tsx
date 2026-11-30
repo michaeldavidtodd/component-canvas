@@ -2,8 +2,7 @@ import { useId, useState } from 'react';
 
 /* The landing page's diagrams, drawn in the app's own node language: the
    canvas card (kind label in the type colour, icon tile, name, meta row) and
-   the structured map's compact chip (icon tile, breadcrumb name, swatch, grip).
-   All content is synthetic demonstration data. */
+   the structured map's compact chip (icon tile, breadcrumb name, swatch, grip). */
 
 type NodeKind = 'main' | 'variant' | 'sub' | 'token' | 'instance';
 type Glyph = NodeKind;
@@ -299,14 +298,14 @@ const COLUMNS = [
 ];
 
 const STATE_LABELS = [
-	'Canvas · synthetic data',
-	'Structured map · synthetic data',
-	'Token trace · synthetic data',
-	'Share link · synthetic data',
+	'Canvas',
+	'Structured map',
+	'Token trace',
+	'Share link',
 ];
 
 const STATE_ARIA = [
-	'Free-form canvas map of a synthetic component system',
+	'Free-form canvas map of a component system',
 	'The starter plan rearranged as a structured table: columns are hierarchy levels',
 	'The same system highlighting a token chain from literal to alias to usage',
 	'The same system dimmed beside a read-only share link',
@@ -445,7 +444,7 @@ export function EvolutionMap({ state, className }: {
 							)}
 						</button>
 					</div>
-					<div className="lp-share-meta">Read-only, always current with the map. Synthetic example.</div>
+					<div className="lp-share-meta">Read-only, always current with the map.</div>
 				</div>
 			</div>
 		</div>
