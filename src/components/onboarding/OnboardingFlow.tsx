@@ -80,8 +80,13 @@ const useViewport = (): Size | null => {
   return viewport;
 };
 
-/** Four panels around the hole, so whatever sits inside it stays crisp and clickable. */
-const Scrim = ({ box, viewport, animated }: { box: Box | null; viewport: Size; animated: boolean }) => {
+/**
+ * Four panels around the hole, so whatever sits inside it stays crisp and
+ * clickable. The hole snaps to a new step's target rather than easing: the
+ * spring overshoots, and four panels animating different edges at once pull
+ * apart from each other mid-flight, showing daylight through the seams.
+ */
+const Scrim = ({ box, viewport }: { box: Box | null; viewport: Size }) => {
   const hole = box?.hole ?? null;
   const clamp = (value: number) => Math.max(0, value);
   const panels = hole
@@ -96,27 +101,17 @@ const Scrim = ({ box, viewport, animated }: { box: Box | null; viewport: Size; a
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-40">
       {panels.map((panel, index) => (
-        <div
-          key={index}
-          className={cn(
-            'pointer-events-auto absolute bg-black/30 backdrop-blur-[2px]',
-            animated && 'transition-[top,left,width,height] duration-300 ease-spring motion-reduce:transition-none',
-          )}
-          style={panel}
-        />
+        <div key={index} className="pointer-events-auto absolute bg-black/30 backdrop-blur-[2px]" style={panel} />
       ))}
     </div>
   );
 };
 
 /** The app's focus colour is the one place violet appears in chrome; a spotlight is a focus state. */
-const Ring = ({ rect, animated }: { rect: Rect; animated: boolean }) => (
+const Ring = ({ rect }: { rect: Rect }) => (
   <div
     aria-hidden="true"
-    className={cn(
-      'pointer-events-none fixed z-40 rounded-lg border border-ring/70',
-      animated && 'transition-[top,left,width,height] duration-300 ease-spring motion-reduce:transition-none',
-    )}
+    className="pointer-events-none fixed z-40 rounded-lg border border-ring/70"
     style={{ top: rect.top - 4, left: rect.left - 4, width: rect.width + 8, height: rect.height + 8 }}
   />
 );
@@ -260,9 +255,9 @@ export const OnboardingFlow = ({ isAnonymous, isMobile, onComplete, onSkip, onDi
   const viewport = useViewport();
 
   const [panelSize, setPanelSize] = useState<Size | null>(null);
-  // Transitions only earn their keep between steps; the first placement is instant,
-  // so the panel never slides in from the top-left corner of the screen.
-  const [isPlaced, setIsPlaced] = useState(false);
+  // The panel glides between steps but appears in place on first paint, so it
+  // never slides in from the top-left corner of the screen.
+  const [hasPlacedPanel, setHasPlacedPanel] = useState(false);
 
   // Measured before paint, so the panel appears in its final place instead of jumping.
   useLayoutEffect(() => {
@@ -282,7 +277,7 @@ export const OnboardingFlow = ({ isAnonymous, isMobile, onComplete, onSkip, onDi
   const isPositioned = position !== null;
 
   useEffect(() => {
-    if (isPositioned) setIsPlaced(true);
+    if (isPositioned) setHasPlacedPanel(true);
   }, [isPositioned]);
 
   const goNext = useCallback(() => {
@@ -331,8 +326,8 @@ export const OnboardingFlow = ({ isAnonymous, isMobile, onComplete, onSkip, onDi
 
   return (
     <>
-      <Scrim box={box} viewport={viewport} animated={isPlaced} />
-      {box ? <Ring rect={box.ring} animated={isPlaced} /> : null}
+      <Scrim box={box} viewport={viewport} />
+      {box ? <Ring rect={box.ring} /> : null}
 
       <OnboardingPanel
         ref={panelRef}
@@ -340,7 +335,7 @@ export const OnboardingFlow = ({ isAnonymous, isMobile, onComplete, onSkip, onDi
         index={stepIndex}
         total={steps.length}
         style={panelStyle}
-        className={cn(isPlaced && 'transition-[top,left] duration-300 ease-spring motion-reduce:transition-none')}
+        className={cn(hasPlacedPanel && 'transition-[top,left] duration-300 ease-spring motion-reduce:transition-none')}
         onNext={goNext}
         onPrevious={goPrevious}
         onSkip={onSkip}
