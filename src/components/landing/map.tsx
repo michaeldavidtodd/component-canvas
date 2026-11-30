@@ -53,9 +53,9 @@ const CHAPTER_NODES: MapNodeDef[] = [
 interface StarterChip {
 	id: string;
 	kind: NodeKind;
-	x: number;
+	/** Column the leaf belongs to: an index into STARTER_COLUMNS. */
+	col: number;
 	y: number;
-	w: number;
 	/** Dimmed breadcrumb prefix; the bold segment follows it. Tokens carry no prefix. */
 	prefix?: string;
 	/** Bold last segment (components) or the full mono alias (tokens). */
@@ -65,30 +65,49 @@ interface StarterChip {
 	swatch?: string;
 }
 
+/* The structured stage's grid. A column's vertical rule is its left edge, and
+   the column runs COL_PAD wider than its chip on each side: the header, the
+   count pill and every chip sit inside the column rather than on its divider.
+   Chips and edges are placed from these columns, so they cannot drift from the
+   rules. */
+const COL_PAD = 12;
+
 const STARTER_COLUMNS = [
 	{ x: 24, w: 380, label: 'Mixed', count: 2 },
 	{ x: 424, w: 380, label: 'Mixed', count: 2 },
 	{ x: 824, w: 402, label: 'Mixed', count: 3 },
 ];
 
+/* A chip fills its column's content box: COL_PAD in from the rule, COL_PAD in
+   from the column's right boundary. */
+const chipBox = (col: number) => {
+	const column = STARTER_COLUMNS[col];
+	return { x: column.x + COL_PAD, w: column.w - COL_PAD * 2 };
+};
+const chipEnd = (box: { x: number; w: number }) => box.x + box.w;
+
+const [mainChip, variantChip, subChip] = [0, 1, 2].map(chipBox);
+
 const STARTER_CHIPS: StarterChip[] = [
-	{ id: 'btn', kind: 'main', x: 24, y: 64, w: 356, name: 'Button' },
-	{ id: 'brand', kind: 'token', x: 24, y: 152, w: 356, name: 'brand', mono: true },
-	{ id: 'primary', kind: 'variant', x: 424, y: 64, w: 356, prefix: 'Button / ', name: 'Primary Button', swatch: '#4f46e5' },
-	{ id: 'primary-tok', kind: 'token', x: 424, y: 152, w: 356, name: 'brand.primary', mono: true },
-	{ id: 'icon', kind: 'sub', x: 824, y: 64, w: 378, prefix: 'Button / Primary Button / ', name: 'Button Icon' },
-	{ id: 'fg', kind: 'token', x: 824, y: 152, w: 378, name: 'brand.primary.foreground', mono: true, swatch: '#eef2ff' },
-	{ id: 'bg', kind: 'token', x: 824, y: 212, w: 378, name: 'brand.primary.background', mono: true, swatch: '#4f46e5' },
+	{ id: 'btn', kind: 'main', col: 0, y: 64, name: 'Button' },
+	{ id: 'brand', kind: 'token', col: 0, y: 152, name: 'brand', mono: true },
+	{ id: 'primary', kind: 'variant', col: 1, y: 64, prefix: 'Button / ', name: 'Primary Button', swatch: '#4f46e5' },
+	{ id: 'primary-tok', kind: 'token', col: 1, y: 152, name: 'brand.primary', mono: true },
+	{ id: 'icon', kind: 'sub', col: 2, y: 64, prefix: 'Button / Primary Button / ', name: 'Button Icon' },
+	{ id: 'fg', kind: 'token', col: 2, y: 152, name: 'brand.primary.foreground', mono: true, swatch: '#eef2ff' },
+	{ id: 'bg', kind: 'token', col: 2, y: 212, name: 'brand.primary.background', mono: true, swatch: '#4f46e5' },
 ];
 
 /* Edges between chip centres, resolved by the app's own colour rule: main↔variant
    violet, anything touching a token gold, everything else grey. */
+const lastTurn = (chipEnd(variantChip) + subChip.x) / 2;
+
 const STARTER_EDGES: EdgeDef[] = [
-	{ d: 'M 380 84 L 424 84', k: 'violet' },
-	{ d: 'M 780 84 L 824 84', k: 'grey' },
-	{ d: 'M 380 172 L 424 172', k: 'gold' },
-	{ d: 'M 780 172 L 824 172', k: 'gold' },
-	{ d: 'M 780 172 C 802 172 802 232 824 232', k: 'gold' },
+	{ d: `M ${chipEnd(mainChip)} 84 L ${variantChip.x} 84`, k: 'violet' },
+	{ d: `M ${chipEnd(variantChip)} 84 L ${subChip.x} 84`, k: 'grey' },
+	{ d: `M ${chipEnd(mainChip)} 172 L ${variantChip.x} 172`, k: 'gold' },
+	{ d: `M ${chipEnd(variantChip)} 172 L ${subChip.x} 172`, k: 'gold' },
+	{ d: `M ${chipEnd(variantChip)} 172 C ${lastTurn} 172 ${lastTurn} 232 ${subChip.x} 232`, k: 'gold' },
 ];
 
 /* Icon-tile glyphs, drawn dark on the type-colour tile (as in-app). */
@@ -356,41 +375,44 @@ export function EvolutionMap({ state, className }: {
 							<g className="lp-starter-cols">
 								{STARTER_COLUMNS.map((c) => (
 									<g key={c.x}>
-										<text x={c.x} y={31} className="lp-colhead">{c.label}</text>
-										<g transform={`translate(${c.x + c.w - 26}, 19)`}>
+										<text x={c.x + COL_PAD} y={31} className="lp-colhead">{c.label}</text>
+										<g transform={`translate(${c.x + c.w - COL_PAD - 26}, 19)`}>
 											<rect width={26} height={16} rx={8} className="lp-colpill" />
 											<text x={13} y={11.5} textAnchor="middle" className="lp-colpill-t">{c.count}</text>
 										</g>
 										<line x1={c.x} y1={46} x2={c.x} y2={600} className="lp-colrule" />
 									</g>
 								))}
-								<line x1={24} x2={1226} y1={46} y2={46} className="lp-colrule lp-colrule-top" />
+								<line x1={STARTER_COLUMNS[0].x} x2={chipEnd(subChip) + COL_PAD} y1={46} y2={46} className="lp-colrule lp-colrule-top" />
 							</g>
-							{STARTER_CHIPS.map((chip) => (
-								<g key={chip.id} transform={`translate(${chip.x}, ${chip.y})`}>
-									<rect width={chip.w} height={CHIP_H} rx={8} className="lp-ncard" />
-									<NodeTile kind={chip.kind} x={10} y={10} />
-									{chip.mono ? (
-										<text x={38} y={25} className="lp-cname lp-mono-name">{chip.name}</text>
-									) : (
-										<text x={38} y={25} className="lp-cname">
-											{chip.prefix && <tspan className="lp-cprefix">{chip.prefix}</tspan>}
-											<tspan>{chip.name}</tspan>
-										</text>
-									)}
-									{chip.swatch && (
-										<rect x={chip.w - 40} y={13} width={14} height={14} rx={3} fill={chip.swatch} stroke="#2a3750" strokeWidth={1} />
-									)}
-									<g className="lp-grip" transform={`translate(${chip.w - 15}, 0)`}>
-										{[12, 19, 26].map((cy) => (
-											<g key={cy}>
-												<circle cx={0} cy={cy} r={1.2} />
-												<circle cx={5} cy={cy} r={1.2} />
-											</g>
-										))}
+							{STARTER_CHIPS.map((chip) => {
+								const box = chipBox(chip.col);
+								return (
+									<g key={chip.id} transform={`translate(${box.x}, ${chip.y})`}>
+										<rect width={box.w} height={CHIP_H} rx={8} className="lp-ncard" />
+										<NodeTile kind={chip.kind} x={10} y={10} />
+										{chip.mono ? (
+											<text x={38} y={25} className="lp-cname lp-mono-name">{chip.name}</text>
+										) : (
+											<text x={38} y={25} className="lp-cname">
+												{chip.prefix && <tspan className="lp-cprefix">{chip.prefix}</tspan>}
+												<tspan>{chip.name}</tspan>
+											</text>
+										)}
+										{chip.swatch && (
+											<rect x={box.w - 40} y={13} width={14} height={14} rx={3} fill={chip.swatch} stroke="#2a3750" strokeWidth={1} />
+										)}
+										<g className="lp-grip" transform={`translate(${box.w - 15}, 0)`}>
+											{[12, 19, 26].map((cy) => (
+												<g key={cy}>
+													<circle cx={0} cy={cy} r={1.2} />
+													<circle cx={5} cy={cy} r={1.2} />
+												</g>
+											))}
+										</g>
 									</g>
-								</g>
-							))}
+								);
+							})}
 						</g>
 					</g>
 				</svg>
