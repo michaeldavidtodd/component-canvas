@@ -59,6 +59,10 @@ interface AiReviewChatProps {
 	onApplyFixes: (fixes: ReviewFix[]) => boolean[];
 	/** Point the canvas and the map at the node a finding refers to. */
 	onSelectNode?: (nodeId: string) => void;
+	/** Whether there is an account behind this request. */
+	signedIn: boolean;
+	/** Send a guest to create one. */
+	onSignIn: () => void;
 }
 
 const DISCLOSURE_KEY = "ai-review-disclosure-dismissed";
@@ -174,6 +178,25 @@ const Disclosure = ({ onDismiss }: { onDismiss: () => void }) => (
 		</CollapsibleContent>
 	</Collapsible>
 );
+
+/**
+ * What a guest sees instead of the intake.
+ *
+ * The advisor runs on our key, so every question is tied to an account. Saying
+ * so here is cheaper than a request the function will refuse.
+ */
+const SignedOutCard = ({ onSignIn }: { onSignIn: () => void }) => (
+<div className="rounded-xl border border-border bg-card px-5 py-5">
+	<h2 className="text-sm font-medium text-foreground">Create an account to use the advisor</h2>
+	<p className="mt-2 text-sm text-muted-foreground">Questions run on our key, so they're tied to an account. Accounts are free, and your projects are saved with one.</p>
+	{/* Keep in step with ADVISOR_BUDGET_USD in supabase/functions/_shared/advisorCost.ts. */}
+	<p className="mt-1 text-xs text-muted-foreground">Each account includes $1 of advisor usage.</p>
+	<Button className="mt-4" size="sm" onClick={onSignIn}>
+		Create an account
+	</Button>
+</div>
+);
+
 
 /** A turn in the thread. The extra fields are display context, never sent. */
 interface ThreadTurn extends ChatTurn {
@@ -336,7 +359,7 @@ const AdvisorSidebar = ({ entries, findings, onSelectNode, onReference }: { entr
 	);
 };
 
-export const AiReviewChat = ({ open, onOpenChange, document: projection, findings, validateFix, onApplyFixes, onSelectNode }: AiReviewChatProps) => {
+export const AiReviewChat = ({ open, onOpenChange, document: projection, findings, validateFix, onApplyFixes, onSelectNode, signedIn, onSignIn }: AiReviewChatProps) => {
 	const [input, setInput] = useState("");
 	const [references, setReferences] = useState<AuditFinding[]>([]);
 	const [mention, setMention] = useState<MentionQuery | null>(null);
@@ -569,8 +592,14 @@ export const AiReviewChat = ({ open, onOpenChange, document: projection, finding
 									<div className="scroll-fade-b h-full overflow-y-auto overscroll-contain px-4 py-6 sm:px-6">
 										<div className="mx-auto flex min-h-full w-full max-w-3xl flex-col">
 											<div className="my-auto flex flex-col gap-4">
-												<Intake onSubmit={(submission) => void send(submission.message, submission.answers, references)} />
-												{showDisclosure && <Disclosure onDismiss={dismissDisclosure} />}
+												{signedIn ? (
+													<>
+														<Intake onSubmit={(submission) => void send(submission.message, submission.answers, references)} />
+														{showDisclosure && <Disclosure onDismiss={dismissDisclosure} />}
+													</>
+												) : (
+													<SignedOutCard onSignIn={onSignIn} />
+												)}
 											</div>
 										</div>
 									</div>
@@ -711,7 +740,8 @@ export const AiReviewChat = ({ open, onOpenChange, document: projection, finding
 												autoFocus
 												rows={1}
 												value={input}
-												placeholder="Ask about your token structure…"
+												disabled={!signedIn}
+												placeholder={signedIn ? "Ask about your token structure…" : "Create an account to ask the advisor…"}
 												onChange={(event) => {
 													setInput(event.target.value);
 													syncMention();
@@ -750,13 +780,22 @@ export const AiReviewChat = ({ open, onOpenChange, document: projection, finding
 													Stop
 												</Button>
 											) : (
-												<Button type="submit" size="icon" disabled={!input.trim()} aria-label="Send question">
+												<Button type="submit" size="icon" disabled={!signedIn || !input.trim()} aria-label="Send question">
 													<ArrowUp />
 												</Button>
 											)}
 										</div>
 									</div>
-									<p className="mt-1.5 px-1 text-xs text-muted-foreground">Enter to send · Shift+Enter for a new line · @ to reference a finding</p>
+									{signedIn ? (
+										<p className="mt-1.5 px-1 text-xs text-muted-foreground">Enter to send · Shift+Enter for a new line · @ to reference a finding</p>
+									) : (
+										<div className="mt-1.5 flex items-center justify-between gap-3 px-1">
+											<p className="text-xs text-muted-foreground">Create an account to use the advisor.</p>
+											<Button type="button" size="xs" variant="secondary" onClick={onSignIn}>
+												Create an account
+											</Button>
+										</div>
+									)}
 								</div>
 							</form>
 						</div>

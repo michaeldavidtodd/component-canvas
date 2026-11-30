@@ -1770,6 +1770,8 @@ export const ComponentLibraryPlanner = ({
 					validateFix={handleValidateFix}
 					onApplyFixes={handleApplyAiFixes}
 					onSelectNode={handleSelectNodeId}
+					signedIn={!!user && !isAnonymous}
+					onSignIn={() => navigate("/auth")}
 				/>
 			)}
 

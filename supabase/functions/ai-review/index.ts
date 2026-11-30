@@ -10,7 +10,8 @@
  * and streams the response back unchanged.
  */
 import { bearerToken, parseUserId, userEndpoint } from "../_shared/auth.ts";
-import { buildChatRequest, validateReviewRequest } from "../_shared/aiReview.ts";
+import { ADVISOR_BUDGET_USD, estimatePromptTokens, requestCostUsd } from "../_shared/advisorCost.ts";
+import { ADVISOR_MODEL, MAX_COMPLETION_TOKENS, buildChatRequest, validateReviewRequest, type ReviewRequest } from "../_shared/aiReview.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
@@ -35,11 +36,14 @@ const json = (body: unknown, status: number, origin: string | null): Response =>
 		headers: { ...corsHeaders(origin, configuredOrigins()), "Content-Type": "application/json" },
 	});
 
+/** The project's base URL, which the service calls below start from. */
+const projectUrl = (): string | null => Deno.env.get("SUPABASE_URL") ?? null;
+
 /** The auth service this project can ask who a token belongs to. */
 const authService = (): { url: string; apikey: string } | null => {
 	// Supabase injects both into every function. The newer publishable keys arrive
 	// under the second name.
-	const baseUrl = Deno.env.get("SUPABASE_URL");
+	const baseUrl = projectUrl();
 	const apikey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
 	if (!baseUrl || !apikey) return null;
 	return { url: userEndpoint(baseUrl), apikey };
@@ -50,6 +54,12 @@ type Caller = { kind: "user"; userId: string } | { kind: "refusal"; status: numb
 
 /** The answer for every path that does not identify a signed-in user. */
 const SIGN_IN_REQUIRED: Caller = { kind: "refusal", status: 401, error: "Sign in to ask the design-system advisor" };
+
+/** What the budget check said about a request. */
+type Charge = { kind: "charged" } | { kind: "refusal"; status: number; error: string };
+
+/** What a caller sees when the allowance is gone. */
+const BUDGET_SPENT = `Your advisor allowance is used up. Each account includes $${ADVISOR_BUDGET_USD} of advisor usage.`;
 
 /**
  * Who is behind the Authorization header.
@@ -81,6 +91,52 @@ const caller = async (authorization: string | null): Promise<Caller> => {
 	const userId = parseUserId(await response.json().catch(() => null));
 	if (!userId) return SIGN_IN_REQUIRED;
 	return { kind: "user", userId };
+};
+
+/**
+ * Charge one request against the caller's advisor budget.
+ *
+ * The charge is the request's ceiling — the input estimate plus the whole
+ * completion allowance — rather than its final cost. The proxy streams and never
+ * sees the provider's token count, and charging afterwards would let a caller
+ * stop each response just before completion and spend for free. At this model's
+ * price the ceiling is a few cents, so it tracks the real cost closely.
+ */
+const chargeAdvisor = async (userId: string, request: ReviewRequest): Promise<Charge> => {
+	const baseUrl = projectUrl();
+	const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+	if (!baseUrl || !serviceKey) {
+		return { kind: "refusal", status: 500, error: "The advisor function has no SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY" };
+	}
+
+	const charge = {
+		p_user: userId,
+		p_model: ADVISOR_MODEL,
+		p_prompt_tokens: estimatePromptTokens(request),
+		p_completion_tokens: MAX_COMPLETION_TOKENS,
+		p_cost: requestCostUsd(request, MAX_COMPLETION_TOKENS),
+		p_limit: ADVISOR_BUDGET_USD,
+	};
+
+	let response: Response;
+	try {
+		response = await fetch(`${baseUrl.replace(/\/+$/, "")}/rest/v1/rpc/ai_advisor_charge`, {
+			method: "POST",
+			headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" },
+			body: JSON.stringify(charge),
+		});
+	} catch {
+		return { kind: "refusal", status: 502, error: "The usage service is unreachable" };
+	}
+	if (!response.ok) return { kind: "refusal", status: 502, error: "The usage service could not answer" };
+
+	const rows = (await response.json().catch(() => null)) as { allowed?: unknown }[] | null;
+	if (!Array.isArray(rows) || rows.length === 0) {
+		return { kind: "refusal", status: 502, error: "The usage service could not answer" };
+	}
+	// A refused charge records nothing, so a request that never ran costs nothing.
+	if (rows[0].allowed !== true) return { kind: "refusal", status: 402, error: BUDGET_SPENT };
+	return { kind: "charged" };
 };
 
 Deno.serve(async (request) => {
@@ -118,6 +174,13 @@ Deno.serve(async (request) => {
 			return json({ error: accepted.error }, accepted.status, origin);
 		}
 
+		// Charge before spending. The caller's allowance is the only thing standing
+		// between a script and the shared OpenRouter key.
+		const charged = await chargeAdvisor(identified.userId, accepted.request);
+		if (charged.kind === "refusal") {
+			return json({ error: charged.error }, charged.status, origin);
+		}
+
 		const chatRequest = buildChatRequest(accepted.request);
 
 		let upstream: Response;
@@ -135,14 +198,20 @@ Deno.serve(async (request) => {
 				signal: request.signal,
 			});
 		} catch (error) {
-			return json({ error: "OpenRouter request failed", model: chatRequest.model, detail: String(error) }, 502, origin);
+			// The caller gets nothing about our account; the log keeps the detail.
+			console.error("advisor upstream unreachable", error);
+			return json({ error: "The advisor is unavailable. Try again." }, 502, origin);
 		}
 
 		if (!upstream.ok) {
-			// Include the model so the client can name it when ZDR-only routing leaves
-			// no provider for that model.
 			const detail = await upstream.text();
-			return json({ error: "OpenRouter rejected the request", model: chatRequest.model, status: upstream.status, detail }, upstream.status, origin);
+			console.error("advisor upstream rejected the request", upstream.status, detail);
+			// The one upstream failure a person can act on: ZDR leaves no provider for
+			// the model. Everything else is our problem, not theirs.
+			if (/no allowed providers|no provider|zero data retention|zdr/i.test(detail)) {
+				return json({ error: `No zero-data-retention provider is available for ${chatRequest.model}.` }, 502, origin);
+			}
+			return json({ error: "The advisor provider rejected the request. Try again." }, 502, origin);
 		}
 
 		return new Response(upstream.body, {
@@ -157,6 +226,7 @@ Deno.serve(async (request) => {
 	} catch (error) {
 		// An unhandled throw would otherwise leave the runtime's bare 500 without
 		// CORS headers, which the browser reports as "Load failed" with no detail.
-		return json({ error: "The advisor function failed", detail: String(error) }, 500, origin);
+		console.error("advisor function failed", error);
+		return json({ error: "The advisor is unavailable. Try again." }, 500, origin);
 	}
 });

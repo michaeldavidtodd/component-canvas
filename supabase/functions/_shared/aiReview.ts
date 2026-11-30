@@ -7,20 +7,8 @@
  * Deno, where the app's `@/` path aliases do not resolve.
  */
 
-/**
- * Models offered in the picker. Verified against the OpenRouter catalog to
- * support tool calling and structured outputs. Model ids churn, so this list is
- * a starting point rather than a contract.
- */
-export const RECOMMENDED_MODELS = [
-	"anthropic/claude-sonnet-4.5",
-	"openai/gpt-5.2",
-	"google/gemini-3.1-pro-preview",
-	"deepseek/deepseek-v4.1-flash-1017",
-] as const;
-
-/** Used when the caller does not name a model. */
-export const DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash-1017";
+/** The only model the advisor may use; `buildChatRequest` sends exactly this. */
+export const ADVISOR_MODEL = "deepseek/deepseek-v4.1-flash-1017";
 
 /**
  * The operation kinds the agent may propose. Kept in sync with the `Operation`
@@ -58,8 +46,6 @@ export interface ToolDefinition {
 
 /** The body the client posts to the edge function. */
 export interface ReviewRequest {
-	/** Optional model override; falls back to `DEFAULT_MODEL`. */
-	model?: string;
 	/** The conversation so far, without the system or document context. */
 	messages: ClientMessage[];
 	/** The whitelisted document projection. */
@@ -203,7 +189,7 @@ export const PROPOSE_FIXES_TOOL: ToolDefinition = {
  * only to providers that do not retain it.
  */
 export const buildChatRequest = (request: ReviewRequest): OpenRouterRequest => ({
-	model: request.model?.trim() || DEFAULT_MODEL,
+	model: ADVISOR_MODEL,
 	messages: [
 		{ role: "system", content: SYSTEM_PROMPT },
 		{
@@ -260,7 +246,7 @@ export const validateReviewRequest = (body: unknown): ValidationResult => {
 		return refusal(400, "Request body must be a JSON object");
 	}
 
-	const candidate = body as { model?: unknown; messages?: unknown; document?: unknown; findings?: unknown };
+	const candidate = body as { messages?: unknown; document?: unknown; findings?: unknown };
 	if (!Array.isArray(candidate.messages) || candidate.messages.length === 0) {
 		return refusal(400, "messages must be a non-empty array");
 	}
@@ -298,9 +284,6 @@ export const validateReviewRequest = (body: unknown): ValidationResult => {
 	return {
 		kind: "accepted",
 		request: {
-			// A non-string model is ignored rather than rejected: it can only carry a
-			// preference, so the default model is the safe reading.
-			model: typeof candidate.model === "string" ? candidate.model : undefined,
 			messages,
 			document: candidate.document,
 			findings: candidate.findings,

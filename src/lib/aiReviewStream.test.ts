@@ -176,13 +176,15 @@ describe("readReviewStream", () => {
 });
 
 describe("describeFailure", () => {
-	it("names the model when no ZDR provider is available", () => {
-		const message = describeFailure(
-			404,
-			JSON.stringify({ error: "Not Found", detail: "No allowed providers are available for the selected model", model: "openai/gpt-5.2" }),
-		);
-		expect(message).toContain("openai/gpt-5.2");
+	it("passes the function's ZDR sentence through", () => {
+		const message = describeFailure(502, JSON.stringify({ error: "No zero-data-retention provider is available for deepseek/deepseek-v4.1-flash-1017." }));
+		expect(message).toContain("deepseek/deepseek-v4.1-flash-1017");
 		expect(message).toContain("zero-data-retention");
+	});
+
+	it("passes a spent allowance through unchanged", () => {
+		const message = describeFailure(402, JSON.stringify({ error: "Your advisor allowance is used up. Each account includes $1 of advisor usage." }));
+		expect(message).toBe("Your advisor allowance is used up. Each account includes $1 of advisor usage.");
 	});
 
 	it("names the missing secret so the setup problem is obvious", () => {

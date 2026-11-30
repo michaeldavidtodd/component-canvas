@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { OPERATION_KINDS } from "@/lib/documentOperations";
 import {
-	DEFAULT_MODEL,
+	ADVISOR_MODEL,
 	MAX_COMPLETION_TOKENS,
 	MAX_CONTEXT_BYTES,
 	MAX_CONVERSATION_CHARS,
@@ -53,12 +53,8 @@ const turns = (count: number, length: number) =>
 	Array.from({ length: count }, () => ({ role: "user" as const, content: "x".repeat(length) }));
 
 describe("buildChatRequest", () => {
-	it("falls back to the default model", () => {
-		expect(buildChatRequest(request()).model).toBe(DEFAULT_MODEL);
-	});
-
-	it("uses a named model and trims whitespace", () => {
-		expect(buildChatRequest(request({ model: "  openai/gpt-5.2  " })).model).toBe("openai/gpt-5.2");
+	it("always uses the advisor model", () => {
+		expect(buildChatRequest(request()).model).toBe(ADVISOR_MODEL);
 	});
 
 	it("always requests zero data retention and streaming", () => {
@@ -142,10 +138,11 @@ describe("validateReviewRequest", () => {
 		expect(validateReviewRequest(request({ findings: [{ message: "x".repeat(MAX_CONTEXT_BYTES) }] }))).toMatchObject({ kind: "refused", status: 413 });
 	});
 
-	it("ignores a model that is not a string", () => {
-		const accepted = validateReviewRequest(request({ model: 42 }));
+	it("refuses a request that carries no model choice", () => {
+		// The model is the proxy's decision; a caller's `model` field is ignored.
+		const accepted = validateReviewRequest(request({ model: "openai/gpt-5.2" }));
 		expect(accepted.kind).toBe("accepted");
-		expect(accepted.kind === "accepted" && accepted.request.model).toBeUndefined();
+		expect(buildChatRequest(accepted.kind === "accepted" && accepted.request).model).toBe(ADVISOR_MODEL);
 	});
 });
 

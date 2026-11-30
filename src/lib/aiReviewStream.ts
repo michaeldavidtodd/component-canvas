@@ -267,25 +267,19 @@ export const describeNetworkFailure = (cause: unknown): string => {
 /**
  * Turn a failed response into a message a person can act on.
  *
- * A zero-data-retention-only request fails when no provider for the chosen model
- * offers ZDR, so that case is named explicitly rather than surfaced as a generic
- * HTTP error. A missing server secret is likewise named, since it is a setup
- * problem the person can fix rather than a transient failure.
+ * The function writes its refusals for people — a missing session, a spent
+ * allowance, a document over the ceiling — so the server's sentence is the
+ * message. Only the missing-secret case gets expanded here, because it is a
+ * setup problem the reader can fix rather than a request they can change.
  */
 export const describeFailure = (status: number, body: string): string => {
 	try {
-		const parsed = JSON.parse(body) as { detail?: unknown; error?: unknown; model?: unknown };
-		const detail = typeof parsed.detail === "string" ? parsed.detail : "";
+		const parsed = JSON.parse(body) as { error?: unknown };
 		const error = typeof parsed.error === "string" ? parsed.error : "";
-		const model = typeof parsed.model === "string" ? parsed.model : "";
-		if (/no allowed providers|no provider|zero data retention|zdr/i.test(detail)) {
-			return `No zero-data-retention provider is available for ${model || "that model"}. Choose another model, or allow non-ZDR routing.`;
-		}
 		if (error === "OPENROUTER_API_KEY is not configured") {
 			return "The advisor isn't configured: the ai-review function has no OPENROUTER_API_KEY secret. Set it with `supabase secrets set OPENROUTER_API_KEY=…` and try again.";
 		}
-		if (detail) return `The advisor request failed (${status}). ${detail}`;
-		if (error) return `The advisor request failed (${status}). ${error}`;
+		if (error) return error;
 	} catch {
 		// Not JSON; fall through to the raw body.
 	}

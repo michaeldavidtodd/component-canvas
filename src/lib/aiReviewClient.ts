@@ -18,8 +18,6 @@ export interface StreamReviewOptions {
 	findings: unknown;
 	/** The conversation so far, without the document or findings context. */
 	messages: ChatTurn[];
-	/** Optional model override; the edge function falls back to its default. */
-	model?: string;
 	/** Aborts the request and the upstream generation. */
 	signal?: AbortSignal;
 	/** Called with each streamed narrative chunk. */
@@ -46,7 +44,6 @@ export const streamReview = async (options: StreamReviewOptions): Promise<Review
 				"Content-Type": "application/json",
 			},
 			body: JSON.stringify({
-				model: options.model,
 				messages: options.messages,
 				document: options.document,
 				findings: options.findings,

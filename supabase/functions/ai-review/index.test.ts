@@ -28,6 +28,7 @@ beforeEach(() => {
 	// What the Edge Runtime injects into every function.
 	env.SUPABASE_URL = "https://ref.supabase.co";
 	env.SUPABASE_ANON_KEY = "anon";
+	env.SUPABASE_SERVICE_ROLE_KEY = "service";
 });
 
 afterEach(() => {
@@ -95,15 +96,36 @@ describe("ai-review handler", () => {
 		expect(response.status).toBe(413);
 	});
 
-	it("forwards a signed-in request with the answer bounded", async () => {
+	it("refuses a caller whose allowance is spent", async () => {
 		env.OPENROUTER_API_KEY = "sk-or-test";
 		const fetchSpy = vi.spyOn(globalThis, "fetch");
 		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ id: "user-1" }), { status: 200 }));
+		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify([{ spent: 1, allowed: false }]), { status: 200 }));
+		const response = await handler(post(review, { authorization: "Bearer session-token" }));
+
+		expect(response.status).toBe(402);
+		expect(await response.json()).toEqual({ error: "Your advisor allowance is used up. Each account includes $1 of advisor usage." });
+		// The charge is the last call made; OpenRouter was never reached.
+		expect(fetchSpy).toHaveBeenCalledTimes(2);
+		expect(String(fetchSpy.mock.calls[1][0])).toBe("https://ref.supabase.co/rest/v1/rpc/ai_advisor_charge");
+	});
+
+	it("forwards a charged request with the answer bounded", async () => {
+		env.OPENROUTER_API_KEY = "sk-or-test";
+		const fetchSpy = vi.spyOn(globalThis, "fetch");
+		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ id: "user-1" }), { status: 200 }));
+		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify([{ spent: 0.01, allowed: true }]), { status: 200 }));
 		fetchSpy.mockResolvedValueOnce(new Response("ok", { status: 200 }));
 		const response = await handler(post(review, { authorization: "Bearer session-token" }));
 
 		expect(response.status).toBe(200);
-		const forwarded = JSON.parse(String(fetchSpy.mock.calls[1][1].body));
+		const charge = JSON.parse(String(fetchSpy.mock.calls[1][1].body));
+		expect(charge.p_limit).toBe(1);
+		expect(charge.p_cost).toBeGreaterThan(0);
+		expect(charge.p_cost).toBeLessThan(1);
+
+		const forwarded = JSON.parse(String(fetchSpy.mock.calls[2][1].body));
+		expect(forwarded.model).toBe("deepseek/deepseek-v4.1-flash-1017");
 		expect(forwarded.max_completion_tokens).toBeGreaterThan(0);
 		expect(forwarded.messages.map((message: { role: string }) => message.role)).toEqual(["system", "system", "user"]);
 	});
