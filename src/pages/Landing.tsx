@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { Hero } from '@/components/landing/Hero';
 import { Chapters } from '@/components/landing/Chapters';
 import { Checks } from '@/components/landing/Checks';
 import { Benefits } from '@/components/landing/Benefits';
 import { Closing } from '@/components/landing/Closing';
+import { SiteFooter } from '@/components/landing/SiteFooter';
 import '@/components/landing/landing.css';
 
 const Landing = () => {
@@ -52,25 +53,7 @@ const Landing = () => {
 			<Benefits />
 			<Closing signedIn={signedIn} onGuest={handleGuest} />
 
-			<footer className="lp-footer">
-				<span className="lp-brand">
-					<span className="lp-mark" aria-hidden="true"><i /><i /><i /><i /></span>
-					<span className="lp-mono" style={{ color: 'var(--lp-ink)' }}>Component Canvas</span>
-				</span>
-				<span className="lp-mono">
-					Modeled on Figma's structure — no plugin, no sync
-				</span>
-				<nav className="lp-footer-links" aria-label="Footer">
-					{signedIn ? (
-						<Link className="lp-mono" to="/app" data-textlink>Open app</Link>
-					) : (
-						<>
-							<Link className="lp-mono" to="/auth" data-textlink>Sign in</Link>
-							<Link className="lp-mono" to="/auth?mode=signup" data-textlink>Start free</Link>
-						</>
-					)}
-				</nav>
-			</footer>
+			<SiteFooter signedIn={signedIn} />
 		</div>
 	);
 };

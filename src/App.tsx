@@ -10,7 +10,9 @@ import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Landing from "./pages/Landing";
 import SharedProject from "./pages/SharedProject";
+import Privacy from "./pages/Privacy";
 import NotFound from "./pages/NotFound";
+import { ScrollToTop } from "./components/ScrollToTop";
 
 const queryClient = new QueryClient();
 
@@ -23,12 +25,14 @@ const App = () => (
             <Toaster />
             <Sonner />
             <HashRouter>
+              <ScrollToTop />
               <Routes>
                 									<Route path="/" element={<Landing />} />
                 <Route path="/app" element={<Index />} />
                 <Route path="/app/:projectId" element={<Index />} />
                 <Route path="/auth" element={<Auth />} />
                 <Route path="/share/:shareToken" element={<SharedProject />} />
+                <Route path="/privacy" element={<Privacy />} />
                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                 <Route path="*" element={<NotFound />} />
               </Routes>

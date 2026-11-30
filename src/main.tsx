@@ -19,4 +19,10 @@ import '@fontsource/dm-mono/latin-300.css'
 import '@fontsource/dm-mono/latin-400.css'
 import '@fontsource/dm-mono/latin-500.css'
 
+// Let ScrollToTop own the scroll position: the browser must not restore one
+// saved offset per route (reload included) on top of it.
+if (typeof window !== "undefined" && "scrollRestoration" in history) {
+  history.scrollRestoration = "manual";
+}
+
 createRoot(document.getElementById("root")!).render(<App />);
