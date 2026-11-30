@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bearerToken, parseUserId, userEndpoint } from "./auth";
+import { bearerToken, parseUser, userEndpoint } from "./auth";
 
 describe("bearerToken", () => {
 	it("reads the token out of a bearer header", () => {
@@ -30,16 +30,21 @@ describe("userEndpoint", () => {
 	});
 });
 
-describe("parseUserId", () => {
-	it("reads the id from a user payload", () => {
-		expect(parseUserId({ id: "8f1c", email: "designer@example.com" })).toBe("8f1c");
+describe("parseUser", () => {
+	it("reads the id of an account", () => {
+		expect(parseUser({ id: "8f1c", email: "designer@example.com" })).toEqual({ id: "8f1c", anonymous: false });
+	});
+
+	it("marks an anonymous session", () => {
+		// Minted from the publishable key alone, with no email to confirm.
+		expect(parseUser({ id: "8f1c", is_anonymous: true })).toEqual({ id: "8f1c", anonymous: true });
 	});
 
 	it("returns null for anything that is not a user", () => {
-		expect(parseUserId(null)).toBeNull();
-		expect(parseUserId({})).toBeNull();
-		expect(parseUserId({ id: "" })).toBeNull();
-		expect(parseUserId({ id: 7 })).toBeNull();
-		expect(parseUserId("8f1c")).toBeNull();
+		expect(parseUser(null)).toBeNull();
+		expect(parseUser({})).toBeNull();
+		expect(parseUser({ id: "" })).toBeNull();
+		expect(parseUser({ id: 7 })).toBeNull();
+		expect(parseUser("8f1c")).toBeNull();
 	});
 });

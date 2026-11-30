@@ -18,9 +18,20 @@ export const bearerToken = (authorization: string | null): string | null => {
 /** GoTrue's "who does this token belong to" endpoint for a project URL. */
 export const userEndpoint = (supabaseUrl: string): string => `${supabaseUrl.replace(/\/+$/, "")}/auth/v1/user`;
 
-/** The user id in a GoTrue user payload, or null when the body is not one. */
-export const parseUserId = (payload: unknown): string | null => {
+/** What the function needs to know about a caller. */
+export interface AdvisorUser {
+	id: string;
+	/**
+	 * True for a Supabase anonymous user: a real session, minted with nothing but
+	 * the publishable key and no email to confirm.
+	 */
+	anonymous: boolean;
+}
+
+/** The caller in a GoTrue user payload, or null when the body is not one. */
+export const parseUser = (payload: unknown): AdvisorUser | null => {
 	if (typeof payload !== "object" || payload === null) return null;
-	const id = (payload as { id?: unknown }).id;
-	return typeof id === "string" && id.length > 0 ? id : null;
+	const { id, is_anonymous } = payload as { id?: unknown; is_anonymous?: unknown };
+	if (typeof id !== "string" || id.length === 0) return null;
+	return { id, anonymous: is_anonymous === true };
 };

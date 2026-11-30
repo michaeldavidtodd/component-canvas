@@ -79,6 +79,14 @@ describe("ai-review handler", () => {
 		expect(fetchSpy.mock.calls[0][0]).toBe("https://ref.supabase.co/auth/v1/user");
 	});
 
+	it("refuses an anonymous session", async () => {
+		gotrue(200, { id: "user-1", is_anonymous: true });
+		const response = await handler(post(review, { authorization: "Bearer anonymous-session-token" }));
+
+		expect(response.status).toBe(403);
+		expect(await response.json()).toEqual({ error: "Create an account to use the design-system advisor" });
+	});
+
 	it("stops a signed-in caller at the missing OpenRouter secret", async () => {
 		gotrue(200, { id: "user-1" });
 		const response = await handler(post(review, { authorization: "Bearer session-token" }));

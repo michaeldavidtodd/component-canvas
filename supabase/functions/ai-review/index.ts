@@ -9,7 +9,7 @@
  * reaches OpenRouter. It forwards the request with zero data retention enforced
  * and streams the response back unchanged.
  */
-import { bearerToken, parseUserId, userEndpoint } from "../_shared/auth.ts";
+import { bearerToken, parseUser, userEndpoint } from "../_shared/auth.ts";
 import { ADVISOR_BUDGET_USD, estimatePromptTokens, requestCostUsd } from "../_shared/advisorCost.ts";
 import { ADVISOR_MODEL, MAX_COMPLETION_TOKENS, buildChatRequest, validateReviewRequest, type ReviewRequest } from "../_shared/aiReview.ts";
 import { corsHeaders } from "../_shared/cors.ts";
@@ -88,9 +88,17 @@ const caller = async (authorization: string | null): Promise<Caller> => {
 	if (response.status === 401 || response.status === 403) return SIGN_IN_REQUIRED;
 	if (!response.ok) return { kind: "refusal", status: 502, error: "The auth service could not answer" };
 
-	const userId = parseUserId(await response.json().catch(() => null));
-	if (!userId) return SIGN_IN_REQUIRED;
-	return { kind: "user", userId };
+	const user = parseUser(await response.json().catch(() => null));
+	if (!user) return SIGN_IN_REQUIRED;
+	// Supabase can mint an anonymous session from the publishable key alone, and
+	// `enable_anonymous_sign_ins` is on for this project. Such a session would
+	// otherwise be one more $1 allowance per identity: no email, nothing to
+	// confirm. Confirmation itself is enforced at sign-in, so any real session here
+	// already has a confirmed address.
+	if (user.anonymous) {
+		return { kind: "refusal", status: 403, error: "Create an account to use the design-system advisor" };
+	}
+	return { kind: "user", userId: user.id };
 };
 
 /**
