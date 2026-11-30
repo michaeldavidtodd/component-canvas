@@ -93,6 +93,8 @@ interface DockButtonProps {
 	ariaControls?: string;
 	ariaPressed?: boolean;
 	disabled?: boolean;
+	/** Marks the button as a target the onboarding tour can point at. */
+	onboardingTarget?: string;
 }
 
 /**
@@ -100,9 +102,9 @@ interface DockButtonProps {
  * tooltip that appears immediately on hover or focus; menu buttons instead
  * expand a panel on hover.
  */
-const DockButton = ({ icon, label, description, selected, expanded, showTooltip = true, onClick, onMouseEnter, onFocus, ariaExpanded, ariaControls, ariaPressed, disabled }: DockButtonProps) => {
+const DockButton = ({ icon, label, description, selected, expanded, showTooltip = true, onClick, onMouseEnter, onFocus, ariaExpanded, ariaControls, ariaPressed, disabled, onboardingTarget }: DockButtonProps) => {
 	const button = (
-		<button type="button" aria-label={label} aria-expanded={ariaExpanded} aria-controls={ariaControls} aria-pressed={ariaPressed} onClick={onClick} onMouseEnter={onMouseEnter} onFocus={onFocus} disabled={disabled} className={cn("flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-transparent transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-40", selected ? "bg-primary text-primary-foreground hover:bg-primary/90" : expanded ? "border-border bg-secondary text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+		<button type="button" data-onboarding-target={onboardingTarget} aria-label={label} aria-expanded={ariaExpanded} aria-controls={ariaControls} aria-pressed={ariaPressed} onClick={onClick} onMouseEnter={onMouseEnter} onFocus={onFocus} disabled={disabled} className={cn("flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-transparent transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-40", selected ? "bg-primary text-primary-foreground hover:bg-primary/90" : expanded ? "border-border bg-secondary text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
 			{icon}
 		</button>
 	);
@@ -464,6 +466,7 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 					<div className="space-y-0.5">
 						<DockRow icon={<User className="size-4" />} title="Guest mode" description="Changes aren't saved" />
 						<DockRow icon={<LogIn className="size-4" />} title="Sign in" description="Save and share your projects" tileClassName="bg-primary text-primary-foreground" onClick={onNavigateToAuth} />
+						<DockRow icon={<HelpCircle className="size-4" />} title="Tutorial" description="Replay the onboarding tour" onClick={onResetOnboarding} />
 					</div>
 				);
 			}
@@ -500,7 +503,7 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 	// amount keeps the dock row anchored to the same spot on screen.
 	return (
 		<TooltipProvider delayDuration={0} skipDelayDuration={0}>
-			<div className={`absolute left-1/2 z-20 -translate-x-1/2 transition-[bottom] duration-300 ${SPRING_EASE}`} style={{ bottom: isPanelOpen ? DOCK_BOTTOM_OPEN : DOCK_BOTTOM }} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
+			<div className={`absolute left-1/2 z-20 -translate-x-1/2 transition-[bottom] duration-300 ${SPRING_EASE}`} data-onboarding-target="dock" style={{ bottom: isPanelOpen ? DOCK_BOTTOM_OPEN : DOCK_BOTTOM }} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
 				<div
 					className={`box-content flex flex-col items-center overflow-hidden rounded-3xl border border-border bg-background/90 shadow-lg backdrop-blur-md transition-[padding] duration-300 ${SPRING_EASE} ${isPanelOpen ? DOCK_PADDING_OPEN : DOCK_PADDING}`}
 					onMouseLeave={() => setActiveGroup(null)}
@@ -525,7 +528,7 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 					<div className={`flex w-fit items-center justify-center gap-1 transition-[padding] duration-300 ${SPRING_EASE} ${isPanelOpen ? "pt-2" : ""}`}>
 						{/* View toggles: always visible, reflect the current state, and
 						    reveal their label in a tooltip on hover. */}
-						<div className="flex items-center gap-2">
+						<div className="flex items-center gap-2" data-onboarding-target="view-toggles">
 							<DockButton
 								icon={<Workflow className="size-4" />}
 								label="Canvas view"
@@ -586,7 +589,7 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 						<div className="flex items-center gap-2">
 							{groups.map((group) => {
 								const isActive = isPanelOpen && activeGroup === group.id;
-								return <DockButton key={group.id} icon={group.icon} label={group.label} description={group.description} expanded={isActive} showTooltip={false} ariaExpanded={isActive} ariaControls="node-dock-panel" onMouseEnter={() => showGroup(group.id)} onFocus={() => showGroup(group.id)} onClick={() => showGroup(group.id)} />;
+								return <DockButton key={group.id} onboardingTarget={`dock-group-${group.id}`} icon={group.icon} label={group.label} description={group.description} expanded={isActive} showTooltip={false} ariaExpanded={isActive} ariaControls="node-dock-panel" onMouseEnter={() => showGroup(group.id)} onFocus={() => showGroup(group.id)} onClick={() => showGroup(group.id)} />;
 							})}
 							<DockButton
 								icon={<Settings className="size-4" />}

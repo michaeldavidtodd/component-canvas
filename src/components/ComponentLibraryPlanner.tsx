@@ -21,12 +21,13 @@ import { VersionPreview } from "@/components/VersionPreview";
 import { ProjectBrowser } from "@/components/ProjectBrowser";
 import { AutoSaveHandler } from "./AutoSaveHandler";
 import { ProjectManager } from "./ProjectManager";
-import { OnboardingFlow } from "./OnboardingFlow";
+import { OnboardingFlow } from "./onboarding/OnboardingFlow";
 import { ComponentNodeData, ComponentType } from "@/types/component";
 import { COMPONENT_TYPES, CONNECTION_TYPES, getComponentColor, getEdgeColor } from "@/lib/componentTypes";
 import { FIT_VIEW_OPTIONS, MIN_ZOOM, getBelowTreePlacement } from "@/lib/canvas";
 import { getLayoutedDocument, areTreeNodesMeasured, type LayoutDirection } from "@/lib/graphLayout";
 import { normalizeEdges } from "@/lib/edges";
+import { forgetOnboarding, hasSeenOnboarding, markOnboardingSeen, onboardingAudience } from "@/lib/onboarding";
 import { normalizeDocument } from "@/lib/nodes";
 import { disposeCssImportWorker, runCssImport } from "@/lib/cssImportWorker";
 import type { NormalizedCssToken } from "@/lib/cssTokenNormalize";
@@ -460,15 +461,13 @@ export const ComponentLibraryPlanner = ({
 		}
 	}, [isSharedView, sharedProjectData, setNodes, setEdges, resetHistory]);
 
-	// Check if user should see onboarding
+	// The tour is per audience: guests get the demo warning, signed-in users get
+	// the dock steps. Both see it on their first initialized project.
 	useEffect(() => {
-		if (!isSharedView && user && isProjectInitialized) {
-			const hasSeenOnboarding = localStorage.getItem("hasSeenOnboarding");
-			if (!hasSeenOnboarding) {
-				setShowOnboarding(true);
-			}
+		if (!isSharedView && isProjectInitialized && !hasSeenOnboarding(onboardingAudience(isAnonymous))) {
+			setShowOnboarding(true);
 		}
-	}, [isSharedView, user, isProjectInitialized]);
+	}, [isSharedView, isProjectInitialized, isAnonymous]);
 
 	// Debug currentProject changes
 	useEffect(() => {
@@ -1470,17 +1469,23 @@ export const ComponentLibraryPlanner = ({
 	};
 
 	const handleOnboardingComplete = () => {
-		localStorage.setItem("hasSeenOnboarding", "true");
+		markOnboardingSeen(onboardingAudience(isAnonymous));
 		setShowOnboarding(false);
 	};
 
 	const handleOnboardingSkip = () => {
-		localStorage.setItem("hasSeenOnboarding", "true");
+		markOnboardingSeen(onboardingAudience(isAnonymous));
+		setShowOnboarding(false);
+	};
+
+	// Esc or the close button only closes it for this session: the tour comes back
+	// next visit instead of being silently retired by a stray keypress.
+	const handleOnboardingDismiss = () => {
 		setShowOnboarding(false);
 	};
 
 	const handleResetOnboarding = () => {
-		localStorage.removeItem("hasSeenOnboarding");
+		forgetOnboarding();
 		setShowOnboarding(true);
 	};
 
@@ -1619,7 +1624,7 @@ export const ComponentLibraryPlanner = ({
 							<>
 								{/* Mobile Sign-out Button */}
 								{isMobile && !isSharedView && (
-									<div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20">
+									<div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20" data-onboarding-target="mobile-account">
 										<Button size="sm" variant="outline" onClick={isAnonymous ? () => navigate("/auth") : handleSignOut} className="bg-background/80 backdrop-blur-xs border shadow-lg">
 											<LogOut className="size-4 mr-2" />
 											{isAnonymous ? "Sign In" : "Sign Out"}
@@ -1841,7 +1846,15 @@ export const ComponentLibraryPlanner = ({
 			</AlertDialog>
 
 			{/* Onboarding Flow */}
-			{showOnboarding && <OnboardingFlow onComplete={handleOnboardingComplete} onSkip={handleOnboardingSkip} />}
+			{showOnboarding && (
+				<OnboardingFlow
+					isAnonymous={isAnonymous}
+					isMobile={isMobile}
+					onComplete={handleOnboardingComplete}
+					onSkip={handleOnboardingSkip}
+					onDismiss={handleOnboardingDismiss}
+				/>
+			)}
 		</ReactFlowProvider>
 	);
 };

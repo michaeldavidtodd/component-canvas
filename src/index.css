@@ -278,6 +278,12 @@
 	font-family: inherit;
 }
 
+/* Moved here from the onboarding stylesheet, where it was hiding the canvas
+   attribution as a side effect of the tour being mounted. */
+.react-flow__attribution {
+	display: none;
+}
+
 .react-flow__node {
 	font-family: inherit;
 }

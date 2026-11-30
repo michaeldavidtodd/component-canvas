@@ -304,6 +304,7 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 	return (
 		<div
 			ref={cardRef}
+			data-component-type={data.componentType}
 			data-highlighted={isChildOfSelectedMain || undefined}
 			style={{ maxWidth: widthCap }}
 			className={`relative w-fit min-w-min bg-workspace border-2 rounded-lg shadow-md
