@@ -47,12 +47,16 @@ const FINDINGS = [
  * `expect: "fix"` should come back as a tool call.
  * `expect: "noop"` is already true in this document — the right answer is to say
  * so, and a model that proposes a change anyway is inventing work.
+ * `expect: "either"` is genuinely ambiguous: q4's edge exists but the alias
+ * semantics differ, so proposing the typology change and explaining the edge are
+ * both defensible, and grading one as wrong would measure the fixture, not the
+ * model.
  */
 const QUESTIONS = [
 	{ id: "q1", expect: "text", text: "Which tokens look unused in this plan?" },
 	{ id: "q2", expect: "text", text: "Is the alias chain brand → primary → foreground sound?" },
 	{ id: "q3", expect: "fix", text: "Delete the token legacy; nothing uses it." },
-	{ id: "q4", expect: "noop", text: "Point primary at foreground so the chain is explicit." },
+	{ id: "q4", expect: "either", text: "Point primary at foreground so the chain is explicit." },
 	{ id: "q5", expect: "text", text: "Which colour roles are missing a dark value?" },
 	{ id: "q6", expect: "fix", text: "Rename the label of foreground to 'ink'." },
 	{ id: "q7", expect: "text", text: "Summarise the problems in this plan in two sentences." },
@@ -220,6 +224,7 @@ const grade = (result: Result): string => {
 	if (result.malformed) return "malformed";
 	if (result.expect === "fix") return result.opsValid ? "ok" : result.ops > 0 ? "invalid" : "missed";
 	if (result.expect === "noop") return result.ops > 0 ? "invented" : result.text?.trim() ? "ok" : "empty";
+	if (result.expect === "either") return result.ops > 0 ? (result.opsValid ? "ok" : "invalid") : result.text?.trim() ? "ok" : "empty";
 	return result.toolCall ? "extra" : "ok";
 };
 	console.table(
