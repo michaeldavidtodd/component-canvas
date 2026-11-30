@@ -204,6 +204,8 @@ interface ThreadTurn extends ChatTurn {
 	text?: string;
 	intake?: IntakeAnswer[];
 	references?: AuditFinding[];
+	/** The provider stopped at the completion ceiling before finishing. */
+	truncated?: boolean;
 }
 
 /** A fix as it moves through the thread: proposed, then applied. */
@@ -497,7 +499,7 @@ export const AiReviewChat = ({ open, onOpenChange, document: projection, finding
 					},
 				});
 				const answerTurn = nextTurns.length;
-				setTurns([...nextTurns, { role: "assistant", content: outcome.text }]);
+				setTurns([...nextTurns, { role: "assistant", content: outcome.text, truncated: outcome.truncated }]);
 				if (outcome.fixes.length > 0) {
 					setFixes((current) => [
 						...current,
@@ -648,6 +650,7 @@ export const AiReviewChat = ({ open, onOpenChange, document: projection, finding
 																			{skipped} proposed {skipped === 1 ? "fix" : "fixes"} couldn't be read and were dropped.
 																		</MessageFooter>
 																	)}
+																	{turn.truncated && <MessageFooter>This answer hit the length limit and was cut short.</MessageFooter>}
 																</MessageContent>
 															</Message>
 														</MessageScrollerItem>

@@ -81,11 +81,14 @@ export const MAX_CONVERSATION_CHARS = 64_000;
 export const MAX_CONTEXT_BYTES = 256 * 1024;
 
 /**
- * Above what an answer plus one `propose_fixes` call needs, so a normal reply is
- * never cut short, and low enough that a single request cannot stream a large
- * bill.
+ * A ceiling on the answer, not a target.
+ *
+ * The eval showed 1500 truncating real answers on both a free and a paid model —
+ * one came back empty because the whole budget went to thinking. 4096 leaves room
+ * for a full critique plus a multi-fix proposal, and still caps one request's
+ * output at about half a cent on the pinned model's rate.
  */
-export const MAX_COMPLETION_TOKENS = 1500;
+export const MAX_COMPLETION_TOKENS = 4096;
 
 export const SYSTEM_PROMPT = `You are a design-system advisor embedded in a visual design-system planner. The user is mapping components, variants, and design tokens.
 

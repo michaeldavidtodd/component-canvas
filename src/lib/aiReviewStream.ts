@@ -37,6 +37,8 @@ export interface ReviewOutcome {
 	fixes: ReviewFix[];
 	/** Fixes the model proposed that could not be read as valid operations. */
 	skipped: number;
+	/** The provider stopped at the completion ceiling, so the answer is incomplete. */
+	truncated: boolean;
 }
 
 /** The shape of one streamed tool-call fragment. */
@@ -54,10 +56,12 @@ export interface AssembledToolCall {
 	arguments: string;
 }
 
-/** Text and/or a tool-call fragment carried by one streamed event. */
+/** Text, a tool-call fragment and/or the provider's stop reason from one event. */
 export interface StreamDelta {
 	text?: string;
 	toolCall?: ToolCallFragment;
+	/** `"length"` means the provider hit the completion ceiling. */
+	finish?: string;
 }
 
 /**
@@ -90,6 +94,9 @@ export const readDelta = (payload: unknown): StreamDelta => {
 	const result: StreamDelta = {};
 	const content = (delta as { content?: unknown }).content;
 	if (typeof content === "string" && content.length > 0) result.text = content;
+
+	const finish = (choices[0] as { finish_reason?: unknown }).finish_reason;
+	if (typeof finish === "string" && finish.length > 0) result.finish = finish;
 
 	const toolCalls = (delta as { tool_calls?: unknown }).tool_calls;
 	if (Array.isArray(toolCalls) && toolCalls.length > 0) {
@@ -203,6 +210,7 @@ export const readReviewStream = async (body: ReadableStream<Uint8Array>, onText?
 	let buffer = "";
 	let text = "";
 	let finished = false;
+	let truncated = false;
 
 	try {
 		while (!finished) {
@@ -226,6 +234,7 @@ export const readReviewStream = async (body: ReadableStream<Uint8Array>, onText?
 					continue;
 				}
 				const delta = readDelta(payload);
+				if (delta.finish === "length") truncated = true;
 				if (delta.text) {
 					text += delta.text;
 					onText?.(delta.text);
@@ -248,6 +257,7 @@ export const readReviewStream = async (body: ReadableStream<Uint8Array>, onText?
 		summary: proposal?.summary ?? "",
 		fixes: proposal?.fixes ?? [],
 		skipped: proposal?.skipped ?? 0,
+		truncated,
 	};
 };
 

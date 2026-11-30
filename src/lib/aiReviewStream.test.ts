@@ -27,6 +27,9 @@ const event = (payload: unknown): string => `data: ${JSON.stringify(payload)}\n\
 
 const textChunk = (text: string) => event({ choices: [{ delta: { content: text } }] });
 
+/** The provider's stop reason, which arrives on a chunk of its own. */
+const finishChunk = (reason: string) => event({ choices: [{ delta: {}, finish_reason: reason }] });
+
 const toolChunk = (fragment: Record<string, unknown>) => event({ choices: [{ delta: { tool_calls: [fragment] } }] });
 
 describe("splitSseBlocks", () => {
@@ -175,8 +178,28 @@ describe("readReviewStream", () => {
 	});
 });
 
-describe("describeFailure", () => {
-	it("passes the function's ZDR sentence through", () => {
+describe("readReviewStream truncation", () => {
+	it("marks an answer the provider cut off at the ceiling", async () => {
+		const outcome = await readReviewStream(streamOf([textChunk("Half an ans"), finishChunk("length")]));
+		expect(outcome.text).toBe("Half an ans");
+		expect(outcome.truncated).toBe(true);
+	});
+
+	it("leaves a finished answer alone", async () => {
+		const outcome = await readReviewStream(streamOf([textChunk("Done."), finishChunk("stop")]));
+		expect(outcome.truncated).toBe(false);
+	});
+
+	it("does not call a completed tool call truncated", async () => {
+		const outcome = await readReviewStream(
+			streamOf([toolChunk({ index: 0, function: { name: "propose_fixes", arguments: '{"summary":"s","fixes":[]}' } }), finishChunk("tool_calls")]),
+		);
+		expect(outcome.truncated).toBe(false);
+		expect(outcome.fixes).toHaveLength(0);
+	});
+});
+
+describe("describeFailure", () => {	it("passes the function's ZDR sentence through", () => {
 		const message = describeFailure(502, JSON.stringify({ error: "No zero-data-retention provider is available for deepseek/deepseek-v4.1-flash-1017." }));
 		expect(message).toContain("deepseek/deepseek-v4.1-flash-1017");
 		expect(message).toContain("zero-data-retention");
