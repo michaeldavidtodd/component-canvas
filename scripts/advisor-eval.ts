@@ -17,9 +17,9 @@
  */
 import { buildChatRequest, type ReviewRequest } from "../supabase/functions/_shared/aiReview.ts";
 
-const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const OPENROUTER_URL = process.env.OPENROUTER_URL ?? "https://openrouter.ai/api/v1/chat/completions";
 
-const DEFAULT_MODELS = ["google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3.5-lightning:free", "openrouter/free"];
+const DEFAULT_MODELS = ["nvidia/nemotron-3.5-lightning:free", "particle-ai/particle-1:free", "openrouter/free"];
 
 /** A small but honest plan: an alias chain, a variant, and two planted problems. */
 const DOCUMENT = {
@@ -65,13 +65,50 @@ const review = (text: string): ReviewRequest => ({
 
 const nodeIds = new Set(DOCUMENT.nodes.map((node) => node.id));
 
-const parseArguments = (raw: unknown): { summary?: string; fixes?: { description?: string; operations?: { op?: string; nodeId?: string }[] }[] } | null => {
+/** One operation as a model may emit it, before anything is checked. */
+interface EmittedOperation {
+	op?: string;
+	nodeId?: string;
+}
+
+/** A `propose_fixes` call, flattened to the operations worth counting. */
+interface Proposal {
+	summary?: string;
+	operations: EmittedOperation[];
+	/** Set when the tool call arrived but its `fixes` was not an array. */
+	malformed: boolean;
+}
+
+/**
+ * Read a tool call's arguments.
+ *
+ * Models do emit `fixes` as an object or a string rather than an array, so the
+ * shape is checked here instead of trusted: that is one of the failure modes this
+ * harness exists to catch, and it should be a row in the table, not a crash.
+ */
+const readProposal = (raw: unknown): Proposal | null => {
 	if (typeof raw !== "string") return null;
+	let parsed: unknown;
 	try {
-		return JSON.parse(raw);
+		parsed = JSON.parse(raw);
 	} catch {
 		return null;
 	}
+	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+		return { operations: [], malformed: true };
+	}
+
+	const candidate = parsed as { summary?: unknown; fixes?: unknown };
+	const summary = typeof candidate.summary === "string" ? candidate.summary : undefined;
+	if (!Array.isArray(candidate.fixes)) return { summary, operations: [], malformed: true };
+
+	const operations = candidate.fixes.flatMap((fix) => {
+		if (typeof fix !== "object" || fix === null) return [];
+		const emitted = (fix as { operations?: unknown }).operations;
+		return Array.isArray(emitted) ? emitted.filter((operation): operation is EmittedOperation => typeof operation === "object" && operation !== null) : [];
+	});
+
+	return { summary, operations, malformed: false };
 };
 
 interface Result {
@@ -84,6 +121,8 @@ interface Result {
 	toolCall: boolean;
 	ops: number;
 	opsValid: boolean;
+	/** The tool call arrived with a `fixes` that was not an array. */
+	malformed: boolean;
 	unknownIds: string[];
 	error?: string;
 	text?: string;
@@ -110,19 +149,19 @@ const run = async (model: string, question: (typeof QUESTIONS)[number], key: str
 			body: JSON.stringify({ ...body, model, stream: false }),
 		});
 	} catch (error) {
-		return { model, question: question.id, expect: question.expect, ms: Date.now() - started, toolCall: false, ops: 0, opsValid: false, unknownIds: [], error: String(error) };
+		return { model, question: question.id, expect: question.expect, ms: Date.now() - started, toolCall: false, ops: 0, opsValid: false, malformed: false, unknownIds: [], error: String(error) };
 	}
 
 	const ms = Date.now() - started;
 	if (!response.ok) {
 		const detail = (await response.text()).slice(0, 160);
-		return { model, question: question.id, expect: question.expect, ms, toolCall: false, ops: 0, opsValid: false, unknownIds: [], error: `${response.status} ${detail}` };
+		return { model, question: question.id, expect: question.expect, ms, toolCall: false, ops: 0, opsValid: false, malformed: false, unknownIds: [], error: `${response.status} ${detail}` };
 	}
 
 	const payload = (await response.json()) as OpenRouterReply;
 	const message = payload.choices?.[0]?.message;
-	const proposal = parseArguments(message?.tool_calls?.[0]?.function?.arguments);
-	const operations = (proposal?.fixes ?? []).flatMap((fix) => fix.operations ?? []);
+	const proposal = readProposal(message?.tool_calls?.[0]?.function?.arguments);
+	const operations = proposal?.operations ?? [];
 	const unknownIds = operations.filter((operation) => !operation.nodeId || !nodeIds.has(operation.nodeId)).map((operation) => String(operation.nodeId));
 
 	return {
@@ -135,6 +174,7 @@ const run = async (model: string, question: (typeof QUESTIONS)[number], key: str
 		toolCall: (message?.tool_calls?.length ?? 0) > 0,
 		ops: operations.length,
 		opsValid: operations.length > 0 && unknownIds.length === 0,
+		malformed: proposal?.malformed === true,
 		unknownIds,
 		text: message?.content ?? "",
 		summary: proposal?.summary,
@@ -169,7 +209,7 @@ console.table(
 		tokens: result.error ? "-" : `${result.promptTokens ?? "?"}/${result.completionTokens ?? "?"}`,
 		tool: result.toolCall ? "yes" : "no",
 		ops: result.ops,
-		valid: result.opsValid ? "yes" : result.ops > 0 ? "no" : "-",
+		valid: result.malformed ? "malformed" : result.opsValid ? "yes" : result.ops > 0 ? "no" : "-",
 		match: result.expect === "fix" ? (result.toolCall ? "ok" : "missed") : result.toolCall ? "extra" : "ok",
 	})),
 );
@@ -179,8 +219,9 @@ for (const model of models) {
 	const answered = set.filter((result) => !result.error);
 	const mean = answered.length > 0 ? Math.round(answered.reduce((total, result) => total + result.ms, 0) / answered.length) : 0;
 	const fixed = set.filter((result) => result.opsValid).length;
+	const malformed = set.filter((result) => result.malformed).length;
 	const failed = set.filter((result) => result.error).length;
-	console.log(`${model}: ${fixed}/${set.length} valid fixes, mean ${mean}ms, ${failed} failed`);
+	console.log(`${model}: ${fixed}/${set.length} valid fixes, mean ${mean}ms, ${malformed} malformed, ${failed} failed`);
 }
 
 for (const result of results) {
