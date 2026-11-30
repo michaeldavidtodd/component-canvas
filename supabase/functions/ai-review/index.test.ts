@@ -183,4 +183,20 @@ describe("ai-review handler", () => {
 		expect(body.error).toContain("still full");
 		expect(body.error).toContain("Check back");
 	});
+
+	it("tries the next key before giving up on a full minute", async () => {
+		env.OPENROUTER_API_KEYS = "key-one,key-two";
+		const fetchSpy = vi.spyOn(globalThis, "fetch");
+		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ id: "user-1" }), { status: 200 }));
+		fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify([{ used: 1, allowed: true }]), { status: 200 }));
+		fetchSpy.mockResolvedValueOnce(new Response("busy", { status: 429, headers: { "retry-after": "30" } }));
+		fetchSpy.mockResolvedValueOnce(new Response("ok", { status: 200 }));
+
+		const response = await handler(post(review, { authorization: "Bearer session-token" }));
+
+		expect(response.status).toBe(200);
+		expect(fetchSpy).toHaveBeenCalledTimes(4);
+		const second = fetchSpy.mock.calls[3][1] as RequestInit;
+		expect((second.headers as Record<string, string>).Authorization).toBe("Bearer key-two");
+	});
 });

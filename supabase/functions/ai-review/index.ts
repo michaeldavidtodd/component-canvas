@@ -17,6 +17,21 @@ import { corsHeaders } from "../_shared/cors.ts";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
 /**
+ * Every OpenRouter key we may spend, primary first.
+ *
+ * The free tier's 20 requests a minute is per account, so a second key from a
+ * second account is the cheapest extra capacity there is. One key is the normal
+ * case and needs no configuration beyond `OPENROUTER_API_KEY`.
+ */
+const advisorKeys = (): string[] => {
+	const listed = Deno.env.get("OPENROUTER_API_KEYS") ?? Deno.env.get("OPENROUTER_API_KEY") ?? "";
+	return listed
+		.split(",")
+		.map((key) => key.trim())
+		.filter(Boolean);
+};
+
+/**
  * Extra origins from ALLOWED_ORIGINS (comma-separated). These are added to the
  * defaults in `_shared/cors.ts` rather than replacing them, so a production web
  * origin can be added without breaking the desktop shell or local dev.
@@ -185,8 +200,8 @@ Deno.serve(async (request) => {
 			return json({ error: identified.error }, identified.status, origin);
 		}
 
-		const apiKey = Deno.env.get("OPENROUTER_API_KEY");
-		if (!apiKey) {
+		const keys = advisorKeys();
+		if (keys.length === 0) {
 			return json({ error: "OPENROUTER_API_KEY is not configured" }, 500, origin);
 		}
 
@@ -212,11 +227,11 @@ Deno.serve(async (request) => {
 		const chatRequest = buildChatRequest(accepted.request);
 
 		/** One attempt against a named model, on the same abort signal. */
-		const ask = (model: string) =>
+		const ask = (model: string, key: string) =>
 			fetch(OPENROUTER_URL, {
 				method: "POST",
 				headers: {
-					Authorization: `Bearer ${apiKey}`,
+					Authorization: `Bearer ${key}`,
 					"Content-Type": "application/json",
 					"X-Title": "Design System Planner",
 				},
@@ -229,20 +244,26 @@ Deno.serve(async (request) => {
 		let upstream: Response;
 		let retriedOn429 = false;
 		try {
-			upstream = await ask(chatRequest.model);
+			upstream = await ask(chatRequest.model, keys[0]);
 			// A free provider failing is routine, so one fallback model gets a try
 			// before the caller is told the advisor is down.
 			if (upstream.status >= 500) {
 				console.error("advisor primary failed, falling back", upstream.status);
-				upstream = await ask(ADVISOR_FALLBACK_MODEL);
+				upstream = await ask(ADVISOR_FALLBACK_MODEL, keys[0]);
 			}
-			// Full capacity for the minute is worth waiting out, once, if the wait is
-			// short — the caller is looking at a spinner either way.
+			// A minute's capacity is per account, so another key may serve what this one
+			// cannot.
+			for (const key of keys.slice(1)) {
+				if (upstream.status !== 429) break;
+				upstream = await ask(chatRequest.model, key);
+			}
+			// Then wait it out once, if the wait is short — the caller is looking at a
+			// spinner either way.
 			if (upstream.status === 429) {
 				const wait = retryAfterMs(upstream);
 				if (wait <= MAX_RETRY_WAIT_MS) {
 					await new Promise((resolve) => setTimeout(resolve, Math.max(wait, 300)));
-					upstream = await ask(chatRequest.model);
+					upstream = await ask(chatRequest.model, keys[0]);
 					retriedOn429 = true;
 				}
 			}
@@ -250,7 +271,7 @@ Deno.serve(async (request) => {
 			// The caller gets nothing about our account; the log keeps the detail.
 			console.error("advisor upstream unreachable", error);
 			try {
-				upstream = await ask(ADVISOR_FALLBACK_MODEL);
+				upstream = await ask(ADVISOR_FALLBACK_MODEL, keys[0]);
 			} catch (fallbackError) {
 				console.error("advisor fallback unreachable", fallbackError);
 				return json({ error: "The advisor is unavailable. Try again." }, 502, origin);

@@ -72,6 +72,8 @@ The canvas draws every theme at once: a variant role carries one swatch per them
 
 Database schema lives in `supabase/migrations`. The Supabase client and generated types are in `src/integrations/supabase`. To point the app at your own Supabase project, update the project URL and publishable (anon) key in `src/integrations/supabase/client.ts` and apply the migrations in `supabase/migrations`.
 
+Create migrations with `supabase migration new <name>` rather than writing the filename by hand: the version is the CLI's UTC timestamp, and the remote history matches on it exactly. A renamed or hand-timestamped file makes `supabase db push` stop and ask for a history repair.
+
 ### AI advisor
 
 The design-system advisor (`Cmd+K`) calls the `ai-review` edge function, which proxies OpenRouter. The OpenRouter key is a Supabase secret and never reaches the client:
