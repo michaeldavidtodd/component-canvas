@@ -151,13 +151,19 @@
 	pointer-events: none;
 	/* Real cards set names in the mono face; the marketing surface's is DM Mono. */
 	--app-font-mono: "DM Mono";
-	/* The canvas measures its cards before it can frame them, so it arrives
-	   already composed rather than snapping into place. */
-	animation: lp-settle 1.2s var(--lp-out) 0.05s both;
 }
 
 /* The canvas arrives composed, easing down out of a hair of scale rather than
-   fading in flat — the plan settles into its composition instead of snapping. */
+   fading in flat — the plan settles into its composition instead of snapping.
+
+   It runs only once the canvas is arranged, never while it is being measured:
+   React Flow caches each handle's position from getBoundingClientRect, which a
+   scale on this wrapper would inflate. Measuring under the animation leaves the
+   edges drawn a hair off their handles until the next resize re-measures them. */
+.lp-hero-canvas.is-arranged {
+	animation: lp-settle 1.2s var(--lp-out) 0.05s both;
+}
+
 @keyframes lp-settle {
 	from {
 		opacity: 0;
