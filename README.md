@@ -82,7 +82,20 @@ supabase secrets set OPENROUTER_API_KEY=sk-or-...
 supabase functions deploy ai-review
 ```
 
-The function asks GoTrue who the caller is and rejects a request without a signed-in user — `verify_jwt` on its own accepts the public anon key — and it requests zero data retention from OpenRouter. It also caps the conversation and the document it forwards, and bounds the answer with `max_completion_tokens`. It asks for `particle-ai/particle-1:free`, falling back to `nvidia/nemotron-3.5-lightning:free`, and charges each question against a per-account daily allowance in `ai_usage` (`supabase/migrations`): the shared free tier allows 20 requests a minute and 1,000 a day for the whole product, so no single account can take the day. Free variants may log or train on prompts — there is no zero-retention guarantee on this path. If the secret is missing the function returns a 500 that names `OPENROUTER_API_KEY`.
+The browser may only read a response from an origin the function knows, so the deployed app's origin has to be listed. Without it the preflight comes back without an `Access-Control-Allow-Origin` header and the app reports a network error:
+
+```sh
+# Comma-separated; `*` matches within an entry (Vercel previews get a new host per branch).
+supabase secrets set ALLOWED_ORIGINS="https://componentcanvas.io,https://component-*-canvas-pixeluiz.vercel.app"
+
+# Check it without opening the app:
+curl -s -D - -o /dev/null -X OPTIONS "$AI_REVIEW_URL" \
+  -H "Origin: https://componentcanvas.io" \
+  -H 'Access-Control-Request-Method: POST' \
+  -H 'Access-Control-Request-Headers: authorization,content-type' | grep -i access-control-allow-origin
+```
+
+The function asks GoTrue who the caller is and rejects a request without a signed-in user — `verify_jwt` on its own accepts the public anon key — and it caps the conversation and the document it forwards, and bounds the answer with `max_completion_tokens`. It asks for `particle-ai/particle-1:free`, falling back to `nvidia/nemotron-3.5-lightning:free`, and charges each question against a per-account daily allowance in `ai_usage` (`supabase/migrations`): the shared free tier allows 20 requests a minute and 1,000 a day for the whole product, so no single account can take the day. Free variants may log or train on prompts — there is no zero-retention guarantee on this path. If the secret is missing the function returns a 500 that names `OPENROUTER_API_KEY`.
 
 ## Project structure
 

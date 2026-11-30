@@ -30,9 +30,23 @@ export const DEFAULT_ALLOWED_ORIGINS = [
 /** Loopback origins on any port, so a dev server that falls back still works. */
 const LOOPBACK_ORIGIN = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/;
 
+/**
+ * Whether an origin matches a configured entry, `*` standing for anything.
+ *
+ * Vercel preview deployments get a fresh hostname per branch
+ * (`component-<hash>-canvas.vercel.app`), so an exact list cannot cover them and
+ * the failure it produces — no CORS header, so the browser reports a network
+ * error — is the least diagnosable one we have.
+ */
+const matchesEntry = (origin: string, entry: string): boolean => {
+	if (!entry.includes("*")) return origin === entry;
+	const escaped = entry.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+	return new RegExp(`^${escaped}$`).test(origin);
+};
+
 /** Whether a request origin may read the response. */
 export const isAllowedOrigin = (origin: string, configured: readonly string[] = []): boolean =>
-	DEFAULT_ALLOWED_ORIGINS.includes(origin) || LOOPBACK_ORIGIN.test(origin) || configured.includes(origin);
+	DEFAULT_ALLOWED_ORIGINS.includes(origin) || LOOPBACK_ORIGIN.test(origin) || configured.some((entry) => matchesEntry(origin, entry));
 
 /** CORS headers for a request, echoing the origin only when it is allowed. */
 export const corsHeaders = (origin: string | null, configured: readonly string[] = []): Record<string, string> => {

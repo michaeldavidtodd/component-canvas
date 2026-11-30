@@ -62,3 +62,31 @@ describe("corsHeaders", () => {
 		expect(DEFAULT_ALLOWED_ORIGINS).toContain("tauri://localhost");
 	});
 });
+
+describe("configured origins", () => {
+	it("echoes an origin listed in ALLOWED_ORIGINS", () => {
+		const headers = corsHeaders("https://componentcanvas.io", ["https://componentcanvas.io"]);
+		expect(headers["Access-Control-Allow-Origin"]).toBe("https://componentcanvas.io");
+	});
+
+	it("still withholds the header from an origin it does not know", () => {
+		const headers = corsHeaders("https://example.com", ["https://componentcanvas.io"]);
+		expect(headers["Access-Control-Allow-Origin"]).toBeUndefined();
+	});
+
+	it("matches a wildcard entry", () => {
+		const configured = ["https://component-*-canvas-pixeluiz.vercel.app"];
+		expect(isAllowedOrigin("https://component-abc123-canvas-pixeluiz.vercel.app", configured)).toBe(true);
+	});
+
+	it("anchors a wildcard entry at both ends", () => {
+		const configured = ["https://component-*-canvas-pixeluiz.vercel.app"];
+		// A prefix or suffix that merely contains the pattern must not pass.
+		expect(isAllowedOrigin("https://evil.component-abc-canvas-pixeluiz.vercel.app", configured)).toBe(false);
+		expect(isAllowedOrigin("https://component-abc-canvas-pixeluiz.vercel.app.evil.com", configured)).toBe(false);
+	});
+
+	it("does not read an exact entry as a pattern", () => {
+		expect(isAllowedOrigin("https://componentcanvas.io.evil.com", ["https://componentcanvas.io"])).toBe(false);
+	});
+});
