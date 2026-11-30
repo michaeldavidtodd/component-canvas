@@ -42,6 +42,7 @@ export const useProjectPersistence = () => {
       const { data, error } = await supabase
         .from('projects')
         .select('*')
+        .eq('user_id', user.id)
         .order('updated_at', { ascending: false });
 
       if (error) throw error;
@@ -167,6 +168,8 @@ export const useProjectPersistence = () => {
 
   // Switch the active project. The currentProject effect loads its versions.
   const selectProject = useCallback(async (projectOrId: Project | string) => {
+    if (!user) return null;
+
     const projectId = typeof projectOrId === 'string' ? projectOrId : projectOrId.id;
     const existing = typeof projectOrId === 'string'
       ? projects.find(p => p.id === projectId) ?? null
@@ -191,6 +194,7 @@ export const useProjectPersistence = () => {
         .from('projects')
         .select('*')
         .eq('id', projectId)
+        .eq('user_id', user.id)
         .single();
 
       if (error) throw error;
@@ -214,7 +218,7 @@ export const useProjectPersistence = () => {
       });
       return null;
     }
-  }, [projects, loadVersions, toast]);
+  }, [user, projects, loadVersions, toast]);
 
   // Update project
   const updateProject = useCallback(async (projectId: string, updates: Partial<Pick<Project, 'name' | 'description'>>) => {
@@ -529,6 +533,7 @@ export const useProjectPersistence = () => {
           .from('projects')
           .select('*')
           .eq('id', projectId)
+          .eq('user_id', user.id)
           .single();
         if (error) throw error;
         source = data as Project;
