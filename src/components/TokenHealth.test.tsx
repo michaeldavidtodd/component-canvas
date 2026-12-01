@@ -65,4 +65,13 @@ describe("TokenHealth", () => {
 		const html = renderToStaticMarkup(<TokenHealth findings={findings} onClose={noop} />);
 		expect(html).not.toContain("Remove color.unused");
 	});
+
+	it("announces the finding count as a status, so a changed set is not silent", () => {
+		const empty = renderToStaticMarkup(<TokenHealth findings={[]} onClose={noop} />);
+		expect(empty).toMatch(/role="status"[^>]*>No issues found/);
+
+		const findings: AuditFinding[] = [{ check: "unused-token", severity: "warning", message: "Unused token.", tokenNames: [], nodeIds: ["solo"] }];
+		const html = renderToStaticMarkup(<TokenHealth findings={findings} onClose={noop} />);
+		expect(html).toMatch(/role="status"[^>]*>1 finding</);
+	});
 });

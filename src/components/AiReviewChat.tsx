@@ -218,6 +218,21 @@ interface FixEntry {
 	status: "proposed" | "applied";
 }
 
+/**
+ * What a screen reader hears once an answer settles.
+ *
+ * The answer itself streams token by token, so it cannot be a live region: every
+ * chunk would be announced. This sentence changes once, when the run finishes.
+ */
+const answerStatus = (streaming: boolean, error: string | null, turns: ThreadTurn[], fixes: FixEntry[]): string => {
+	if (streaming) return "";
+	if (error) return "The advisor ran into a problem.";
+	const last = turns[turns.length - 1];
+	if (!last || last.role !== "assistant") return "";
+	const proposed = fixes.filter((entry) => entry.turnIndex === turns.length - 1 && entry.status === "proposed").length;
+	return proposed > 0 ? `Advisor answered, with ${proposed} proposed ${proposed === 1 ? "fix" : "fixes"}.` : "Advisor answered.";
+};
+
 /** One line of scope, shared by the card, the trace, and the sidebar. */
 const operationSummary = (fix: ReviewFix): string => {
 	const edits = `${fix.operations.length} ${fix.operations.length === 1 ? "edit" : "edits"}`;
@@ -586,6 +601,10 @@ export const AiReviewChat = ({ open, onOpenChange, document: projection, finding
 						</Button>
 					</DialogClose>
 				</DialogHeader>
+
+				<div className="sr-only" role="status" aria-live="polite">
+					{answerStatus(streaming, error, turns, fixes)}
+				</div>
 
 				<MessageScrollerProvider autoScroll>
 					<div className="flex min-h-0 flex-1">

@@ -23,7 +23,7 @@ export const TokenHealth = ({ findings, onSelectNode, onApplyFix, onClose }: Tok
 		<div className="flex items-start justify-between gap-2 p-3 px-5">
 			<div>
 				<h3 className="text-lg font-semibold text-foreground mb-1">Token health</h3>
-				<p className="text-sm text-muted-foreground">{findings.length === 0 ? "No issues found" : `${findings.length} ${findings.length === 1 ? "finding" : "findings"}`}</p>
+				<p className="text-sm text-muted-foreground" role="status">{findings.length === 0 ? "No issues found" : `${findings.length} ${findings.length === 1 ? "finding" : "findings"}`}</p>
 			</div>
 			<Button variant="ghost" size="icon" className="size-8" onClick={onClose} aria-label="Close token health">
 				<X className="size-4" />
