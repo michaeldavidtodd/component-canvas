@@ -1,5 +1,5 @@
 import { memo, useState, useCallback, useRef, useEffect, useLayoutEffect, type CSSProperties } from "react";
-import { Handle, Position, useReactFlow, useStore, NodeResizeControl, ResizeControlVariant, type Node, type NodeProps, type ResizeDragEvent, type ResizeParams } from "@xyflow/react";
+import { Handle, Position, useReactFlow, useStore, NodeResizeControl, ResizeControlVariant, type Edge, type Node, type NodeProps, type ResizeDragEvent, type ResizeParams } from "@xyflow/react";
 import { ComponentType, ComponentNodeData } from "@/types/component";
 import { Plus, ExternalLink } from "lucide-react";
 import { getComponentBgClass, getComponentBorderClass, getComponentIcon, getComponentTextClass, getEdgeColor, getChildComponentType, getNodeTypeLabel } from "@/lib/componentTypes";
@@ -45,6 +45,39 @@ const EMPTY_HANDLE_COLORS: HandleColors = {};
 
 const handleColorsEqual = (a: HandleColors, b: HandleColors): boolean => a.top === b.top && a.bottom === b.bottom;
 
+/**
+ * Handle tints for every card, built once per `edges` array.
+ *
+ * The selector body runs for every mounted card on every store update, so it
+ * cannot walk the edge list: that would be O(nodes × edges) per frame while
+ * dragging. React Flow keeps `edges` identity stable until the edges really
+ * change, so caching on it turns that into one O(edges) pass per edit.
+ */
+const handleColorsByEdges = new WeakMap<readonly Edge[], Map<string, HandleColors>>();
+
+const buildHandleColors = (edges: readonly Edge[]): Map<string, HandleColors> => {
+	const byNode = new Map<string, HandleColors>();
+	for (const edge of edges) {
+		const stroke = typeof edge.style?.stroke === "string" ? edge.style.stroke : undefined;
+		if (!stroke) continue;
+		// The first edge that carries a stroke on a side sets that side's tint.
+		const target = byNode.get(edge.target);
+		if (!target?.top) byNode.set(edge.target, { ...target, top: stroke });
+		const source = byNode.get(edge.source);
+		if (!source?.bottom) byNode.set(edge.source, { ...source, bottom: stroke });
+	}
+	return byNode;
+};
+
+const selectHandleColors = (edges: readonly Edge[], id: string): HandleColors => {
+	let byNode = handleColorsByEdges.get(edges);
+	if (!byNode) {
+		byNode = buildHandleColors(edges);
+		handleColorsByEdges.set(edges, byNode);
+	}
+	return byNode.get(id) ?? EMPTY_HANDLE_COLORS;
+};
+
 /** Tint a handle's border with the edge colour it carries, leaving the default when it has none. */
 const getHandleStyle = (color: string | undefined): CSSProperties | undefined => (color ? ({ "--handle-color": color } as CSSProperties) : undefined);
 
@@ -55,17 +88,7 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 	// A handle's ring takes the colour of the edge it carries, so a token's gold
 	// connection reads at the handle instead of the neutral border. A side with no
 	// edge keeps the default border.
-	const handleColors = useStore((s) => {
-		let top: string | undefined;
-		let bottom: string | undefined;
-		for (const edge of s.edges) {
-			const stroke = typeof edge.style?.stroke === "string" ? edge.style.stroke : undefined;
-			if (!stroke) continue;
-			if (edge.target === id && top === undefined) top = stroke;
-			else if (edge.source === id && bottom === undefined) bottom = stroke;
-		}
-		return top === undefined && bottom === undefined ? EMPTY_HANDLE_COLORS : { top, bottom };
-	}, handleColorsEqual);
+	const handleColors = useStore((s) => selectHandleColors(s.edges, id), handleColorsEqual);
 
 	// The canvas lock (Controls) clears `selectable`, so treat that as read-only.
 	const isLocked = !selectable;
@@ -82,27 +105,6 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 		setWidthCap((current) => (current === defaultMaxWidth ? current : defaultMaxWidth));
 	}, [defaultMaxWidth]);
 
-	// Intrinsic widths depend on the content, so re-measure after any render that
-	// could have changed it. The setters bail out when a width is unchanged.
-	// eslint-disable-next-line react-hooks/exhaustive-deps
-	useLayoutEffect(() => {
-		if (!selected) return;
-		const card = cardRef.current;
-		if (!card) return;
-		// Lay the card out at its intrinsic widths for two synchronous reads, then
-		// restore the real width. These are the sizes the content itself allows.
-		const previousWidth = card.style.width;
-		const previousMaxWidth = card.style.maxWidth;
-		card.style.maxWidth = "none";
-		card.style.width = "min-content";
-		const minContent = Math.ceil(card.offsetWidth);
-		card.style.width = "max-content";
-		const maxContent = Math.ceil(card.offsetWidth);
-		card.style.width = previousWidth;
-		card.style.maxWidth = previousMaxWidth;
-		setMinCardWidth((current) => (current === minContent ? current : minContent));
-		setMaxCardWidth((current) => (current === maxContent ? current : maxContent));
-	});
 
 	const clampWidth = useCallback(
 		(width: number) => Math.min(maxCardWidth, Math.max(minCardWidth, Math.round(width))),
@@ -192,6 +194,30 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 	// Every theme resolves the same roles, so the first theme's rows set the rows;
 	// each row carries one cell per theme.
 	const variantColorRows = mergeVariantColorThemes(variantColorRowsByTheme);
+
+	// Intrinsic widths depend on the content, so re-measure when the content
+	// changes — not on every render: this sits in a card that renders once per
+	// node, and the reads below force a synchronous layout each time. Every
+	// value that can change what the card draws is a dependency; `data` keeps
+	// its identity while a node is dragged, so dragging no longer re-measures.
+	useLayoutEffect(() => {
+		if (!selected) return;
+		const card = cardRef.current;
+		if (!card) return;
+		// Lay the card out at its intrinsic widths for two synchronous reads, then
+		// restore the real width. These are the sizes the content itself allows.
+		const previousWidth = card.style.width;
+		const previousMaxWidth = card.style.maxWidth;
+		card.style.maxWidth = "none";
+		card.style.width = "min-content";
+		const minContent = Math.ceil(card.offsetWidth);
+		card.style.width = "max-content";
+		const maxContent = Math.ceil(card.offsetWidth);
+		card.style.width = previousWidth;
+		card.style.maxWidth = previousMaxWidth;
+		setMinCardWidth((current) => (current === minContent ? current : minContent));
+		setMaxCardWidth((current) => (current === maxContent ? current : maxContent));
+	}, [selected, data, ancestorChain, tokenPath, tokenTypeLabel, tokenThemeValues, variantColorRows]);
 
 	const addNode = useCallback(
 		(side: "top" | "bottom") => {
