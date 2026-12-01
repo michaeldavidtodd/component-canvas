@@ -348,11 +348,12 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 				)}
 			</div>
 
-			<div className="p-3">
+			<div className={`w-full h-0.5 rounded-t-lg ${getComponentBgClass(data.componentType)}`}></div>
+			<div className="relative px-3 py-2 pb-3">
 				<div className="flex flex-col gap-2 mb-2">
 					<div className="flex flex-row justify-between gap-2 items-center">
 						<p className={`text-[12px] capitalize ${getComponentTextClass(data.componentType)}`}>{getNodeTypeLabel(data.componentType, data.tokenKind)}</p>
-						<div className={`p-1 gap-1 rounded-md flex items-center text-black ${getComponentBgClass(data.componentType)}`}>
+						<div className={`p-1 gap-1 rounded-md flex items-center ${getComponentTextClass(data.componentType)}`}>
 							<NodeIcon className="size-3" />
 						</div>
 					</div>
