@@ -380,9 +380,9 @@ export const CssImportDialog = ({ open, onOpenChange, nodes, onImport }: CssImpo
 								</SelectContent>
 							</Select>
 						</div>
-						{tailwindDetected && !tailwindEnabled && (
-							<p className="text-xs text-amber-700 dark:text-amber-300">Tailwind v4 detected. Turn on backfill to include its default tokens.</p>
-						)}
+						                                                {tailwindDetected && !tailwindEnabled && (
+						                                                        <p className="text-xs text-warning-ink">Tailwind v4 detected. Turn on backfill to include its default tokens.</p>
+						                                                )}
 						{tailwindNote && <p className="text-xs text-muted-foreground">{tailwindNote}</p>}
 						{tailwindError && (
 							<div className="flex items-start gap-2 text-xs text-destructive-ink">
@@ -414,7 +414,7 @@ export const CssImportDialog = ({ open, onOpenChange, nodes, onImport }: CssImpo
 					)}
 
 					{warnings.length > 0 && (
-						<div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+						                                                <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning-ink">
 							{warnings.map((warning) => (
 								<div key={warning} className="flex items-start gap-2">
 									<AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />

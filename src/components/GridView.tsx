@@ -291,7 +291,7 @@ const TokenChip = memo(({ item, selected, dimmed, isLocked, isDragging, swatchBy
 										onAddChild(item.node, option.type);
 										setMenuOpen(false);
 									}}
-									className={`flex size-7 shrink-0 items-center justify-center rounded-full ${optionMeta.bgClass} text-black shadow-md transition-transform hover:scale-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring`}
+									                                                                        className={`flex size-7 shrink-0 items-center justify-center rounded-full ${optionMeta.bgClass} text-black shadow-md transition-transform motion-safe:hover:scale-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring`}
 								>
 									<OptionIcon className="size-4" />
 								</button>
@@ -1229,7 +1229,7 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 												className="pointer-events-auto absolute flex size-8 -translate-x-1/2 -translate-y-1/2 touch-none items-center justify-center rounded-full outline-hidden transition-transform focus-visible:ring-2 focus-visible:ring-ring active:scale-95"
 												style={{ left: handleX, top: handleY }}
 											>
-												<span aria-hidden="true" className="block size-3 rounded-full border-2 border-background bg-primary shadow transition-transform hover:scale-125 active:cursor-grabbing" />
+												                                                                                                <span aria-hidden="true" className="block size-3 rounded-full border-2 border-background bg-primary shadow transition-transform motion-safe:hover:scale-125 active:cursor-grabbing" />
 											</button>
 										);
 									})}
