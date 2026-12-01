@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, HelpCircle, Keyboard, LayoutGrid, Moon, Monitor, Palette, Save, Sun, X } from "lucide-react";
+import { Check, HelpCircle, Keyboard, LayoutGrid, Moon, Monitor, Palette, Save, Sun, UserRound, X } from "lucide-react";
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -8,8 +8,10 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { useTheme, type Theme } from "@/hooks/useTheme";
+import { AccountSettingsSection } from "@/components/AccountSettingsSection";
+import type { AccountSettingsProps } from "@/lib/account";
 
-type SettingsSection = "shortcuts" | "layout" | "auto-save" | "tutorial" | "color-theme";
+type SettingsSection = "shortcuts" | "layout" | "auto-save" | "tutorial" | "color-theme" | "account";
 
 interface SettingsDialogProps {
 	open: boolean;
@@ -26,6 +28,8 @@ interface SettingsDialogProps {
 	onSaveNow: () => void;
 	/** Tutorial */
 	onReplayTutorial: () => void;
+	/** Account: name, email, password, and deletion. */
+	account: AccountSettingsProps;
 }
 
 const SECTIONS: { id: SettingsSection; label: string; description: string; icon: typeof Keyboard }[] = [
@@ -34,6 +38,7 @@ const SECTIONS: { id: SettingsSection; label: string; description: string; icon:
 	{ id: "auto-save", label: "Auto-save", description: "When changes are written to the project.", icon: Save },
 	{ id: "tutorial", label: "Tutorial", description: "Take the onboarding tour again.", icon: HelpCircle },
 	{ id: "color-theme", label: "Color theme", description: "How the app looks.", icon: Palette },
+	{ id: "account", label: "Account", description: "Your name, sign-in details, and account access.", icon: UserRound },
 ];
 
 const THEME_OPTIONS: { value: Theme; label: string; hint: string; icon: typeof Sun }[] = [
@@ -85,6 +90,7 @@ export const SettingsBody = ({
 	autoSaveAvailable,
 	onSaveNow,
 	onReplayTutorial,
+	account,
 }: Omit<SettingsDialogProps, "open" | "onOpenChange"> & { onClose: () => void }) => {
 	const { theme, setTheme } = useTheme();
 	const [active, setActive] = useState<SettingsSection>("shortcuts");
@@ -219,15 +225,17 @@ export const SettingsBody = ({
 												<span className="block text-sm font-medium text-foreground">{label}</span>
 												<span className="block text-xs text-muted-foreground">{hint}</span>
 											</span>
-											{selected && <Check className="size-4 shrink-0 text-primary" />}
-										</button>
-									</li>
-								);
-							})}
-						</ul>
-					)}
-				</div>
-			</ScrollArea>
+												{selected && <Check className="size-4 shrink-0 text-primary" />}
+											</button>
+										</li>
+									);
+									})}
+								</ul>
+							)}
+
+							{active === "account" && <AccountSettingsSection {...account} />}
+						</div>
+					</ScrollArea>
 		</div>
 	);
 };

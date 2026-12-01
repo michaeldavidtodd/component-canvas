@@ -131,7 +131,7 @@ export default function Privacy() {
 
 				<Section title="Retention and deletion">
 					<p className="lp-legal-p">
-						Projects you save stay until you delete them — in-app, per project — or until you ask us to delete your account and its data. Guest work is
+						Projects you save stay until you delete them — in-app, per project — or until you delete your account. Guest work is
 						discarded when the tab closes. Advisor usage entries are small and are kept to enforce the per-account daily allowance.
 					</p>
 				</Section>
@@ -160,8 +160,8 @@ export default function Privacy() {
 				<Section title="Contact">
 					<p className="lp-legal-p">
 						Questions or requests — including account or data deletion — can be raised in the project’s{' '}
-						<a href="https://github.com/michaeldavidtodd/fig-node-planner" target="_blank" rel="noreferrer noopener">GitHub repository</a>. The production app is{' '}
-						<a href="https://componentcanvas.io" target="_blank" rel="noreferrer noopener">componentcanvas.io</a>.
+						<a href="https://github.com/michaeldavidtodd/fig-node-planner" target="_blank" rel="noreferrer noopener">GitHub repository</a> or by emailing us at <a href="mailto:hello@componentcanvas.io" target="_blank" rel="noreferrer noopener">hello@componentcanvas.io</a>.
+						{/*The production app is{' '} <a href="https://componentcanvas.io" target="_blank" rel="noreferrer noopener">componentcanvas.io</a>.*/}
 					</p>
 				</Section>
 			</main>

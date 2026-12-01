@@ -160,6 +160,8 @@ interface NodeDockProps {
 	autoSaveEnabled?: boolean;
 	onToggleAutoSave?: () => void;
 	// Account
+	/** The name saved in the account, when it has one. */
+	displayName?: string;
 	onSignOut?: () => void;
 	onNavigateToAuth?: () => void;
 	onResetOnboarding?: () => void;
@@ -177,7 +179,7 @@ interface NodeDockProps {
  * and expand a panel upward when activated. The dock is the app's primary
  * navigation.
  */
-export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, onCleanupLayout, autoSmartLayout, onToggleAutoSmartLayout, onToggleUI, viewMode = "canvas", onViewModeChange, isLocked = false, onToggleLock, user, isAnonymous, currentProject, onSave, onShowVersions, onShowProjects, autoSaveEnabled, onToggleAutoSave, onSignOut, onNavigateToAuth, onResetOnboarding, onOpenSettings }: NodeDockProps) => {
+export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, onCleanupLayout, autoSmartLayout, onToggleAutoSmartLayout, onToggleUI, viewMode = "canvas", onViewModeChange, isLocked = false, onToggleLock, user, isAnonymous, currentProject, onSave, onShowVersions, onShowProjects, autoSaveEnabled, onToggleAutoSave, onSignOut, onNavigateToAuth, onResetOnboarding, onOpenSettings, displayName }: NodeDockProps) => {
 	const [activeGroup, setActiveGroup] = useState<DockGroupId | null>(null);
 	// Keep the last opened group mounted so its content stays visible while the
 	// container animates closed.
@@ -489,7 +491,7 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 							<User className="size-4" />
 						</span>
 						<span className="flex min-w-0 flex-col">
-							<span className="truncate text-sm font-medium text-foreground">{user.email?.split("@")[0] || "User"}</span>
+							<span className="truncate text-sm font-medium text-foreground">{displayName || user.email?.split("@")[0] || "User"}</span>
 							<span className="truncate text-xs text-muted-foreground">{user.email}</span>
 						</span>
 					</div>

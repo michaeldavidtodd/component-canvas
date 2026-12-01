@@ -42,6 +42,7 @@ import type { ReviewFix } from "@/lib/aiReviewStream";
 import type { ProjectVersion, SharedProjectData } from "@/types/project";
 import type { ViewMode } from "@/types/view";
 import { useAuth } from "@/hooks/useAuth";
+import { useAccountSettings } from "@/hooks/useAccountSettings";
 import { useProject } from "@/hooks/project-context";
 import { useUndoRedo } from "@/hooks/useUndoRedo";
 import { useKeyboardShortcuts, isEditableTarget, isModalOpen } from "@/hooks/useKeyboardShortcuts";
@@ -443,8 +444,20 @@ export const ComponentLibraryPlanner = ({
 		});
 	}, [nodes]);
 
-	const { currentProject, versions, versionsLoading, autoSaveEnabled, setAutoSaveEnabled, saveVersion, autoSave, loadVersion, deleteVersion } = useProject();
-	const { toast } = useToast();
+	        const { currentProject, versions, versionsLoading, autoSaveEnabled, setAutoSaveEnabled, saveVersion, autoSave, loadVersion, deleteVersion } = useProject();
+	        const { toast } = useToast();
+
+	        // Account changes for Settings. Deletion drops the session itself, so this
+	        // only has to say where the app goes next.
+	        const accountSettings = useAccountSettings({
+	                onSignIn: () => navigate("/auth"),
+	                onDeleted: () => {
+	                        setShowSettings(false);
+	                        toast({ title: "Account deleted", description: "Your account and its projects are gone." });
+	                        navigate("/auth");
+	                },
+	        });
+
 
 	// Load shared project data
 	useEffect(() => {
@@ -1722,7 +1735,7 @@ export const ComponentLibraryPlanner = ({
 											<span>to show UI</span>
 										</button>
 									) : (
-										<NodeDock onAddNode={addNode} onStartDraft={handleStartDraft} onImportCss={() => setShowCssImport(true)} onSmartLayout={() => onLayout("TB")} onCleanupLayout={cleanupLayout} autoSmartLayout={autoSmartLayout} onToggleAutoSmartLayout={() => setAutoSmartLayout(!autoSmartLayout)} onToggleUI={() => setIsUIHidden(true)} viewMode={viewMode} onViewModeChange={setViewMode} isLocked={isCanvasLocked} onToggleLock={() => handleCanvasLockChange(!isCanvasLocked)} user={user} isAnonymous={isAnonymous} currentProject={currentProject} onSave={handleManualSave} onShowVersions={handleToggleVersionHistory} onShowProjects={() => setShowProjectBrowser(true)} autoSaveEnabled={autoSaveEnabled} onToggleAutoSave={() => setAutoSaveEnabled(!autoSaveEnabled)} onSignOut={handleSignOut} onNavigateToAuth={() => navigate("/auth")} onResetOnboarding={handleResetOnboarding} onOpenSettings={() => setShowSettings(true)} />
+										<NodeDock onAddNode={addNode} onStartDraft={handleStartDraft} onImportCss={() => setShowCssImport(true)} onSmartLayout={() => onLayout("TB")} onCleanupLayout={cleanupLayout} autoSmartLayout={autoSmartLayout} onToggleAutoSmartLayout={() => setAutoSmartLayout(!autoSmartLayout)} onToggleUI={() => setIsUIHidden(true)} viewMode={viewMode} onViewModeChange={setViewMode} isLocked={isCanvasLocked} onToggleLock={() => handleCanvasLockChange(!isCanvasLocked)} user={user} isAnonymous={isAnonymous} currentProject={currentProject} onSave={handleManualSave} onShowVersions={handleToggleVersionHistory} onShowProjects={() => setShowProjectBrowser(true)} autoSaveEnabled={autoSaveEnabled} onToggleAutoSave={() => setAutoSaveEnabled(!autoSaveEnabled)} onSignOut={handleSignOut} onNavigateToAuth={() => navigate("/auth")} onResetOnboarding={handleResetOnboarding} onOpenSettings={() => setShowSettings(true)} displayName={accountSettings.account?.name} />
 									))}
 								{/* Auto-save handler that needs ReactFlow context - only for authenticated users */}
 								{user && !isAnonymous && currentProject && !isSharedView && <AutoSaveHandler currentProject={currentProject} autoSaveEnabled={autoSaveEnabled} isInitialized={isProjectInitialized && loadedProjectId === currentProject?.id} nodes={nodes} edges={edges} onAutoSave={autoSave} />}
@@ -1756,8 +1769,9 @@ export const ComponentLibraryPlanner = ({
 				onToggleAutoSave={() => setAutoSaveEnabled(!autoSaveEnabled)}
 				autoSaveAvailable={!!user && !isAnonymous && !!currentProject && !isSharedView}
 				onSaveNow={handleManualSave}
-				onReplayTutorial={handleResetOnboarding}
-			/>
+				                                onReplayTutorial={handleResetOnboarding}
+			                                account={accountSettings}
+			                        />
 
 			{/* Advisor command bar. Cmd+K opens it; the projection is only built while it is open,
 			    so it is null on the renders where the bar is closed. */}

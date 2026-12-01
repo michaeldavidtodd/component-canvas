@@ -5,6 +5,7 @@ import { useAuth } from './useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { ToastAction } from '@/components/ui/toast';
 import { formatVersionName } from '@/lib/versions';
+import { activeProjectKey } from '@/lib/activeProject';
 import { createInitialDocument } from '@/lib/initial-elements';
 import { serializeDocument } from '@/lib/documentSnapshot';
 import type { Json } from '@/integrations/supabase/types';
@@ -721,7 +722,7 @@ export const useProjectPersistence = () => {
   // same project instead of silently falling back to the most recently updated.
   useEffect(() => {
     if (!user || isAnonymous || !currentProject) return;
-    localStorage.setItem(`component-canvas:active-project:${user.id}`, currentProject.id);
+    localStorage.setItem(activeProjectKey(user.id), currentProject.id);
   }, [user, isAnonymous, currentProject]);
 
   return {

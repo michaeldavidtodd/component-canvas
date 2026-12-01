@@ -74,6 +74,8 @@ Database schema lives in `supabase/migrations`. The Supabase client and generate
 
 Create migrations with `supabase migration new <name>` rather than writing the filename by hand: the version is the CLI's UTC timestamp, and the remote history matches on it exactly. A renamed or hand-timestamped file makes `supabase db push` stop and ask for a history repair.
 
+Account data belongs to `auth.users`: every table holding something for an account references it with `ON DELETE CASCADE`, so `delete_own_account()` (Settings → Account) only has to delete the user row and the database takes the rest. A new table that stores account data needs the same foreign key — without it its rows outlive the account, which is how `projects` used to keep a deleted user's work behind.
+
 ### Sign-up emails
 
 Supabase Auth sends the confirmation mail itself, so it needs a sender on a domain with mail records behind it. The project sends through [Resend](https://resend.com), described in `supabase/config.toml`; the key is not in the repo. Supabase's built-in sender (rate-limited, `noreply@<project>.supabase.co`) is what this replaces.

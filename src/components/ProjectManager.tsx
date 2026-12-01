@@ -4,6 +4,7 @@ import { Node, Edge } from '@xyflow/react';
 import { useAuth } from '@/hooks/useAuth';
 import { useProject } from '@/hooks/project-context';
 import { createInitialDocument } from '@/lib/initial-elements';
+import { activeProjectKey } from '@/lib/activeProject';
 
 interface ProjectManagerProps {
   onProjectLoaded: (nodes: Node[], edges: Edge[]) => void;
@@ -70,7 +71,7 @@ export const ProjectManager = ({ onProjectLoaded, onInitialized }: ProjectManage
         // Prefer the project in the URL, then the last opened project, then the
         // most recently updated one.
         const storedProjectId = user
-          ? localStorage.getItem(`component-canvas:active-project:${user.id}`)
+          ? localStorage.getItem(activeProjectKey(user.id))
           : null;
         const routeProject = routeProjectId
           ? projects.find((project) => project.id === routeProjectId)

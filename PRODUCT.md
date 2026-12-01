@@ -34,6 +34,7 @@ Used in design-system planning and audit workflows alongside Figma and code: map
 - Color themes: light and dark are built in, and a plan can carry further themes without a schema change. A leaf semantic token maps its alias to one literal per theme, and a variant's roles are grouped by theme (a theme follows the default theme's token until it sets its own). The canvas shows every theme at once — a role carries one swatch per theme, a semantic token lists its value per theme — while the structured map previews one theme at a time. A theme value that dangles, or that sits on a branch segment, is flagged in the review.
 - Undo/redo, lock editing, version history.
 - Auth: email/password sign-up and sign-in, plus an anonymous guest mode that does not save. **Sign-up is open and free.**
+- Account management (Settings → Account): the display name shown in the dock, an email change confirmed by a link, a new password, and deleting the account — which deletes the projects it owns, their version history, and its advisor usage.
 - Sharing: read-only share links (`/share/:token`).
 - AI advisor (Cmd+K) requires sign-in.
 - CSS token import is **shipped**: paste custom properties or upload the file, review the parsed table (type, scope, light/dark value), then commit it as one undoable step. A Tailwind v4 theme is detected and merged. `docs/css-token-import-plan.md` is historical — it was written against the old token model; `src/lib/importCssTokens.ts` is the current one.

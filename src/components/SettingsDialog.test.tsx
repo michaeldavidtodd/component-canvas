@@ -3,8 +3,19 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { SettingsBody } from "@/components/SettingsDialog";
 import { ThemeContext } from "@/hooks/useTheme";
+import type { AccountSettingsProps } from "@/lib/account";
 
 const noop = () => {};
+const resolve = async () => ({ error: null, notice: null });
+
+const guestAccount: AccountSettingsProps = {
+	account: null,
+	onUpdateName: resolve,
+	onUpdateEmail: resolve,
+	onUpdatePassword: resolve,
+	onDeleteAccount: resolve,
+	onSignIn: noop,
+};
 
 const render = (): string =>
 	renderToStaticMarkup(
@@ -20,6 +31,7 @@ const render = (): string =>
 				autoSaveAvailable
 				onSaveNow={noop}
 				onReplayTutorial={noop}
+				account={guestAccount}
 			/>
 		</ThemeContext.Provider>,
 	);
@@ -33,6 +45,7 @@ describe("SettingsDialog", () => {
 		expect(html).toContain("Auto-save");
 		expect(html).toContain("Tutorial");
 		expect(html).toContain("Color theme");
+		expect(html).toContain("Account");
 	});
 
 	it("lists the canvas shortcuts, including fit view", () => {

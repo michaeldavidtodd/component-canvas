@@ -126,6 +126,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      delete_own_account: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       get_next_version_number: {
         Args: { project_uuid: string }
         Returns: number
