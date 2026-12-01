@@ -47,17 +47,18 @@ interface DockRowProps {
 	badge?: string;
 	badgeVariant?: "default" | "outline";
 	tileClassName?: string;
+	titleClassName?: string;
 	onClick?: () => void;
 	disabled?: boolean;
 }
 
-const DockRow = ({ icon, title, description, badge, badgeVariant = "outline", tileClassName, onClick, disabled }: DockRowProps) => {
+const DockRow = ({ icon, title, description, badge, badgeVariant = "outline", tileClassName, titleClassName, onClick, disabled }: DockRowProps) => {
 	const content = (
 		<div className="w-full flex flex-row items-center justify-between gap-8">
 			<div className="flex flex-row items-center gap-3">
 				<span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${tileClassName ?? "bg-muted text-foreground"}`}>{icon}</span>
 				<span className="flex min-w-0 flex-col">
-					<span className="text-sm font-medium text-foreground">{title}</span>
+					<span className={`text-sm font-medium ${titleClassName ?? "text-foreground"}`}>{title}</span>
 					{description ? <span className="truncate text-xs text-muted-foreground">{description}</span> : null}
 				</span>
 			</div>
@@ -365,8 +366,8 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 		if (group === "add") {
 			return (
 				<div className="space-y-0.5">
-					{COMPONENT_TYPES.map(({ type, label, description, icon: Icon, bgClass }) => (
-						<DockRow key={type} icon={<Icon className="size-4" />} title={label} description={description} tileClassName={`${bgClass} text-black`} onClick={() => handleAdd(type)} disabled={isLocked} />
+					{COMPONENT_TYPES.map(({ type, label, description, icon: Icon, textClass }) => (
+						<DockRow key={type} icon={<Icon className="size-4" />} title={label} description={description} tileClassName={textClass} titleClassName={textClass} onClick={() => handleAdd(type)} disabled={isLocked} />
 					))}
 				</div>
 			);

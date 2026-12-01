@@ -3,7 +3,7 @@ import type { Edge, Node } from "@xyflow/react";
 import { AlertTriangle, Columns3, GripVertical, Plus, X } from "lucide-react";
 
 import type { ComponentNodeData, ComponentType } from "@/types/component";
-import { getComponentBorderClass, getComponentTypeMeta, getNodeTypeLabel } from "@/lib/componentTypes";
+import { getComponentBorderClass, getComponentColor, getComponentTypeMeta, getNodeTypeLabel } from "@/lib/componentTypes";
 import { formatTokenValue, getDefaultTokenFormat, isSemanticToken } from "@/lib/tokenValues";
 import { getBaseVariantColors, listAssignableColorTokens, resolveVariantColorRows } from "@/lib/variantColors";
 import { DEFAULT_COLOR_THEME_ID } from "@/lib/colorThemes";
@@ -206,10 +206,10 @@ const TokenChip = memo(({ item, selected, dimmed, isLocked, isDragging, swatchBy
 				if (event.currentTarget.contains(event.relatedTarget as globalThis.Node)) return;
 				onHover(null);
 			}}
-			className={`group absolute flex items-center gap-1.5 rounded-lg border bg-workspace px-2 text-left shadow-xs transition-all duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${isDragging ? "border-primary ring-2 ring-primary" : selected ? `${getComponentBorderClass(data.componentType)} ring-2 ring-primary/20` : "border-border hover:border-muted-foreground/40"} ${dimmed ? "opacity-40" : "opacity-100"} ${isLocked ? "cursor-default" : "cursor-pointer"}`}
-			style={{ left: item.x, top: item.y, width: item.width, height: TOKEN_NODE_HEIGHT }}
+			className={`group absolute flex items-center gap-1.5 rounded-lg border border-l-2 bg-workspace px-2 text-left shadow-xs transition-all duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${isDragging ? "border-primary ring-2 ring-primary" : selected ? `${getComponentBorderClass(data.componentType)} ring-2 ring-primary/20` : "border-border hover:border-muted-foreground/40"} ${dimmed ? "opacity-40" : "opacity-100"} ${isLocked ? "cursor-default" : "cursor-pointer"}`}
+			style={{ left: item.x, top: item.y, width: item.width, height: TOKEN_NODE_HEIGHT, borderLeftColor: getComponentColor(data.componentType) }}
 		>
-			<span className={`flex size-5 shrink-0 items-center justify-center rounded-md ${meta.bgClass} text-black`}>
+			<span className={`flex size-5 shrink-0 items-center justify-center rounded-md ${meta.textClass}`}>
 				<Icon className="size-3" />
 			</span>
 			<span className={`min-w-0 flex-1 truncate text-xs ${isSemantic ? "font-mono" : ""}`}>
@@ -219,7 +219,7 @@ const TokenChip = memo(({ item, selected, dimmed, isLocked, isDragging, swatchBy
 						<span className="px-1 text-muted-foreground/60">/</span>
 					</span>
 				))}
-				<span className="font-medium text-foreground">{displayName}</span>
+				<span className={`font-medium ${meta.textClass}`}>{displayName}</span>
 			</span>
 			{chipSwatch && <span className="size-3.5 shrink-0 rounded-[3px] border border-border" style={{ backgroundColor: chipSwatch }} aria-hidden="true" />}
 			{valueLabel && <span className="max-w-[35%] min-w-0 shrink truncate font-mono text-[10px] text-muted-foreground">{valueLabel}</span>}
@@ -291,7 +291,7 @@ const TokenChip = memo(({ item, selected, dimmed, isLocked, isDragging, swatchBy
 										onAddChild(item.node, option.type);
 										setMenuOpen(false);
 									}}
-									                                                                        className={`flex size-7 shrink-0 items-center justify-center rounded-full ${optionMeta.bgClass} text-black shadow-md transition-transform motion-safe:hover:scale-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring`}
+									                                                                        className={`flex size-7 shrink-0 items-center justify-center rounded-full bg-workspace ${optionMeta.textClass} shadow-md transition-transform motion-safe:hover:scale-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring`}
 								>
 									<OptionIcon className="size-4" />
 								</button>

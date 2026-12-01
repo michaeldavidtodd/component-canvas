@@ -66,12 +66,12 @@
 	--color-component-instance-ink: hsl(var(--component-instance-ink));
 	--color-component-group-ink: hsl(var(--component-group-ink));
 
-	        --color-success: hsl(var(--success));
-	        --color-warning: hsl(var(--warning));
-	        /* Ink variant for warning text, for the same reason as --destructive-ink:
+	--color-success: hsl(var(--success));
+	--color-warning: hsl(var(--warning));
+	/* Ink variant for warning text, for the same reason as --destructive-ink:
 	           the fill is tuned for banners and borders, not for 12px copy. */
-	        --color-warning-ink: hsl(var(--warning-ink));
-	        --color-info: hsl(var(--info));
+	--color-warning-ink: hsl(var(--warning-ink));
+	--color-info: hsl(var(--info));
 	--color-canvas: hsl(var(--canvas));
 	--color-workspace: hsl(var(--workspace));
 
@@ -157,22 +157,22 @@
 		--brand-yellow: 55 100% 70%;
 
 		/* Component type colors */
-		--component-main: 258 100% 68%;
-		--component-variant: 197 100% 58%;
-		--component-sub: 152 100% 45%;
-		--component-token: 45 100% 48%;
-		--component-instance: 21 100% 68%;
-		--component-group: 280 55% 55%;
+		--component-main: 256 100% 65%;
+		--component-variant: 212 100% 65%;
+		--component-sub: 151 100% 45%;
+		--component-token: 46 100% 50%;
+		--component-instance: 344 100% 62%;
+		--component-group: 0 0% 29%;
 
-		/* Ink variants for text on light surfaces: tuned per hue to pass
-		   WCAG 1.4.3 (>= 4.5:1 on white) while keeping the hue. Fills and handles
-		   keep the saturated values above; dark mode keeps the bright values. */
-		--component-main-ink: 258 100% 45%;
-		--component-variant-ink: 197 100% 32%;
-		--component-sub-ink: 152 100% 24%;
-		--component-token-ink: 45 100% 27%;
-		--component-instance-ink: 21 100% 38%;
-		--component-group-ink: 280 55% 52%;
+		/* Ink variants for text on light surfaces: the darker half of each type's
+		   swatch, so labels and icons keep the hue while passing WCAG 1.4.3
+		   (>= 4.5:1 on white). Fills and handles keep the lighter values above. */
+		--component-main-ink: 260 100% 44%;
+		--component-variant-ink: 216 100% 50%;
+		--component-sub-ink: 150 100% 33%;
+		--component-token-ink: 38 100% 40%;
+		--component-instance-ink: 344 100% 45%;
+		--component-group-ink: 0 0% 17%;
 
 		/* Status colors */
 		--destructive: 0 84% 60%;
@@ -180,11 +180,11 @@
 		/* Ink for error/validation text: ~4.8:1 on the light surfaces
 		   (workspace, card, background). Fill above keeps its brighter value. */
 		--destructive-ink: 0 72% 51%;
-		                --success: 152 60% 53%;
-		                --warning: 45 95% 58%;
-		                /* Ink for warning text: ~4.9:1 on white, keeping the amber hue.
+		--success: 152 60% 53%;
+		--warning: 45 95% 58%;
+		/* Ink for warning text: ~4.9:1 on white, keeping the amber hue.
 		                   The fill above stays bright for banners and borders. */
-		                --warning-ink: 38 92% 32%;
+		--warning-ink: 38 92% 32%;
 		/* Tailwind blue-600. Must be a bare HSL triple (not a var(--color-*) reference,
        which resolves to oklch and is invalid inside hsl()). */
 		--info: 221.3 97.5% 53.5%;
@@ -251,32 +251,31 @@
 		--accent-foreground: 210 40% 98%;
 
 		/* Component type colors for dark mode */
-		--component-main: 258 100% 68%;
-		--component-variant: 197 100% 68%;
-		--component-sub: 152 100% 68%;
-		--component-token: 45 100% 68%;
-		--component-instance: 21 100% 68%;
-		--component-group: 280 60% 70%;
+		--component-main: 258 90% 66%;
+		--component-variant: 216 100% 60%;
+		--component-sub: 151 100% 45%;
+		--component-token: 46 100% 50%;
+		--component-instance: 344 100% 62%;
+		--component-group: 0 0% 54%;
 
-		/* Ink mirrors the fill in dark mode, except main: its label sits on the
-		   workspace surface, where 68% measures only 3.5:1, so it is lifted to 74%
-		   (4.7:1) while the fill itself stays put. */
-		--component-main-ink: 258 100% 74%;
-		--component-variant-ink: 197 100% 68%;
-		--component-sub-ink: 152 100% 68%;
-		--component-token-ink: 45 100% 68%;
-		--component-instance-ink: 21 100% 68%;
-		--component-group-ink: 280 60% 70%;
+		/* Ink mirrors the fill in dark mode, except variant: its label uses the
+		   lighter half of the swatch so it holds on the dark workspace. */
+		--component-main-ink: 258 90% 76%;
+		--component-variant-ink: 212 100% 65%;
+		--component-sub-ink: 151 100% 45%;
+		--component-token-ink: 46 100% 50%;
+		--component-instance-ink: 344 100% 62%;
+		--component-group-ink: 0 0% 84%;
 
 		/* Status colors for dark mode */
 		--destructive: 0 84% 65%;
 		--destructive-foreground: 210 40% 98%;
 		/* Ink mirrors the fill in dark mode: ~5.6:1 on the dark card. */
 		--destructive-ink: 0 84% 65%;
-		                --success: 152 60% 45%;
-		                --warning: 45 95% 50%;
-		                /* Ink mirrors the fill in dark mode: ~10.7:1 on the dark card. */
-		                --warning-ink: 45 95% 50%;
+		--success: 152 60% 45%;
+		--warning: 45 95% 50%;
+		/* Ink mirrors the fill in dark mode: ~10.7:1 on the dark card. */
+		--warning-ink: 45 95% 50%;
 		--info: 212.1 100% 65.9%;
 
 		--border: 217.2 32.6% 20.5%;
@@ -416,7 +415,7 @@ h3 {
 
 /* Forms */
 label {
-        @apply text-muted-foreground;
+	@apply text-muted-foreground;
 }
 
 /*
@@ -428,24 +427,24 @@ label {
  * animationend still fire and nothing that waits on them stalls.
  */
 @media (prefers-reduced-motion: reduce) {
-        *,
-        *::before,
-        *::after {
-                animation-duration: 0.01ms !important;
-                animation-delay: 0ms !important;
-                animation-iteration-count: 1 !important;
-                transition-duration: 0.01ms !important;
-                transition-delay: 0ms !important;
-                scroll-behavior: auto !important;
-        }
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-delay: 0ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		transition-delay: 0ms !important;
+		scroll-behavior: auto !important;
+	}
 
-        /* An indeterminate spinner is the one motion that carries meaning, and every
+	/* An indeterminate spinner is the one motion that carries meaning, and every
            spinner here sits beside its own label. Keep it turning, slowly, instead of
            freezing it into an arc that reads as broken. */
-        .animate-spin {
-                animation-duration: 1.4s !important;
-                animation-iteration-count: infinite !important;
-        }
+	.animate-spin {
+		animation-duration: 1.4s !important;
+		animation-iteration-count: infinite !important;
+	}
 }
 
 /* Buttons */

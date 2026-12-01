@@ -19,12 +19,12 @@ colors:
   night-surface: "hsl(217.2 32.6% 17.5%)"
   night-hairline: "hsl(217.2 32.6% 10.5%)"
   night-primary: "hsl(258 100% 68%)"
-  component-main: "hsl(258 100% 68%)"
-  component-variant: "hsl(197 100% 58%)"
-  component-sub: "hsl(152 100% 45%)"
-  component-token: "hsl(45 100% 48%)"
-  component-instance: "hsl(21 100% 68%)"
-  component-group: "hsl(280 55% 55%)"
+  component-main: "hsl(256 100% 65%)"
+  component-variant: "hsl(212 100% 65%)"
+  component-sub: "hsl(151 100% 45%)"
+  component-token: "hsl(46 100% 50%)"
+  component-instance: "hsl(344 100% 62%)"
+  component-group: "hsl(0 0% 29%)"
   destructive: "hsl(0 84% 60%)"
   success: "hsl(152 60% 53%)"
   warning: "hsl(45 95% 58%)"
@@ -276,15 +276,17 @@ visible.
 
 | Token | Value | Meaning |
 | --- | --- | --- |
-| `--component-main` | `hsl(258 100% 68%)` | Main component (purple) |
-| `--component-variant` | `hsl(197 100% 58%)` | Variant (cyan) |
-| `--component-sub` | `hsl(152 100% 45%)` | Sub-component (green) |
-| `--component-token` | `hsl(45 100% 48%)` | Design token (gold) |
-| `--component-instance` | `hsl(21 100% 68%)` | Instance (apricot) |
-| `--component-group` | `hsl(280 55% 55%)` | Group (lilac, legend only) |
+| `--component-main` | `hsl(256 100% 65%)` | Main component (purple) |
+| `--component-variant` | `hsl(212 100% 65%)` | Variant (blue) |
+| `--component-sub` | `hsl(151 100% 45%)` | Sub-component (green) |
+| `--component-token` | `hsl(46 100% 50%)` | Design token (gold) |
+| `--component-instance` | `hsl(344 100% 62%)` | Instance (pink) |
+| `--component-group` | `hsl(0 0% 29%)` | Group (neutral, legend only) |
 
-In dark mode the variant, sub and token slots lighten to `68%` lightness so they
-hold on near-black (instance is already at 68%); main stays put. The marketing
+Each type has a two-tone swatch: the lighter half is the fill used for
+backgrounds and lines, and the darker half is the ink used for labels and icons.
+In dark mode the fills stay close to their light values, and variant's label uses
+the lighter half of its swatch so it holds on the dark workspace. The marketing
 diagrams pin their own fixed hexes — `#8D5CFF`, `#29C2FF`, `#00E67A`, `#F5B800`,
 `#FF955C` — because they sit on a canvas that never changes theme: the structured
 map's drawn chips carry them in `ChapterStages.tsx`'s `NODE_COLORS`, and the live

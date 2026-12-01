@@ -161,11 +161,11 @@ export const OnboardingPanel = ({ step, index, total, style, className, ref, onN
       tabIndex={-1}
       style={style}
       className={cn(
-        'fixed z-[60] flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-lg outline-none',
+        'fixed z-60 flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-lg outline-none',
         className,
       )}
     >
-      <div className="h-[3px] w-full shrink-0 bg-border">
+      <div className="h-0.75 w-full shrink-0 bg-border">
         <div className="h-full bg-primary transition-[width] duration-300 ease-spring motion-reduce:transition-none" style={{ width: `${progress}%` }} />
       </div>
 

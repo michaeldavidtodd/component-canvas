@@ -13,12 +13,12 @@ export const ConnectionLegend = () => {
 				</CollapsibleTrigger>
 				<CollapsibleContent className="flex flex-col gap-4 px-4 pb-4">
 					<section className="space-y-2">
-						{COMPONENT_TYPES.map(({ type, label, icon: Icon, bgClass }) => (
+						{COMPONENT_TYPES.map(({ type, label, icon: Icon, textClass }) => (
 							<div key={type} className="flex items-center gap-2">
-								<div className={`p-1 rounded-md text-black ${bgClass}`}>
+								<div className={`p-1 rounded-md ${textClass}`}>
 									<Icon className="w-3 h-3" />
 								</div>
-								<span className="text-xs text-muted-foreground">{label}</span>
+								<span className={`text-xs ${textClass}`}>{label}</span>
 							</div>
 						))}
 					</section>

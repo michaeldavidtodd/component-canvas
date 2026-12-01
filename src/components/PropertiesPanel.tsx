@@ -462,8 +462,8 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 									<Button id="parent-chip" variant="outline" role="combobox" className="w-full justify-between font-normal">
 										{displayParent ? (
 											<span className="flex min-w-0 items-center gap-2">
-												<span className={`flex size-5 shrink-0 items-center justify-center rounded-md ${displayParentMeta?.bgClass ?? "bg-muted"} text-black`}>{DisplayParentIcon && <DisplayParentIcon className="size-3" />}</span>
-												<span className="min-w-0 truncate">{displayParent.data.label}</span>
+												<span className={`flex size-5 shrink-0 items-center justify-center rounded-md ${displayParentMeta?.textClass ?? "text-muted-foreground"}`}>{DisplayParentIcon && <DisplayParentIcon className="size-3" />}</span>
+												<span className={`min-w-0 truncate ${displayParentMeta?.textClass ?? ""}`}>{displayParent.data.label}</span>
 												{currentParents.length > 1 && <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">+{currentParents.length - 1}</span>}
 											</span>
 										) : (
