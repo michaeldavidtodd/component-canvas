@@ -22,6 +22,11 @@ export interface ComponentTypeMeta {
   borderClass: string;
   /** Tailwind text utility matching the node's color. */
   textClass: string;
+  /**
+   * Text utility for labels sitting on the saturated fill (filter chips, add-menu
+   * tiles). Black passes on the bright fills except purple, where white does.
+   */
+  chipTextClass: string;
   /** CSS custom property holding the raw HSL channels, without the leading `--`. */
   colorVar: string;
 }
@@ -34,7 +39,8 @@ export const COMPONENT_TYPE_META: Record<ComponentType, ComponentTypeMeta> = {
     icon: Component,
     bgClass: "bg-component-main",
     borderClass: "border-component-main",
-    textClass: "text-component-main",
+    textClass: "text-component-main-ink",
+    chipTextClass: "text-black",
     colorVar: "--component-main",
   },
   variant: {
@@ -44,7 +50,8 @@ export const COMPONENT_TYPE_META: Record<ComponentType, ComponentTypeMeta> = {
     icon: Layers,
     bgClass: "bg-component-variant",
     borderClass: "border-component-variant",
-    textClass: "text-component-variant",
+    textClass: "text-component-variant-ink",
+    chipTextClass: "text-black",
     colorVar: "--component-variant",
   },
   "sub-component": {
@@ -54,7 +61,8 @@ export const COMPONENT_TYPE_META: Record<ComponentType, ComponentTypeMeta> = {
     icon: Square,
     bgClass: "bg-component-sub",
     borderClass: "border-component-sub",
-    textClass: "text-component-sub",
+    textClass: "text-component-sub-ink",
+    chipTextClass: "text-black",
     colorVar: "--component-sub",
   },
   token: {
@@ -64,7 +72,8 @@ export const COMPONENT_TYPE_META: Record<ComponentType, ComponentTypeMeta> = {
     icon: Palette,
     bgClass: "bg-component-token",
     borderClass: "border-component-token",
-    textClass: "text-component-token",
+    textClass: "text-component-token-ink",
+    chipTextClass: "text-black",
     colorVar: "--component-token",
   },
 	  instance: {
@@ -74,7 +83,8 @@ export const COMPONENT_TYPE_META: Record<ComponentType, ComponentTypeMeta> = {
 	    icon: Copy,
 	    bgClass: "bg-component-instance",
 	    borderClass: "border-component-instance",
-	    textClass: "text-component-instance",
+	    textClass: "text-component-instance-ink",
+    chipTextClass: "text-black",
 	    colorVar: "--component-instance",
 	  },
 	  group: {
@@ -84,7 +94,8 @@ export const COMPONENT_TYPE_META: Record<ComponentType, ComponentTypeMeta> = {
 	    icon: FolderTree,
 	    bgClass: "bg-component-group",
 	    borderClass: "border-component-group",
-	    textClass: "text-component-group",
+	    textClass: "text-component-group-ink",
+    chipTextClass: "text-white dark:text-black",
 	    colorVar: "--component-group",
 	  },
 	};
@@ -128,6 +139,7 @@ const FALLBACK_META: ComponentTypeMeta = {
   bgClass: "bg-muted",
   borderClass: "border-border",
   textClass: "text-muted-foreground",
+  chipTextClass: "text-foreground",
   colorVar: "--muted",
 };
 
@@ -137,6 +149,7 @@ export const getComponentIcon = (type: string): LucideIcon => getComponentTypeMe
 export const getComponentBgClass = (type: string): string => getComponentTypeMeta(type).bgClass;
 export const getComponentBorderClass = (type: string): string => getComponentTypeMeta(type).borderClass;
 export const getComponentTextClass = (type: string): string => getComponentTypeMeta(type).textClass;
+export const getComponentChipTextClass = (type: string): string => getComponentTypeMeta(type).chipTextClass;
 
 /** Resolved CSS color for places that need a value rather than a utility class, such as the minimap. */
 export const getComponentColor = (type: string): string => `hsl(var(${getComponentTypeMeta(type).colorVar}))`;

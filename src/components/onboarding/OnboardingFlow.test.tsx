@@ -89,16 +89,23 @@ describe("buildOnboardingSteps", () => {
 		expect(ring("import")).toBe('[data-onboarding-target="dock-group-import"]');
 	});
 
-	it("never points a phone at the dock, the panels, or the view switch", () => {
+	it("points a phone at the dock it keeps: views, palettes, and the project menu", () => {
 		const mobile = buildOnboardingSteps({ isAnonymous: false, isMobile: true });
 
-		expect(ids(mobile)).toEqual(["plan", "read-only"]);
-		expect(JSON.stringify(mobile)).not.toContain("dock");
-		expect(JSON.stringify(mobile)).not.toContain("view-toggles");
+		expect(ids(mobile)).toEqual(["plan", "tokens", "views", "palettes", "project", "read-only"]);
+		const ring = (id: string) => mobile.find((step) => step.id === id)?.target?.ring;
+
+		expect(ring("views")).toBe('[data-onboarding-target="view-toggles"]');
+		expect(ring("palettes")).toBe('[data-onboarding-target="view-palettes"]');
+		expect(ring("project")).toBe('[data-onboarding-target="dock-group-project"]');
+		// Edit-only steps and targets stay out of the phone tour.
+		expect(JSON.stringify(mobile)).not.toContain("dock-group-import");
+		expect(JSON.stringify(mobile)).not.toContain("dock-group-layout");
+		expect(JSON.stringify(mobile)).not.toContain("mobile-account");
 	});
 
 	it("adds the demo warning to the phone tour for guests", () => {
-		expect(ids(buildOnboardingSteps({ isAnonymous: true, isMobile: true }))).toEqual(["plan", "guest", "read-only"]);
+		expect(ids(buildOnboardingSteps({ isAnonymous: true, isMobile: true }))).toEqual(["plan", "guest", "tokens", "views", "palettes", "read-only"]);
 	});
 });
 

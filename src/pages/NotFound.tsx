@@ -1,5 +1,7 @@
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useEffect } from "react";
+import { Compass } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const NotFound = () => {
   const location = useLocation();
@@ -12,13 +14,18 @@ const NotFound = () => {
   }, [location.pathname]);
 
   return (
-    <div className="min-h-dvh flex items-center justify-center bg-gray-100">
-      <div className="text-center">
-        <h1 className="text-4xl font-bold mb-4">404</h1>
-        <p className="text-xl text-gray-600 mb-4">Oops! Page not found</p>
-        <a href="/" className="text-blue-500 hover:text-blue-700 underline">
-          Return to Home
-        </a>
+    <div className="flex min-h-dvh items-center justify-center bg-background p-8">
+      <div className="max-w-md text-center">
+        <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <Compass className="size-6" />
+        </div>
+        <h1 className="font-display text-3xl font-semibold text-foreground">Page not found</h1>
+        <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
+          The page you&rsquo;re looking for doesn&rsquo;t exist. It may have been moved, or the link is wrong.
+        </p>
+        <Button asChild className="mt-6">
+          <Link to="/">Return to home</Link>
+        </Button>
       </div>
     </div>
   );

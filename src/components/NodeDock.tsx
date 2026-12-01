@@ -36,6 +36,9 @@ const DOCK_BOTTOM_OPEN = 24;
 
 type DockGroupId = "add" | "import" | "layout" | "project" | "account";
 
+/** Groups that edit the document; suppressed below 768px, where editing is desktop-only. */
+const EDIT_ONLY_GROUPS: ReadonlySet<DockGroupId> = new Set(["add", "import", "layout"]);
+
 interface DockRowProps {
 	icon: ReactNode;
 	title: string;
@@ -168,6 +171,8 @@ interface NodeDockProps {
 	// Settings
 	/** Open the app settings dialog. */
 	onOpenSettings?: () => void;
+	/** Below 768px editing is desktop-only: edit-only groups stay out of the dock. */
+	isMobile?: boolean;
 }
 
 /**
@@ -179,7 +184,7 @@ interface NodeDockProps {
  * and expand a panel upward when activated. The dock is the app's primary
  * navigation.
  */
-export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, onCleanupLayout, autoSmartLayout, onToggleAutoSmartLayout, onToggleUI, viewMode = "canvas", onViewModeChange, isLocked = false, onToggleLock, user, isAnonymous, currentProject, onSave, onShowVersions, onShowProjects, autoSaveEnabled, onToggleAutoSave, onSignOut, onNavigateToAuth, onResetOnboarding, onOpenSettings, displayName }: NodeDockProps) => {
+export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, onCleanupLayout, autoSmartLayout, onToggleAutoSmartLayout, onToggleUI, viewMode = "canvas", onViewModeChange, isLocked = false, onToggleLock, user, isAnonymous, currentProject, onSave, onShowVersions, onShowProjects, autoSaveEnabled, onToggleAutoSave, onSignOut, onNavigateToAuth, onResetOnboarding, onOpenSettings, displayName, isMobile = false }: NodeDockProps) => {
 	const [activeGroup, setActiveGroup] = useState<DockGroupId | null>(null);
 	// Keep the last opened group mounted so its content stays visible while the
 	// container animates closed.
@@ -211,8 +216,9 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 	// The panel keeps the last opened group mounted while it animates closed.
 	const basePanelGroup: DockGroupId = lastGroup === "project" && !showProject ? "add" : lastGroup;
 	// Layout only exists on the canvas, so its panel is hidden in the other views.
-	// Add is available in every view.
-	const panelGroup: DockGroupId | null = viewMode !== "canvas" && basePanelGroup === "layout" ? "add" : basePanelGroup;
+	// Add is available in every view. On a phone the edit-only groups are out entirely.
+	const editOnlyPanel = EDIT_ONLY_GROUPS.has(basePanelGroup);
+	const panelGroup: DockGroupId | null = isMobile && editOnlyPanel ? null : viewMode !== "canvas" && basePanelGroup === "layout" ? "add" : basePanelGroup;
 	const isPanelOpen = activeGroup !== null && panelGroup !== null;
 
 	// Measure the menu's natural height before paint so the container can
@@ -235,7 +241,8 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 	}, [panelGroup, activeGroup]);
 
 	const showGroup = (group: DockGroupId) => {
-		// Layout only exists on the canvas.
+		// Edit-only groups never open on a phone; layout only exists on the canvas.
+		if (isMobile && EDIT_ONLY_GROUPS.has(group)) return;
 		if (viewMode !== "canvas" && group === "layout") return;
 		setLastGroup(group);
 		setActiveGroup(group);
@@ -341,13 +348,15 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 		}
 	};
 
-	const groups: { id: DockGroupId; label: string; description: string; icon: ReactNode }[] = [
+	// Editing stays desktop-only, so the edit-only groups never reach a phone.
+	const allGroups: { id: DockGroupId; label: string; description: string; icon: ReactNode }[] = [
 		{ id: "add", label: "Add", description: "Add a component to the project", icon: <Plus className="size-4" /> },
 		{ id: "import", label: "Import", description: "Import tokens from a CSS file", icon: <FileUp className="size-4" /> },
 		...(viewMode === "canvas" ? [{ id: "layout" as DockGroupId, label: "Layout", description: "Arrange and tidy the canvas", icon: <LayoutGrid className="size-4" /> }] : []),
 		...(showProject ? [{ id: "project" as DockGroupId, label: "Project", description: "Versions, sharing, and auto-save", icon: <FolderOpen className="size-4" /> }] : []),
 		{ id: "account", label: "Account", description: "Profile, theme, and sign out", icon: <User className="size-4" /> },
 	];
+	const groups = isMobile ? allGroups.filter((group) => !EDIT_ONLY_GROUPS.has(group.id)) : allGroups;
 
 	const renderPanel = (group: DockGroupId | null) => {
 		if (!group) return null;
@@ -356,7 +365,7 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 			return (
 				<div className="space-y-0.5">
 					{COMPONENT_TYPES.map(({ type, label, description, icon: Icon, bgClass }) => (
-						<DockRow key={type} icon={<Icon className="size-4" />} title={label} description={description} tileClassName={`${bgClass} text-white`} onClick={() => handleAdd(type)} disabled={isLocked} />
+						<DockRow key={type} icon={<Icon className="size-4" />} title={label} description={description} tileClassName={`${bgClass} text-black`} onClick={() => handleAdd(type)} disabled={isLocked} />
 					))}
 				</div>
 			);
@@ -581,19 +590,21 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 									onViewModeChange?.("palettes");
 								}}
 							/>
-							<DockButton
-								icon={isLocked ? <Lock className="size-4" /> : <Unlock className="size-4" />}
-								label={isLocked ? "Unlock editing" : "Lock editing"}
-								description="Prevent changes in every view"
-								selected={isLocked}
-								ariaPressed={isLocked}
-								onMouseEnter={() => setActiveGroup(null)}
-								onFocus={() => setActiveGroup(null)}
-								onClick={() => {
-									setActiveGroup(null);
-									onToggleLock?.();
-								}}
-							/>
+							{!isMobile && (
+								<DockButton
+									icon={isLocked ? <Lock className="size-4" /> : <Unlock className="size-4" />}
+									label={isLocked ? "Unlock editing" : "Lock editing"}
+									description="Prevent changes in every view"
+									selected={isLocked}
+									ariaPressed={isLocked}
+									onMouseEnter={() => setActiveGroup(null)}
+									onFocus={() => setActiveGroup(null)}
+									onClick={() => {
+										setActiveGroup(null);
+										onToggleLock?.();
+									}}
+								/>
+							)}
 						</div>
 
 						<div className="mx-1 h-6 w-px shrink-0 bg-border" />

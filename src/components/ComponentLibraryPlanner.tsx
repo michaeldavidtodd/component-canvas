@@ -54,7 +54,7 @@ import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ToastAction } from "@/components/ui/toast";
-import { LogOut, Rows3, Sparkles } from "lucide-react";
+import { Laptop, Rows3, Sparkles } from "lucide-react";
 import { formatVersionName } from "@/lib/versions";
 import { cn } from "@/lib/utils";
 
@@ -1526,7 +1526,7 @@ export const ComponentLibraryPlanner = ({
 						onToggleTokenHealth={handleToggleTokenHealth}
 						onOpenAiReview={() => setShowAiReview(true)}
 						onOpenSettings={() => setShowSettings(true)}
-						readOnly={isSharedView}
+						readOnly={isSharedView || isMobile}
 						previewVersion={previewVersion}
 						previewMode={showVersionHistory}
 						projectName={currentProject?.name}
@@ -1543,8 +1543,8 @@ export const ComponentLibraryPlanner = ({
 
 				<div className="relative flex flex-1 min-h-0">
 					{/* Aside */}
-					{!isSharedView && !isMobile && !isUIHidden &&
-						<aside className={cn("absolute empty:hidden z-10 top-0 right-4 h-[calc(100%-2rem)] w-100 flex shrink-0 flex-col gap-4 my-4 pb-4 min-h-0", showVersionHistory ? '' : '')}>
+					{!isSharedView && !isUIHidden &&
+						<aside className={cn("absolute empty:hidden z-10 top-0 right-4 h-[calc(100%-2rem)] w-100 max-w-[calc(100%-2rem)] flex shrink-0 flex-col gap-4 my-4 pb-4 min-h-0", showVersionHistory ? '' : '')}>
 							{showVersionHistory ? (
 								<VersionHistory
 									projectName={currentProject?.name}
@@ -1617,7 +1617,7 @@ export const ComponentLibraryPlanner = ({
 											<VersionPreview version={previewDocument} nodeTypes={nodeTypes} />
 										</ColorThemesContext.Provider>
 									)}
-									{!isSharedView && !isMobile && !isUIHidden && (
+									{!isSharedView && !isUIHidden && (
 										<VersionPreviewDock
 											versionName={formatVersionName(previewDocument)}
 											index={previewVersionIndex}
@@ -1635,13 +1635,13 @@ export const ComponentLibraryPlanner = ({
 							)
 						) : (
 							<>
-								{/* Mobile Sign-out Button */}
+								{/* Below 768px editing stays desktop-only; say so rather than leaving the canvas inert. */}
 								{isMobile && !isSharedView && (
-									<div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20" data-onboarding-target="mobile-account">
-										<Button size="sm" variant="outline" onClick={isAnonymous ? () => navigate("/auth") : handleSignOut} className="bg-background/80 backdrop-blur-xs border shadow-lg">
-											<LogOut className="size-4 mr-2" />
-											{isAnonymous ? "Sign In" : "Sign Out"}
-										</Button>
+									<div className="pointer-events-none absolute bottom-24 left-1/2 z-10 -translate-x-1/2">
+										<p className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background/90 px-3 py-1 text-xs text-muted-foreground shadow-xs backdrop-blur">
+											<Laptop className="size-3.5" aria-hidden="true" />
+											Viewing only — editing is available on desktop
+										</p>
 									</div>
 								)}
 
@@ -1688,55 +1688,54 @@ export const ComponentLibraryPlanner = ({
 											<div id="floating-ui" className="z-10 absolute left-4 top-4 flex flex-col gap-4">
 												<ConnectionLegend />
 												<MiniMap className="minimap max-lg:hidden m-0 border border-border rounded-xl [&>svg]:bg-card overflow-hidden" nodeColor={(node) => getComponentColor((node.data as ComponentNodeData).componentType)} />
-												<DockAwareControls dockVisible={!isSharedView && !isMobile} onLockChange={handleCanvasLockChange} ready={!pendingFirstLayout} />
+												<DockAwareControls dockVisible={!isSharedView} onLockChange={handleCanvasLockChange} ready={!pendingFirstLayout} />
 											</div>
 										)}
 										{/* Auto layout handler */}
 										<AutoLayoutHandler autoSmartLayout={autoSmartLayout} onLayout={onLayout} skipNextRef={skipNextAutoLayoutRef} />
 										{/* Keyboard shortcuts */}
-										<KeyboardShortcuts enabled={!isSharedView && !isMobile && !isCanvasLocked && !showOnboarding && !pendingFirstLayout} uiToggleEnabled={!isSharedView && !isMobile && !showOnboarding} fitViewEnabled={!isSharedView && !isMobile && !showOnboarding && !pendingFirstLayout} dockVisible={!isSharedView && !isMobile} onAddNode={addNode} onSave={handleManualSave} onOptimizeLayout={() => onLayout("TB")} onShowHistory={handleToggleVersionHistory} onUndo={undo} onRedo={redo} onToggleUI={() => setIsUIHidden((hidden) => !hidden)} />
+										<KeyboardShortcuts enabled={!isSharedView && !isMobile && !isCanvasLocked && !showOnboarding && !pendingFirstLayout} uiToggleEnabled={!isSharedView && !isMobile && !showOnboarding} fitViewEnabled={!isSharedView && !isMobile && !showOnboarding && !pendingFirstLayout} dockVisible={!isSharedView} onAddNode={addNode} onSave={handleManualSave} onOptimizeLayout={() => onLayout("TB")} onShowHistory={handleToggleVersionHistory} onUndo={undo} onRedo={redo} onToggleUI={() => setIsUIHidden((hidden) => !hidden)} />
 									</ReactFlow>
 									</ColorThemesContext.Provider>
 								) : viewMode === "tokens" ? (
-									<GridView nodes={nodes as Node<ComponentNodeData>[]} edges={edges} selectedNodeId={selectedNode?.id ?? null} onNodeSelect={handleNodeSelect} onSwitchToCanvas={() => setViewMode("canvas")} isLocked={isCanvasLocked} onUndo={undo} onRedo={redo} onReorder={reorderNode} onDeleteEdge={deleteEdge} onReconnectEdge={reconnectEdge} onAddChild={handleStartChildDraft} visibleTypes={visibleTypes} revealNodeId={revealNodeId ?? undefined} onRevealComplete={handleRevealComplete} colorThemeId={colorThemeId} />
+									<GridView nodes={nodes as Node<ComponentNodeData>[]} edges={edges} selectedNodeId={selectedNode?.id ?? null} onNodeSelect={handleNodeSelect} onSwitchToCanvas={() => setViewMode("canvas")} isLocked={isCanvasLocked || isMobile} onUndo={undo} onRedo={redo} onReorder={reorderNode} onDeleteEdge={deleteEdge} onReconnectEdge={reconnectEdge} onAddChild={handleStartChildDraft} visibleTypes={visibleTypes} revealNodeId={revealNodeId ?? undefined} onRevealComplete={handleRevealComplete} colorThemeId={colorThemeId} />
 								) : (
 									<PaletteView
 										nodes={nodes as Node<ComponentNodeData>[]}
 										edges={edges}
 										selectedNodeId={selectedNode?.id ?? null}
-										onNodeSelect={handleNodeSelect}
+										onNodeSelect={isMobile ? () => {} : handleNodeSelect}
 										onStartTailwind={handleStartTailwindPalette}
 										onAddRow={handleAddPaletteRow}
 										onAddColumn={handleAddPaletteColumn}
 										onDeleteRow={handleDeletePaletteRow}
 										onDeleteColumn={handleDeletePaletteColumn}
 										onDeletePalette={handleDeletePalette}
-										readOnly={isSharedView || isCanvasLocked}
+										readOnly={isSharedView || isCanvasLocked || isMobile}
 									/>
 								)}
 
 								{/* Primary navigation: floating dock with add, layout, view, project, and account menus */}
-								{!isSharedView &&
-									!isMobile &&
-									(isUIHidden ? (
-										<button
-											type="button"
-											onPointerDown={(event) => event.stopPropagation()}
-											onClick={(event) => {
-												event.stopPropagation();
-												setIsUIHidden(false);
-											}}
-											className="absolute bottom-6 left-1/2 z-20 -translate-x-1/2 flex items-center gap-2 rounded-full border border-border bg-background/80 px-4 py-1.5 text-sm text-muted-foreground shadow-xs backdrop-blur-md transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-										>
-											<span>Press</span>
-											<kbd className="rounded-md border border-border bg-muted px-1.5 py-0.5 font-display text-foreground">
-												⌘<span className="px-1 text-muted-foreground">+</span>\
-											</kbd>
-											<span>to show UI</span>
-										</button>
-									) : (
-										<NodeDock onAddNode={addNode} onStartDraft={handleStartDraft} onImportCss={() => setShowCssImport(true)} onSmartLayout={() => onLayout("TB")} onCleanupLayout={cleanupLayout} autoSmartLayout={autoSmartLayout} onToggleAutoSmartLayout={() => setAutoSmartLayout(!autoSmartLayout)} onToggleUI={() => setIsUIHidden(true)} viewMode={viewMode} onViewModeChange={setViewMode} isLocked={isCanvasLocked} onToggleLock={() => handleCanvasLockChange(!isCanvasLocked)} user={user} isAnonymous={isAnonymous} currentProject={currentProject} onSave={handleManualSave} onShowVersions={handleToggleVersionHistory} onShowProjects={() => setShowProjectBrowser(true)} autoSaveEnabled={autoSaveEnabled} onToggleAutoSave={() => setAutoSaveEnabled(!autoSaveEnabled)} onSignOut={handleSignOut} onNavigateToAuth={() => navigate("/auth")} onResetOnboarding={handleResetOnboarding} onOpenSettings={() => setShowSettings(true)} displayName={accountSettings.account?.name} />
-									))}
+								{!isSharedView && !isUIHidden && (
+									<NodeDock isMobile={isMobile} onAddNode={addNode} onStartDraft={handleStartDraft} onImportCss={() => setShowCssImport(true)} onSmartLayout={() => onLayout("TB")} onCleanupLayout={cleanupLayout} autoSmartLayout={autoSmartLayout} onToggleAutoSmartLayout={() => setAutoSmartLayout(!autoSmartLayout)} onToggleUI={() => setIsUIHidden(true)} viewMode={viewMode} onViewModeChange={setViewMode} isLocked={isCanvasLocked} onToggleLock={() => handleCanvasLockChange(!isCanvasLocked)} user={user} isAnonymous={isAnonymous} currentProject={currentProject} onSave={handleManualSave} onShowVersions={handleToggleVersionHistory} onShowProjects={() => setShowProjectBrowser(true)} autoSaveEnabled={autoSaveEnabled} onToggleAutoSave={() => setAutoSaveEnabled(!autoSaveEnabled)} onSignOut={handleSignOut} onNavigateToAuth={() => navigate("/auth")} onResetOnboarding={handleResetOnboarding} onOpenSettings={() => setShowSettings(true)} displayName={accountSettings.account?.name} />
+								)}
+								{!isSharedView && isUIHidden && !isMobile && (
+									<button
+										type="button"
+										onPointerDown={(event) => event.stopPropagation()}
+										onClick={(event) => {
+											event.stopPropagation();
+											setIsUIHidden(false);
+										}}
+										className="absolute bottom-6 left-1/2 z-20 -translate-x-1/2 flex items-center gap-2 rounded-full border border-border bg-background/80 px-4 py-1.5 text-sm text-muted-foreground shadow-xs backdrop-blur-md transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+									>
+										<span>Press</span>
+										<kbd className="rounded-md border border-border bg-muted px-1.5 py-0.5 font-display text-foreground">
+											⌘<span className="px-1 text-muted-foreground">+</span>\
+										</kbd>
+										<span>to show UI</span>
+									</button>
+								)}
 								{/* Auto-save handler that needs ReactFlow context - only for authenticated users */}
 								{user && !isAnonymous && currentProject && !isSharedView && <AutoSaveHandler currentProject={currentProject} autoSaveEnabled={autoSaveEnabled} isInitialized={isProjectInitialized && loadedProjectId === currentProject?.id} nodes={nodes} edges={edges} onAutoSave={autoSave} />}
 								</>

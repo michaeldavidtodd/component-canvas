@@ -56,6 +56,13 @@
 	--color-component-instance: hsl(var(--component-instance));
 	--color-component-group: hsl(var(--component-group));
 
+	--color-component-main-ink: hsl(var(--component-main-ink));
+	--color-component-variant-ink: hsl(var(--component-variant-ink));
+	--color-component-sub-ink: hsl(var(--component-sub-ink));
+	--color-component-token-ink: hsl(var(--component-token-ink));
+	--color-component-instance-ink: hsl(var(--component-instance-ink));
+	--color-component-group-ink: hsl(var(--component-group-ink));
+
 	--color-success: hsl(var(--success));
 	--color-warning: hsl(var(--warning));
 	--color-info: hsl(var(--info));
@@ -151,6 +158,16 @@
 		--component-instance: 21 100% 68%;
 		--component-group: 280 55% 55%;
 
+		/* Ink variants for text on light surfaces: tuned per hue to pass
+		   WCAG 1.4.3 (>= 4.5:1 on white) while keeping the hue. Fills and handles
+		   keep the saturated values above; dark mode keeps the bright values. */
+		--component-main-ink: 258 100% 45%;
+		--component-variant-ink: 197 100% 32%;
+		--component-sub-ink: 152 100% 24%;
+		--component-token-ink: 45 100% 27%;
+		--component-instance-ink: 21 100% 38%;
+		--component-group-ink: 280 55% 52%;
+
 		/* Status colors */
 		--destructive: 0 84% 60%;
 		--destructive-foreground: 0 0% 100%;
@@ -228,6 +245,16 @@
 		--component-token: 45 100% 68%;
 		--component-instance: 21 100% 68%;
 		--component-group: 280 60% 70%;
+
+		/* Ink mirrors the fill in dark mode, except main: its label sits on the
+		   workspace surface, where 68% measures only 3.5:1, so it is lifted to 74%
+		   (4.7:1) while the fill itself stays put. */
+		--component-main-ink: 258 100% 74%;
+		--component-variant-ink: 197 100% 68%;
+		--component-sub-ink: 152 100% 68%;
+		--component-token-ink: 45 100% 68%;
+		--component-instance-ink: 21 100% 68%;
+		--component-group-ink: 280 60% 70%;
 
 		/* Status colors for dark mode */
 		--destructive: 0 84% 65%;
@@ -342,6 +369,17 @@
 
 .react-flow__edge.selected .react-flow__edge-path {
 	stroke: hsl(var(--primary));
+}
+
+/* Keyboard users land on an edge by tabbing (React Flow makes them focusable);
+   give that focus a visible ring so the target is unmistakable before Enter
+   selects it and the delete button mounts. */
+.react-flow__edge:focus-visible {
+	outline: none;
+}
+.react-flow__edge:focus-visible .react-flow__edge-path {
+	stroke: hsl(var(--ring));
+	stroke-width: 3;
 }
 
 .react-flow__connectionline {
