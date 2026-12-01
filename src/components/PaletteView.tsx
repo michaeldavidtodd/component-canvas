@@ -100,7 +100,7 @@ const PaletteSection = ({ palette, nodeById, selectedNodeId, onNodeSelect, onAdd
 						type="button"
 						variant="ghost"
 						size="sm"
-						className="gap-1.5 text-muted-foreground hover:text-destructive"
+						className="gap-1.5 text-muted-foreground hover:text-destructive-ink"
 						onClick={() => onDeletePalette(palette.id)}
 						aria-label={`Delete the ${palette.label} palette and its ${colorCount(palette.cellByPosition.size)}`}
 					>
@@ -134,7 +134,7 @@ const PaletteSection = ({ palette, nodeById, selectedNodeId, onNodeSelect, onAdd
 										disabled={palette.columns.length <= 1}
 										aria-label={`Delete the ${column} shade and its ${colorCount(palette.rows.length)}`}
 										title={palette.columns.length <= 1 ? "A palette keeps at least one shade" : `Delete the ${column} shade and its ${colorCount(palette.rows.length)}`}
-										className="text-muted-foreground/60 hover:text-destructive"
+										className="text-muted-foreground/60 hover:text-destructive-ink"
 									>
 										<Trash2 className="size-3" />
 									</Button>
@@ -159,7 +159,7 @@ const PaletteSection = ({ palette, nodeById, selectedNodeId, onNodeSelect, onAdd
 										disabled={palette.rows.length <= 1}
 										aria-label={`Delete the ${row} hue and its ${colorCount(palette.columns.length)}`}
 										title={palette.rows.length <= 1 ? "A palette keeps at least one hue" : `Delete the ${row} hue and its ${colorCount(palette.columns.length)}`}
-										className="text-muted-foreground/60 hover:text-destructive"
+										className="text-muted-foreground/60 hover:text-destructive-ink"
 									>
 										<Trash2 className="size-3" />
 									</Button>

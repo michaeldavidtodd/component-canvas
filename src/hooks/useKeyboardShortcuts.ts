@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 
+import { historyNeedsShift } from "@/lib/platform";
+
 export interface KeyboardShortcutHandlers {
 	onAddNode: () => void;
 	onSave: () => void;
@@ -40,8 +42,9 @@ export const isModalOpen = (): boolean =>
  * Registers the canvas keyboard shortcuts on `window`.
  *
  * Shortcuts are ignored while typing in a form control or while a modal is
- * open. `Cmd` is the primary modifier (macOS); history uses `Ctrl+H` because
- * macOS reserves `Cmd+H` for hiding the app.
+ * open. `Cmd` (macOS) and `Ctrl` (everywhere) are both the primary
+ * modifier; history uses a platform-specific chord because macOS reserves
+ * `Cmd+H` (hide the app) and Windows/Linux reserve `Ctrl+H` (history panel).
  */
 export const useKeyboardShortcuts = (handlers: KeyboardShortcutHandlers, { enabled = true, uiToggleEnabled = enabled, fitViewEnabled = enabled }: UseKeyboardShortcutsOptions = {}) => {
 	const handlersRef = useRef(handlers);
@@ -54,7 +57,7 @@ export const useKeyboardShortcuts = (handlers: KeyboardShortcutHandlers, { enabl
 			if (isEditableTarget(event.target) || isModalOpen()) return;
 
 			const key = event.key.toLowerCase();
-			const command = event.metaKey;
+			const command = event.metaKey || event.ctrlKey;
 			const noAlt = !event.altKey;
 
 			// Cmd+\ toggles the canvas UI. Checked before the `enabled` gate so the
@@ -96,7 +99,12 @@ export const useKeyboardShortcuts = (handlers: KeyboardShortcutHandlers, { enabl
 				return;
 			}
 
-			if (event.ctrlKey && !command && !event.shiftKey && noAlt && key === "h") {
+			// Version history: macOS uses plain Ctrl+H (Cmd+H hides the app);
+			// Windows/Linux use Shift+Ctrl+H (plain Ctrl+H opens the browser's
+			// history panel). Matched independently of `command` so neither
+			// chord collides with a command chord.
+			const historyShift = historyNeedsShift();
+			if (event.ctrlKey && !event.metaKey && event.shiftKey === historyShift && noAlt && key === "h") {
 				event.preventDefault();
 				handlersRef.current.onShowHistory();
 				return;

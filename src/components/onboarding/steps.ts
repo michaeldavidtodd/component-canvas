@@ -1,3 +1,5 @@
+import { chordLabel } from "@/lib/platform";
+
 export interface SpotlightInsets {
   top: number;
   right: number;
@@ -96,7 +98,7 @@ const advisorStep = (isAnonymous: boolean): OnboardingStep => ({
   title: 'A second opinion, on request',
   description:
     'The advisor reads a whitelisted projection of the plan and proposes fixes, each one checked against the live document before it can be applied.',
-  hint: isAnonymous ? 'Advisor ⌘K · sign in to use' : 'Advisor ⌘K',
+  hint: isAnonymous ? `Advisor ${chordLabel("K")} · sign in to use` : `Advisor ${chordLabel("K")}`,
   target: { ring: '[data-onboarding-target="advisor"]' },
 });
 

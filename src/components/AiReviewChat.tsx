@@ -38,6 +38,7 @@ import { cn } from "@/lib/utils";
 import { streamReview } from "@/lib/aiReviewClient";
 import { FindingList } from "@/components/FindingList";
 import { FindingMessage } from "@/components/FindingMessage";
+import { chordLabel } from "@/lib/platform";
 
 interface AiReviewChatProps {
 	open: boolean;
@@ -252,7 +253,7 @@ const ProposedFix = ({ entry, problems, onApply }: { entry: FixEntry; problems: 
 	<div className="rounded-lg border border-border bg-background px-3 py-2.5">
 		<p className="text-sm text-foreground">{entry.fix.description}</p>
 		<p className="mt-0.5 text-xs text-muted-foreground">{operationSummary(entry.fix)}</p>
-		{problems.length > 0 && <p className="mt-1 text-xs text-destructive">{problems[0]}</p>}
+		{problems.length > 0 && <p className="mt-1 text-xs text-destructive-ink">{problems[0]}</p>}
 		<Button size="sm" variant="outline" className="mt-2" disabled={problems.length > 0} onClick={() => onApply(entry)}>
 			Apply
 		</Button>
@@ -578,7 +579,7 @@ export const AiReviewChat = ({ open, onOpenChange, document: projection, finding
 						<DialogTitle className="text-sm font-medium">Design-system advisor</DialogTitle>
 						<DialogDescription className="truncate text-xs">Ask whether your token structure holds up. It reads the current map and the token health findings.</DialogDescription>
 					</div>
-					<kbd className="hidden shrink-0 rounded-md border border-border bg-muted px-1.5 py-0.5 font-display text-xs text-muted-foreground sm:block">⌘K</kbd>
+					<kbd className="hidden shrink-0 rounded-md border border-border bg-muted px-1.5 py-0.5 font-display text-xs text-muted-foreground sm:block">{chordLabel("K")}</kbd>
 					<DialogClose asChild>
 						<Button variant="ghost" size="icon-sm" aria-label="Close advisor">
 							<X className="size-4" />

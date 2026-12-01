@@ -399,7 +399,7 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 									))}
 								</span>
 								<span className="truncate">{row.label}</span>
-								<span className={`ml-auto min-w-0 truncate ${row.isSemantic ? "font-mono " : ""}${row.hasMissing ? "text-destructive" : row.isUnmapped ? "text-muted-foreground" : "text-foreground"}`}>{row.tokenLabel}</span>
+								<span className={`ml-auto min-w-0 truncate ${row.isSemantic ? "font-mono " : ""}${row.hasMissing ? "text-destructive-ink" : row.isUnmapped ? "text-muted-foreground" : "text-foreground"}`}>{row.tokenLabel}</span>
 							</div>
 						))}
 					</div>

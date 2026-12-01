@@ -30,7 +30,7 @@ const Feedback = ({ result }: { result: AccountActionResult | null }) => {
 	if (!result) return null;
 	if (result.error) {
 		return (
-			<p role="alert" className="mt-2 text-xs text-destructive">
+			<p role="alert" className="mt-2 text-xs text-destructive-ink">
 				{result.error}
 			</p>
 		);

@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Separator } from "@/components/ui/separator";
+import { chordLabel } from "@/lib/platform";
 
 // Approximate rendered node size, used to center a new node on the viewport
 const NODE_WIDTH = 200;
@@ -385,7 +386,7 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 					<DockRow icon={<Sparkles className="size-4" />} title="Optimize" description="Arrange nodes into a clean tree layout" badge="Once" onClick={onSmartLayout} disabled={isLocked} />
 					<DockRow icon={<LayoutGrid className="size-4" />} title="Clean up" description="Snap nodes to the grid" badge="Once" onClick={onCleanupLayout} disabled={isLocked} />
 					<DockRow icon={autoSmartLayout ? <ToggleRight className="size-4" /> : <ToggleLeft className="size-4" />} title="Auto-optimize" description="Keep the layout tidy as you build" badge={autoSmartLayout ? "On" : "Off"} badgeVariant={autoSmartLayout ? "default" : "outline"} tileClassName={autoSmartLayout ? "bg-primary text-primary-foreground" : undefined} onClick={onToggleAutoSmartLayout} disabled={isLocked} />
-					<DockRow icon={<EyeOff className="size-4" />} title="Hide UI" description="Hide panels and dock for a clean canvas" badge={"⌘\\"} onClick={onToggleUI} />
+					<DockRow icon={<EyeOff className="size-4" />} title="Hide UI" description="Hide panels and dock for a clean canvas" badge={chordLabel("\\")} onClick={onToggleUI} />
 				</div>
 			);
 		}
@@ -527,7 +528,13 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 			<div className={`absolute left-1/2 z-20 -translate-x-1/2 transition-[bottom] duration-300 ${SPRING_EASE}`} data-onboarding-target="dock" style={{ bottom: isPanelOpen ? DOCK_BOTTOM_OPEN : DOCK_BOTTOM }} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
 				<div
 					className={`box-content flex flex-col items-center overflow-hidden rounded-3xl border border-border bg-background/90 shadow-lg backdrop-blur-md transition-[padding] duration-300 ${SPRING_EASE} ${isPanelOpen ? DOCK_PADDING_OPEN : DOCK_PADDING}`}
-					onMouseLeave={() => setActiveGroup(null)}
+					onMouseLeave={(event) => {
+							// Keep the panel open while focus is anywhere inside the dock,
+							// so a mixed-input user who tabbed in doesn't lose it to a
+							// passing pointer.
+							if (event.currentTarget.contains(document.activeElement)) return;
+							setActiveGroup(null);
+						}}
 					onBlur={(event) => {
 						if (!event.currentTarget.contains(event.relatedTarget as Node)) {
 							setActiveGroup(null);

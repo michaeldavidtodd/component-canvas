@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { chordLabel } from "@/lib/platform";
 
 const VIEW_COPY: Record<ViewMode, { title: string; description: string }> = {
 	canvas: { title: "Component Canvas", description: "Design and visualize your component structure" },
@@ -191,7 +192,7 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 									<Button variant="outline" size="icon" className="size-8" onClick={onToggleTokenHealth} aria-label="Token health" aria-pressed={showTokenHealth} title="Token health" data-onboarding-target="token-health">
 										<Activity className="size-3.5" />
 									</Button>
-									<Button variant="outline" size="icon" className="size-8" onClick={onOpenAiReview} aria-label="Ask the advisor" title="Ask the advisor (⌘K)" data-onboarding-target="advisor">
+									<Button variant="outline" size="icon" className="size-8" onClick={onOpenAiReview} aria-label="Ask the advisor" title={`Ask the advisor (${chordLabel("K")})`} data-onboarding-target="advisor">
 										<Sparkles className="size-3.5" />
 									</Button>
 								</div>

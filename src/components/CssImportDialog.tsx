@@ -385,7 +385,7 @@ export const CssImportDialog = ({ open, onOpenChange, nodes, onImport }: CssImpo
 						)}
 						{tailwindNote && <p className="text-xs text-muted-foreground">{tailwindNote}</p>}
 						{tailwindError && (
-							<div className="flex items-start gap-2 text-xs text-destructive">
+							<div className="flex items-start gap-2 text-xs text-destructive-ink">
 								<AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
 								<span>{tailwindError} Uploaded tokens were still parsed.</span>
 							</div>
@@ -407,7 +407,7 @@ export const CssImportDialog = ({ open, onOpenChange, nodes, onImport }: CssImpo
 					{isBusy && <Progress value={progress} className="h-2" />}
 
 					{error && (
-						<div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+						<div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
 							<AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
 							<span>{error}</span>
 						</div>

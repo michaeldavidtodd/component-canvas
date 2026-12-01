@@ -15,8 +15,20 @@ const nodes: Node<ComponentNodeData>[] = [
 ];
 const edges: Edge[] = [{ id: "palette-edge", source: "palette", target: "red-50" }];
 
-const render = (currentNodes: Node<ComponentNodeData>[]) =>
-	renderToStaticMarkup(<GridView nodes={currentNodes} edges={edges} selectedNodeId={null} onNodeSelect={noop} onSwitchToCanvas={noop} onUndo={noop} onRedo={noop} onReorder={noop} onDeleteEdge={noop} onReconnectEdge={noop} visibleTypes={ALL_TYPES} />);
+const render = (currentNodes: Node<ComponentNodeData>[], selectedNodeId: string | null = null) =>
+	renderToStaticMarkup(<GridView nodes={currentNodes} edges={edges} selectedNodeId={selectedNodeId} onNodeSelect={noop} onSwitchToCanvas={noop} onUndo={noop} onRedo={noop} onReorder={noop} onDeleteEdge={noop} onReconnectEdge={noop} visibleTypes={ALL_TYPES} />);
+
+/** A real, non-palette chain so the structured map actually renders. */
+const chainDocument = () => ({
+        nodes: [
+                { id: "main", type: "component", position: { x: 0, y: 0 }, data: { label: "Button", componentType: "main-component", description: "" } },
+                { id: "variant-a", type: "component", position: { x: 0, y: 0 }, data: { label: "Primary variant", componentType: "variant", description: "" } },
+        ] as Node<ComponentNodeData>[],
+        edges: [{ id: "main-edge", source: "main", target: "variant-a" }] as Edge[],
+});
+
+const renderChain = (chainNodes: Node<ComponentNodeData>[], chainEdges: Edge[], selectedNodeId: string | null) =>
+        renderToStaticMarkup(<GridView nodes={chainNodes} edges={chainEdges} selectedNodeId={selectedNodeId} onNodeSelect={noop} onSwitchToCanvas={noop} onUndo={noop} onRedo={noop} onReorder={noop} onDeleteEdge={noop} onReconnectEdge={noop} visibleTypes={ALL_TYPES} />);
 
 describe("GridView", () => {
 	it("reads a palette-only document as an empty plan, not a filtered one", () => {
@@ -30,5 +42,20 @@ describe("GridView", () => {
 		const html = render(nodes);
 
 		expect(html).not.toContain("Red 50");
+	});
+
+	it("reveals both reconnect handles with source and target named when an endpoint chip is selected", () => {
+		const { nodes: chainNodes, edges: chainEdges } = chainDocument();
+		const html = renderChain(chainNodes, chainEdges, "variant-a");
+
+		expect(html).toContain("Reconnect the parent end of Button → Primary variant");
+		expect(html).toContain("Reconnect the child end of Button → Primary variant");
+	});
+
+	it("keeps reconnect handles out of the tab order when no endpoint is selected", () => {
+		const { nodes: chainNodes, edges: chainEdges } = chainDocument();
+		const html = renderChain(chainNodes, chainEdges, null);
+
+		expect(html).not.toContain("Reconnect the");
 	});
 });

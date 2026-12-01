@@ -79,7 +79,7 @@ export const ColorTokenPicker = ({ value, nodes, edges, onSelect, ariaLabel, lit
 				<Button type="button" variant="outline" role="combobox" aria-expanded={open} aria-label={ariaLabel} className="w-full justify-between font-normal">
 					<span className="flex min-w-0 items-center gap-2">
 						{selected && <span className="size-3.5 shrink-0 rounded-sm border border-border" style={{ backgroundColor: selected.swatch ?? "transparent" }} aria-hidden="true" />}
-						<span className={`min-w-0 truncate${shownIsSemantic ? " font-mono" : ""}${shownLabel ? (muted ? " text-muted-foreground" : "") : value ? " text-destructive" : " text-muted-foreground"}`}>{shownLabel ?? (value ? "Missing token" : emptyTrigger)}</span>
+						<span className={`min-w-0 truncate${shownIsSemantic ? " font-mono" : ""}${shownLabel ? (muted ? " text-muted-foreground" : "") : value ? " text-destructive-ink" : " text-muted-foreground"}`}>{shownLabel ?? (value ? "Missing token" : emptyTrigger)}</span>
 					</span>
 					<ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
 				</Button>

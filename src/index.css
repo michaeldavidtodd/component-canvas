@@ -36,6 +36,9 @@
 
 	--color-destructive: hsl(var(--destructive));
 	--color-destructive-foreground: hsl(var(--destructive-foreground));
+	/* Ink variant for error/validation text: the fill above is tuned for
+	   buttons and borders and measures only ~3.8:1 as 12px text. Same hue. */
+	--color-destructive-ink: hsl(var(--destructive-ink));
 
 	--color-muted: hsl(var(--muted));
 	--color-muted-foreground: hsl(var(--muted-foreground));
@@ -171,6 +174,9 @@
 		/* Status colors */
 		--destructive: 0 84% 60%;
 		--destructive-foreground: 0 0% 100%;
+		/* Ink for error/validation text: ~4.8:1 on the light surfaces
+		   (workspace, card, background). Fill above keeps its brighter value. */
+		--destructive-ink: 0 72% 51%;
 		--success: 152 60% 53%;
 		--warning: 45 95% 58%;
 		/* Tailwind blue-600. Must be a bare HSL triple (not a var(--color-*) reference,
@@ -259,6 +265,8 @@
 		/* Status colors for dark mode */
 		--destructive: 0 84% 65%;
 		--destructive-foreground: 210 40% 98%;
+		/* Ink mirrors the fill in dark mode: ~5.6:1 on the dark card. */
+		--destructive-ink: 0 84% 65%;
 		--success: 152 60% 45%;
 		--warning: 45 95% 50%;
 		--info: 212.1 100% 65.9%;

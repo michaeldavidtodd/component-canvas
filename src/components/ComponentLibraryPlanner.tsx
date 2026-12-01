@@ -57,6 +57,7 @@ import { ToastAction } from "@/components/ui/toast";
 import { Laptop, Rows3, Sparkles } from "lucide-react";
 import { formatVersionName } from "@/lib/versions";
 import { cn } from "@/lib/utils";
+import { chordLabel } from "@/lib/platform";
 
 // The version preview shows the whole saved version, so it ignores the live
 // type filters used by the editable grid.
@@ -1731,7 +1732,7 @@ export const ComponentLibraryPlanner = ({
 									>
 										<span>Press</span>
 										<kbd className="rounded-md border border-border bg-muted px-1.5 py-0.5 font-display text-foreground">
-											⌘<span className="px-1 text-muted-foreground">+</span>\
+											{chordLabel("\\")}
 										</kbd>
 										<span>to show UI</span>
 									</button>

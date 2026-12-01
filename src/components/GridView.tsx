@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { Edge, Node } from "@xyflow/react";
 import { AlertTriangle, Columns3, GripVertical, Plus, X } from "lucide-react";
 
@@ -93,6 +93,20 @@ interface ReconnectDrag {
 	color: string;
 	sourceId: string;
 	targetId: string;
+}
+
+/** A keyboard-driven re-link: the handle is focused, a valid target is
+ * highlighted, and Enter commits. It mirrors the pointer drag but is driven by
+ * arrow keys instead of a pointer. */
+interface KeyboardRelink {
+	linkKey: string;
+	edgeId: string;
+	endpoint: LinkEndpoint;
+	sourceId: string;
+	targetId: string;
+	color: string;
+	validTargets: TokenLayoutItem[];
+	index: number;
 }
 
 interface TokenChipProps {
@@ -210,7 +224,7 @@ const TokenChip = memo(({ item, selected, dimmed, isLocked, isDragging, swatchBy
 			{chipSwatch && <span className="size-3.5 shrink-0 rounded-[3px] border border-border" style={{ backgroundColor: chipSwatch }} aria-hidden="true" />}
 			{valueLabel && <span className="max-w-[35%] min-w-0 shrink truncate font-mono text-[10px] text-muted-foreground">{valueLabel}</span>}
 			{issues.length > 0 && (
-				<span title={issueSummary} className="flex size-4 shrink-0 items-center justify-center text-destructive" aria-hidden="true">
+				<span title={issueSummary} className="flex size-4 shrink-0 items-center justify-center text-destructive-ink" aria-hidden="true">
 					<AlertTriangle className="size-3.5" />
 				</span>
 			)}
@@ -304,6 +318,12 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 	const [draggedNodeId, setDraggedNodeId] = useState<string | null>(null);
 	const [dropTargetId, setDropTargetId] = useState<string | null>(null);
 	const [hoveredLinkKey, setHoveredLinkKey] = useState<string | null>(null);
+	const keyboardRelinkRef = useRef<KeyboardRelink | null>(null);
+	const [keyboardRelink, setKeyboardRelinkState] = useState<KeyboardRelink | null>(null);
+	const setKeyboardRelink = useCallback((next: KeyboardRelink | null | ((current: KeyboardRelink | null) => KeyboardRelink | null)) => {
+		keyboardRelinkRef.current = typeof next === "function" ? next(keyboardRelinkRef.current) : next;
+		setKeyboardRelinkState(keyboardRelinkRef.current);
+	}, []);
 	const [reconnectDrag, setReconnectDragState] = useState<ReconnectDrag | null>(null);
 	const [columnWidths, setColumnWidths] = useState<Record<number, number>>(readStoredColumnWidths);
 	const [resizingDepth, setResizingDepth] = useState<number | null>(null);
@@ -564,6 +584,79 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 		[edges, nodes],
 	);
 
+	// A chip's display label, mirroring TokenChip (token aliases win for tokens).
+	const nodeLabel = useCallback(
+		(nodeId: string): string => {
+			const node = nodes.find((candidate) => candidate.id === nodeId);
+			if (!node) return nodeId;
+			if (node.data.componentType === "token") return tokenNameByNodeId.get(nodeId) ?? node.data.label;
+			return node.data.label;
+		},
+		[nodes, tokenNameByNodeId],
+	);
+
+	/** Enter re-link mode for a handle: compute every occurrence that could take
+	 * over this endpoint, anchored on the other end staying put. */
+	const startKeyboardRelink = useCallback(
+		(link: TokenLayoutLink, endpoint: LinkEndpoint) => {
+			if (isLocked || keyboardRelink) return;
+			const dragLike: ReconnectDrag = {
+				linkKey: getLinkKey(link),
+				edgeId: link.edgeId,
+				pointerId: -1,
+				endpoint,
+				anchorX: 0,
+				anchorY: 0,
+				pointerX: 0,
+				pointerY: 0,
+				hoverItemId: null,
+				hoverNodeId: null,
+				hoverAllowed: false,
+				hoverReason: null,
+				color: link.color,
+				sourceId: link.sourceId,
+				targetId: link.targetId,
+			};
+			const validTargets = layout.items.filter(
+				(item) => evaluateReconnectTarget(dragLike, item.node.id).allowed,
+			);
+			if (validTargets.length === 0) return;
+			setKeyboardRelink({
+				linkKey: dragLike.linkKey,
+				edgeId: link.edgeId,
+				endpoint,
+				sourceId: link.sourceId,
+				targetId: link.targetId,
+				color: link.color,
+				validTargets,
+				index: 0,
+			});
+		},
+		[isLocked, keyboardRelink, layout.items, evaluateReconnectTarget, setKeyboardRelink],
+	);
+
+	const cancelKeyboardRelink = useCallback(() => setKeyboardRelink(null), [setKeyboardRelink]);
+
+	/** Move the highlighted target; wraps around so the list is never stuck. */
+	const moveKeyboardRelink = useCallback(
+		(delta: number) => {
+			setKeyboardRelink((current) => {
+				if (!current) return current;
+				const count = current.validTargets.length;
+				return { ...current, index: (current.index + delta + count) % count };
+			});
+		},
+		[setKeyboardRelink],
+	);
+
+	/** Commit the highlighted target and leave re-link mode. */
+	const confirmKeyboardRelink = useCallback(() => {
+			if (!keyboardRelink) return;
+			const target = keyboardRelink.validTargets[keyboardRelink.index];
+			if (target) onReconnectEdge(keyboardRelink.edgeId, keyboardRelink.endpoint, target.node.id);
+			setKeyboardRelink(null);
+		}, [keyboardRelink, onReconnectEdge, setKeyboardRelink]);
+
 	// Keep the highlight stable while an endpoint is being dragged; the pointer
 	// sweeping over chips shouldn't re-light the whole map mid-drag.
 	const handleChipHover = useCallback((nodeId: string | null) => {
@@ -680,8 +773,9 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 			setDropTargetId(null);
 			setHoveredLinkKey(null);
 			setReconnectDrag(null);
+			setKeyboardRelink(null);
 		}
-	}, [isLocked, setReconnectDrag]);
+	}, [isLocked, setReconnectDrag, setKeyboardRelink]);
 
 	// Escape cancels a drag or clears the selection; Cmd+Z / Shift+Cmd+Z (or
 	// Shift+Cmd+R) undo and redo. The canvas shortcut handler is unmounted in
@@ -691,6 +785,10 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 			if (isEditableTarget(event.target) || isModalOpen()) return;
 
 			if (event.key === "Escape") {
+				if (keyboardRelinkRef.current) {
+					setKeyboardRelink(null);
+					return;
+				}
 				if (reconnectDragRef.current) {
 					setReconnectDrag(null);
 					return;
@@ -709,7 +807,7 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 
 			if (isLocked) return;
 
-			const command = event.metaKey;
+			const command = event.metaKey || event.ctrlKey;
 			const key = event.key.toLowerCase();
 
 			if (command && !event.shiftKey && !event.altKey && key === "z") {
@@ -726,7 +824,7 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 
 		window.addEventListener("keydown", handleKeyDown);
 		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [onNodeSelect, onUndo, onRedo, isLocked, setReconnectDrag]);
+	}, [onNodeSelect, onUndo, onRedo, isLocked, setReconnectDrag, setKeyboardRelink]);
 
 	const handleDragStart = useCallback((itemId: string, nodeId: string) => {
 		draggedItemIdRef.current = itemId;
@@ -1042,45 +1140,127 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 							/>
 						))}
 
-						{/* Connection controls: a delete button at the midpoint and a
-						    draggable handle on each end, revealed on hover. */}
+												{/* Connection controls: a delete button at the midpoint and a
+						    draggable handle on each end. They reveal on hover, when either
+						    endpoint chip is selected, or while a keyboard re-link is in
+						    progress — so they are reachable without a pointer. */}
 						{!isLocked &&
-							layout.links.map((link) => {
-								const linkKey = getLinkKey(link);
-								const showControls = hoveredLinkKey === linkKey || reconnectDrag?.linkKey === linkKey;
-								if (!showControls) return null;
+						    layout.links.map((link) => {
+							const linkKey = getLinkKey(link);
+							const endpointSelected = link.sourceId === selectedNodeId || link.targetId === selectedNodeId;
+							const showControls = hoveredLinkKey === linkKey || reconnectDrag?.linkKey === linkKey || keyboardRelink?.linkKey === linkKey || endpointSelected;
+							if (!showControls) return null;
 
-								const midX = (link.startX + link.endX) / 2;
-								const midY = (link.startY + link.endY) / 2;
+							const midX = (link.startX + link.endX) / 2;
+							const midY = (link.startY + link.endY) / 2;
+							const sourceLabel = nodeLabel(link.sourceId);
+							const targetLabel = nodeLabel(link.targetId);
 
+							const handleKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, endpoint: LinkEndpoint) => {
+								if (event.key === "Enter" || event.key === " ") {
+									event.preventDefault();
+									event.stopPropagation();
+									if (keyboardRelink && keyboardRelink.linkKey === linkKey) {
+										confirmKeyboardRelink();
+									} else {
+										startKeyboardRelink(link, endpoint);
+									}
+									return;
+								}
+								if (!keyboardRelink || keyboardRelink.linkKey !== linkKey) return;
+								if (event.key === "Escape") {
+									event.preventDefault();
+									event.stopPropagation();
+									cancelKeyboardRelink();
+									return;
+								}
+								if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+									event.preventDefault();
+									event.stopPropagation();
+									moveKeyboardRelink(1);
+									return;
+								}
+								if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+									event.preventDefault();
+									event.stopPropagation();
+									moveKeyboardRelink(-1);
+								}
+							};
+
+							return (
+								<div key={`controls-${linkKey}`} className="pointer-events-none absolute inset-0">
+									<button
+										type="button"
+										aria-label="Delete connection"
+										title="Delete connection"
+										onPointerDown={(event) => event.stopPropagation()}
+										onClick={(event) => {
+											event.stopPropagation();
+											setHoveredLinkKey(null);
+											onDeleteEdge(link.edgeId);
+										}}
+										onMouseEnter={() => showLinkControls(linkKey)}
+										onMouseLeave={() => scheduleHideLinkControls(linkKey)}
+										className="pointer-events-auto absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-background bg-destructive text-destructive-foreground shadow-lg transition-colors hover:bg-destructive/80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+										style={{ left: midX, top: midY }}
+									>
+										<X className="size-3.5" />
+									</button>
+
+									{(["source", "target"] as LinkEndpoint[]).map((endpoint) => {
+										const isMoving = keyboardRelink?.linkKey === linkKey && keyboardRelink.endpoint === endpoint;
+										const handleX = endpoint === "source" ? link.startX : link.endX;
+										const handleY = endpoint === "source" ? link.startY : link.endY;
+										const endName = endpoint === "source" ? "parent" : "child";
+
+										return (
+											<button
+												key={`handle-${linkKey}-${endpoint}`}
+												type="button"
+												aria-label={`Reconnect the ${endName} end of ${sourceLabel} → ${targetLabel}`}
+												title="Drag to reconnect · Enter to re-link by keyboard"
+												onPointerDown={(event) => startReconnect(event, link, endpoint)}
+												onClick={(event) => event.stopPropagation()}
+												onKeyDown={(event) => handleKeyDown(event, endpoint)}
+												onBlur={() => { if (isMoving) cancelKeyboardRelink(); }}
+												onMouseEnter={() => showLinkControls(linkKey)}
+												onMouseLeave={() => scheduleHideLinkControls(linkKey)}
+												onFocus={() => showLinkControls(linkKey)}
+												className="pointer-events-auto absolute flex size-8 -translate-x-1/2 -translate-y-1/2 touch-none items-center justify-center rounded-full outline-hidden transition-transform focus-visible:ring-2 focus-visible:ring-ring active:scale-95"
+												style={{ left: handleX, top: handleY }}
+											>
+												<span aria-hidden="true" className="block size-3 rounded-full border-2 border-background bg-primary shadow transition-transform hover:scale-125 active:cursor-grabbing" />
+											</button>
+										);
+									})}
+								</div>
+							);
+						})}
+						{/* Keyboard re-link: valid targets get a ring, the focused one is stronger,
+						    and an aria-live status names the choice in progress. */}
+						{keyboardRelink && (
+							<>
+							    {keyboardRelink.validTargets.map((target, targetIndex) => {
+								const focused = targetIndex === keyboardRelink.index;
 								return (
-									<div key={`controls-${linkKey}`} className="pointer-events-none absolute inset-0">
-										<button
-											type="button"
-											aria-label="Delete connection"
-											title="Delete connection"
-											onPointerDown={(event) => event.stopPropagation()}
-											onClick={(event) => {
-												event.stopPropagation();
-												setHoveredLinkKey(null);
-												onDeleteEdge(link.edgeId);
-											}}
-											onMouseEnter={() => showLinkControls(linkKey)}
-											onMouseLeave={() => scheduleHideLinkControls(linkKey)}
-											className="pointer-events-auto absolute flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-background bg-destructive text-destructive-foreground shadow-lg transition-colors hover:bg-destructive/80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-											style={{ left: midX, top: midY }}
-										>
-											<X className="size-3.5" />
-										</button>
-
-										<button type="button" tabIndex={-1} aria-label="Reconnect source" title="Drag to reconnect" onPointerDown={(event) => startReconnect(event, link, "source")} onClick={(event) => event.stopPropagation()} onMouseEnter={() => showLinkControls(linkKey)} onMouseLeave={() => scheduleHideLinkControls(linkKey)} className="pointer-events-auto absolute size-3 -translate-x-1/2 -translate-y-1/2 touch-none cursor-grab rounded-full border-2 border-background bg-primary shadow transition-transform hover:scale-125 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing" style={{ left: link.startX, top: link.startY }} />
-
-										<button type="button" tabIndex={-1} aria-label="Reconnect target" title="Drag to reconnect" onPointerDown={(event) => startReconnect(event, link, "target")} onClick={(event) => event.stopPropagation()} onMouseEnter={() => showLinkControls(linkKey)} onMouseLeave={() => scheduleHideLinkControls(linkKey)} className="pointer-events-auto absolute size-3 -translate-x-1/2 -translate-y-1/2 touch-none cursor-grab rounded-full border-2 border-background bg-primary shadow transition-transform hover:scale-125 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing" style={{ left: link.endX, top: link.endY }} />
-									</div>
+									<div
+										key={`relink-target-${target.id}`}
+										aria-hidden="true"
+										className={`pointer-events-none absolute rounded-xl transition-colors ${focused ? "border-2 border-primary bg-primary/10" : "border-2 border-dashed border-primary/50"}`}
+										style={{ left: target.x - 3, top: target.y - 3, width: target.width + 6, height: TOKEN_NODE_HEIGHT + 6 }}
+									/>
 								);
 							})}
-
-						{/* Live preview while an endpoint is being dragged. */}
+							<div role="status" aria-live="polite" className="pointer-events-none absolute left-1/2 top-2 z-50 -translate-x-1/2 rounded-full border border-border bg-popover px-4 py-1.5 text-xs text-popover-foreground shadow-md">
+								{(() => {
+									const focused = keyboardRelink.validTargets[keyboardRelink.index];
+									const movingEnd = keyboardRelink.endpoint === "source" ? "parent" : "child";
+									return `Re-linking ${nodeLabel(keyboardRelink.sourceId)} → ${nodeLabel(keyboardRelink.targetId)} · new ${movingEnd}: ${focused ? nodeLabel(focused.node.id) : "—"} · ↑↓ to move · Enter to confirm · Esc to cancel`;
+								})()}
+							</div>
+							</>
+						)}
+{/* Live preview while an endpoint is being dragged. */}
 						{reconnectDrag && (
 							<svg className="pointer-events-none absolute inset-0" width={layout.totalWidth} height={layout.gridHeight} aria-hidden="true">
 								<line x1={reconnectDrag.anchorX} y1={reconnectDrag.anchorY} x2={reconnectDrag.pointerX} y2={reconnectDrag.pointerY} stroke={reconnectDrag.color} strokeWidth={2} strokeDasharray="6 4" strokeLinecap="round" opacity={0.9} />

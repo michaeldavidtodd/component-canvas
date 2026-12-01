@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
+import { commandSymbol, historyChordKeys } from "@/lib/platform";
 import { useTheme, type Theme } from "@/hooks/useTheme";
 import { AccountSettingsSection } from "@/components/AccountSettingsSection";
 import type { AccountSettingsProps } from "@/lib/account";
@@ -47,17 +48,26 @@ const THEME_OPTIONS: { value: Theme; label: string; hint: string; icon: typeof S
 	{ value: "system", label: "System", hint: "Follow the OS setting", icon: Monitor },
 ];
 
-const SHORTCUTS: { keys: string[]; action: string; description?: string }[] = [
-	{ keys: ["⌘", "N"], action: "Add a node" },
-	{ keys: ["⌘", "S"], action: "Save a new version" },
-	{ keys: ["⌘", "O"], action: "Optimize layout" },
-	{ keys: ["⌘", "0"], action: "Fit view", description: "Scale the canvas to fit all nodes" },
-	{ keys: ["⌘", "Z"], action: "Undo" },
-	{ keys: ["⇧", "⌘", "R"], action: "Redo (⇧⌘Z also works)" },
-	{ keys: ["⌃", "H"], action: "Version history" },
-	{ keys: ["⌘", "\\"], action: "Hide / show the UI" },
-	{ keys: ["⌘", "K"], action: "Design-system advisor" },
-];
+/**
+ * The chord list, resolved for the current platform. `⌘` is used on macOS;
+ * elsewhere the command modifier prints as `Ctrl` and the history chord gains
+ * a shift so it doesn't collide with the browser's history panel.
+ */
+const buildShortcuts = (): { keys: string[]; action: string; description?: string }[] => {
+	const cmd = commandSymbol();
+	const historyKeys = historyChordKeys();
+	return [
+		{ keys: [cmd, "N"], action: "Add a node" },
+		{ keys: [cmd, "S"], action: "Save a new version" },
+		{ keys: [cmd, "O"], action: "Optimize layout" },
+		{ keys: [cmd, "0"], action: "Fit view", description: "Scale the canvas to fit all nodes" },
+		{ keys: [cmd, "Z"], action: "Undo" },
+		{ keys: ["⇧", cmd, "R"], action: `Redo (⇧${cmd}Z also works)` },
+		{ keys: historyKeys, action: "Version history" },
+		{ keys: [cmd, "\\"], action: "Hide / show the UI" },
+		{ keys: [cmd, "K"], action: "Design-system advisor" },
+	];
+};
 
 const Kbd = ({ children }: { children: React.ReactNode }) => (
 	<kbd className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-border bg-muted px-1.5 font-display text-xs text-foreground">
@@ -132,7 +142,7 @@ export const SettingsBody = ({
 
 					{active === "shortcuts" && (
 						<ul className="flex flex-col divide-y divide-border">
-							{SHORTCUTS.map(({ keys, action, description }) => (
+							{buildShortcuts().map(({ keys, action, description }) => (
 								<li key={action} className="flex items-center justify-between gap-6 py-3">
 									<span className="text-sm text-foreground">
 										{action}
