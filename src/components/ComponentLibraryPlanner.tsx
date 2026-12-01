@@ -633,7 +633,7 @@ export const ComponentLibraryPlanner = ({
 			position: { x: 0, y: 0 },
 			selected: false,
 			data: {
-				label: "New Component",
+				label: "New Node",
 				componentType: type,
 				description: "",
 			},
@@ -659,7 +659,7 @@ export const ComponentLibraryPlanner = ({
 			position: { x: 0, y: 0 },
 			selected: false,
 			data: {
-				label: "New Component",
+				label: "New Node",
 				componentType: type,
 				description: "",
 				// Token children inherit the parent's token type so the panel opens on
@@ -809,7 +809,7 @@ export const ComponentLibraryPlanner = ({
 				position: position ?? { x: Math.random() * 400 + 100, y: Math.random() * 300 + 100 },
 				selected: true,
 				data: {
-					label: "New Component",
+					label: "New Node",
 					componentType: type,
 					description: "",
 				},
