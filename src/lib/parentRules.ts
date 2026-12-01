@@ -40,20 +40,20 @@ export const isContainmentParent = (parent: ParentNode): boolean => CONTAINMENT_
 const countReferenceParents = (parents: ParentNode[]): number => parents.filter((parent) => !isContainmentParent(parent)).length;
 
 export const MAIN_COMPONENT_RULE: ParentRule = {
-	description: "Main components can't have parents.",
-	allowed: {},
-	maxTotal: 0,
+	description: "Main components can only sit inside a group.",
+	allowed: { group: 1 },
+	maxTotal: 1,
 };
 
 export const VARIANT_RULE: ParentRule = {
-	description: "Variants can have one main component parent.",
-	allowed: { "main-component": 1 },
+	description: "Variants can have one main component parent and sit inside a group.",
+	allowed: { "main-component": 1, group: 1 },
 	maxTotal: 1,
 };
 
 export const SUB_COMPONENT_RULE: ParentRule = {
-	description: "Sub components can have one main component or one variant parent.",
-	allowed: { "main-component": 1, variant: 1 },
+	description: "Sub components can have one main component or one variant parent and sit inside a group.",
+	allowed: { "main-component": 1, variant: 1, group: 1 },
 	maxTotal: 1,
 };
 
@@ -81,14 +81,14 @@ export const TOKEN_SEMANTIC_RULE: ParentRule = {
 };
 
 export const GROUP_RULE: ParentRule = {
-	description: "Groups can't have parents.",
-	allowed: {},
-	maxTotal: 0,
+	description: "Groups can only sit inside a group.",
+	allowed: { group: 1 },
+	maxTotal: 1,
 };
 
 export const INSTANCE_RULE: ParentRule = {
-	description: "Instances can have one main component or one variant parent.",
-	allowed: { "main-component": 1, variant: 1 },
+	description: "Instances can have one main component or one variant parent and sit inside a group.",
+	allowed: { "main-component": 1, variant: 1, group: 1 },
 	maxTotal: 1,
 };
 
@@ -142,7 +142,9 @@ export const canAssignParent = (child: ParentNode, parent: ParentNode, existingP
 		if (existingOfType >= maxForType) return { allowed: false, reason: rule.description };
 	}
 
-	if (countReferenceParents(existingParents) >= rule.maxTotal) return { allowed: false, reason: rule.description };
+	// A container parent never competes for a reference slot, so the combined cap
+	// only applies to reference parents.
+	if (!isContainmentParent(parent) && countReferenceParents(existingParents) >= rule.maxTotal) return { allowed: false, reason: rule.description };
 
 	return { allowed: true };
 };
@@ -180,8 +182,9 @@ export const getChildDraft = (parent: ParentNode): ChildDraftCheck => {
 };
 
 /**
- * Whether a variant still needs the main component it belongs to. A variant's
- * only parent is its main component, so a draft without one can't be created.
+ * Whether a variant still needs the main component it belongs to. A group is
+ * only where a variant lives; its main component is what it belongs to, so a
+ * draft without one can't be created.
  */
 export const variantNeedsMainComponent = (parents: ParentNode[]): boolean => !parents.some((parent) => parent.data.componentType === "main-component");
 
@@ -198,7 +201,7 @@ export interface ChildTypeOption {
 	tokenKind?: TokenKind;
 }
 
-const CHILD_CANDIDATE_TYPES: ComponentType[] = ["main-component", "variant", "sub-component", "token", "instance"];
+const CHILD_CANDIDATE_TYPES: ComponentType[] = ["main-component", "variant", "sub-component", "token", "instance", "group"];
 
 /** The token kind a new child token takes: a token extends the alias, a group holds literals. */
 const tokenKindBeneath = (parent: ParentNode): TokenKind => (parent.data.componentType === "token" ? "semantic" : "literal");

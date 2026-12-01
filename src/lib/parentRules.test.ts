@@ -24,19 +24,38 @@ const node = (id: string, componentType: ComponentType, tokenKind?: TokenKind): 
 });
 
 describe("getParentRule", () => {
-	it("gives main components no parent slot", () => {
-		expect(getParentRule(node("main", "main-component").data).maxTotal).toBe(0);
+	it("gives main components only a group parent slot", () => {
+		expect(getParentRule(node("main", "main-component").data).allowed).toEqual({ group: 1 });
 	});
 
 	it("gives a semantic token a parent slot and a literal none", () => {
 		expect(getParentRule(node("alias", "token", "semantic").data).allowed).toEqual({ token: 1, group: 1 });
 		expect(getParentRule(node("literal", "token", "literal").data).allowed).toEqual({ group: 1 });
 	});
+
+	it("gives every type a group parent slot", () => {
+		expect(getParentRule(node("main", "main-component").data).allowed.group).toBe(1);
+		expect(getParentRule(node("variant", "variant").data).allowed.group).toBe(1);
+		expect(getParentRule(node("sub", "sub-component").data).allowed.group).toBe(1);
+		expect(getParentRule(node("instance", "instance").data).allowed.group).toBe(1);
+		expect(getParentRule(node("group", "group").data).allowed).toEqual({ group: 1 });
+	});
 });
 
 describe("canAssignParent", () => {
 	it("rejects a parent for a main component", () => {
 		expect(canAssignParent(node("main", "main-component"), node("variant", "variant"), []).allowed).toBe(false);
+	});
+
+	it("allows a main component to sit inside a group", () => {
+		expect(canAssignParent(node("main", "main-component"), node("group", "group"), []).allowed).toBe(true);
+	});
+
+	it("still rejects every reference parent for a main component", () => {
+		for (const type of ["main-component", "variant", "sub-component", "instance"] as const) {
+			expect(canAssignParent(node("main", "main-component"), node("parent", type), []).allowed).toBe(false);
+		}
+		expect(canAssignParent(node("main", "main-component"), node("token", "token", "literal"), []).allowed).toBe(false);
 	});
 
 	it("allows a variant to take one main component", () => {
@@ -94,6 +113,34 @@ describe("canAssignParent", () => {
 		const main = node("main", "main-component");
 		expect(canAssignParent(node("variant", "variant"), main, [main]).allowed).toBe(true);
 	});
+
+	it("allows a variant to sit inside a group alongside its main component", () => {
+		const main = node("main", "main-component");
+		expect(canAssignParent(node("variant", "variant"), node("group", "group"), [main]).allowed).toBe(true);
+	});
+
+	it("allows a sub component to sit inside a group", () => {
+		expect(canAssignParent(node("sub", "sub-component"), node("group", "group"), []).allowed).toBe(true);
+	});
+
+	it("allows an instance to sit inside a group", () => {
+		expect(canAssignParent(node("instance", "instance"), node("group", "group"), []).allowed).toBe(true);
+	});
+
+	it("allows a group to sit inside a group", () => {
+		expect(canAssignParent(node("group", "group"), node("parent-group", "group"), []).allowed).toBe(true);
+	});
+
+	it("caps a group at one group parent", () => {
+		const first = node("group-a", "group");
+		expect(canAssignParent(node("group", "group"), node("group-b", "group"), [first]).allowed).toBe(false);
+	});
+
+	it("still rejects a reference parent once the slot is full, with a group alongside", () => {
+		const main = node("main", "main-component");
+		const group = node("group", "group");
+		expect(canAssignParent(node("variant", "variant"), node("main-b", "main-component"), [main, group]).allowed).toBe(false);
+	});
 });
 
 describe("isParentTypeAllowed", () => {
@@ -120,6 +167,12 @@ describe("isParentTypeAllowed", () => {
 	it("rejects a variant parent for a token", () => {
 		expect(isParentTypeAllowed(node("literal", "token", "literal"), node("variant", "variant"))).toBe(false);
 	});
+
+	it("accepts a group parent for every type", () => {
+		for (const type of ["main-component", "variant", "sub-component", "instance", "group"] as const) {
+			expect(isParentTypeAllowed(node("child", type), node("group", "group"))).toBe(true);
+		}
+	});
 });
 
 describe("getChildTypeOptions", () => {
@@ -145,6 +198,17 @@ describe("getChildTypeOptions", () => {
 		const variant = getChildTypeOptions(node("literal", "token", "literal")).find((option) => option.type === "variant");
 		expect(variant?.allowed).toBe(false);
 		expect(variant?.requiresMainComponent).toBe(true);
+	});
+
+	it("offers every type beneath a group", () => {
+		const options = getChildTypeOptions(node("group", "group"));
+		const byType = new Map(options.map((option) => [option.type, option]));
+		expect(byType.get("main-component")?.allowed).toBe(true);
+		expect(byType.get("variant")?.allowed).toBe(true);
+		expect(byType.get("sub-component")?.allowed).toBe(true);
+		expect(byType.get("token")?.allowed).toBe(true);
+		expect(byType.get("instance")?.allowed).toBe(true);
+		expect(byType.get("group")?.allowed).toBe(true);
 	});
 });
 
@@ -230,5 +294,23 @@ describe("toggleParent", () => {
 
 	it("leaves the parents untouched when none are allowed", () => {
 		expect(toggleParent(node("main", "main-component"), node("variant", "variant"), [])).toEqual([]);
+	});
+
+	it("adds a group parent to a main component", () => {
+		const group = node("group", "group");
+		expect(toggleParent(node("main", "main-component"), group, [])).toEqual([group]);
+	});
+
+	it("keeps a variant's main component while adding a group", () => {
+		const main = node("main", "main-component");
+		const group = node("group", "group");
+		expect(toggleParent(node("variant", "variant"), group, [main])).toEqual([main, group]);
+	});
+
+	it("replaces the group while keeping a reference parent", () => {
+		const main = node("main", "main-component");
+		const groupA = node("group-a", "group");
+		const groupB = node("group-b", "group");
+		expect(toggleParent(node("variant", "variant"), groupB, [main, groupA])).toEqual([main, groupB]);
 	});
 });

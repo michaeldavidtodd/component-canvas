@@ -52,12 +52,12 @@ describe("Roadmap", () => {
 		expect(html).toContain("no codebase connection");
 	});
 
-	it("promises direction without inventing dates", () => {
+	it("carries expected timing alongside direction, tempered by the fine print", () => {
 		const html = renderRoadmap();
 
-		expect(html).toContain("No dates.");
-		expect(html).not.toMatch(/\b20\d{2}\b/);
-		expect(html).not.toMatch(/\bQ[1-4]\b/);
+		// Dates are fair game, but they read as expectations, never commitments.
+		expect(html).toMatch(/\b20\d{2}\b/);
+		expect(html).toContain("subject to change");
 	});
 
 	it("links back to the landing page", () => {

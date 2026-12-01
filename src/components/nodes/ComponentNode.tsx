@@ -10,7 +10,7 @@ import { mergeVariantColorThemes, resolveVariantColorRows, variantColorRowsEqual
 import { DEFAULT_COLOR_THEME_ID } from "@/lib/colorThemes";
 import { getTokenNames, getTokenPathFromEdges } from "@/lib/semanticTokens";
 import { resolveTokenColor } from "@/lib/tokenColors";
-import { getChildDraft } from "@/lib/parentRules";
+import { canAssignParent, getChildDraft, type ParentNode } from "@/lib/parentRules";
 import { useColorThemes } from "@/hooks/color-theme-context";
 import { openExternal } from "@/lib/openExternal";
 
@@ -155,6 +155,28 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 	// literal token (which nothing can hang beneath) has no add button.
 	const canAddChild = getChildDraft({ id, data }).allowed;
 
+	// Adding above creates a parent node, so the button is hidden unless the edge it
+	// would create is allowed: a node already in a group, or one whose reference slot
+	// is full, stays closed. Above a literal, the new token maps to it without an
+	// edge, which is always offered.
+	const canAddParent = useStore((s) => {
+		const isToken = data.componentType === "token";
+		if (isToken && !isSemanticToken(data.tokenKind)) return true;
+		// A main component or group only allows a group parent, so that is what the
+		// button creates above one.
+		const newType: ComponentType = isToken ? "token" : data.componentType === "main-component" || data.componentType === "group" ? "group" : "main-component";
+		const newNode: ParentNode = {
+			id: "__parent__",
+			data: { label: "", componentType: newType, description: "", ...(newType === "token" ? { tokenKind: "semantic" as const } : {}) },
+		};
+		const currentParents = s.edges
+			.filter((edge) => edge.target === id)
+			.map((edge) => s.nodeLookup.get(edge.source))
+			.filter((node): node is NonNullable<typeof node> => !!node)
+			.map((node) => ({ id: node.id, data: node.data as ComponentNodeData }));
+		return canAssignParent({ id, data }, newNode, currentParents).allowed;
+	});
+
 	// Fall back to the token type's default notation for nodes saved before formats existed.
 	const tokenFormat = data.tokenFormat ?? (data.tokenType ? getDefaultTokenFormat(data.tokenType) : undefined);
 	const tokenIsSemantic = isSemanticToken(data.tokenKind);
@@ -246,7 +268,15 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 			// Adding above a literal names the value it holds: the new semantic token maps
 			// to it, rather than chaining onto it as if it were a segment.
 			const namesLiteral = side === "top" && isTokenCurrent && !isSemanticToken(currentData.tokenKind);
-			const newType: ComponentType = side === "bottom" ? getChildComponentType(currentType) : isTokenCurrent ? "token" : "main-component";
+			// Adding above a main component or group creates the only parent either allows: a group.
+			const newType: ComponentType =
+				side === "bottom"
+					? getChildComponentType(currentType)
+					: isTokenCurrent
+						? "token"
+						: currentType === "main-component" || currentType === "group"
+							? "group"
+							: "main-component";
 
 			// Create new node with selected: true and proper dimensions
 			const newNode = {
@@ -331,7 +361,7 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 			    revealed on hover or keyboard focus, so it is reachable without a pointer. */}
 			<div className="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center">
 				<Handle type="target" position={Position.Top} isConnectable={isConnectable} className={`w-3! h-3! !bg-border${isConnectable ? " hover:bg-primary!" : ""}`} style={getHandleStyle(handleColors.top)} />
-				{!isLocked && (
+				{!isLocked && canAddParent && (
 					<div className="pointer-events-none absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-8 w-8 h-8 flex items-center justify-center opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
 						<button
 							type="button"
