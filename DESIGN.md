@@ -376,8 +376,13 @@ inside a diagram.
 
 **Display Font (marketing):** Boldonse (fallback Inter, system-ui)
 **Display Font (app):** Unbounded (fallback Inter, system-ui)
-**Body Font:** Inter (self-hosted 400–900, latin)
-**Label / Mono Font:** DM Mono (300/400/500), values and measurements only
+**Body Font:** Inter (self-hosted 400/500/600/700, latin)
+**Label / Mono Font:** DM Mono (400/500), values and measurements only
+
+The weights above are the whole set `src/main.tsx` imports, and the UI never
+asks for more: bold tops out at 700 (`font-bold`), nothing uses 800/900, and DM
+Mono is only ever set at 400 or 500. Adding a face means adding it there — an
+import with no matching weight on screen ships bytes no browser will fetch.
 
 **Character:** A geometric, slightly engineered display voice over a neutral
 humanist body — a spec sheet you enjoy reading. Boldonse is wide and hard-edged
