@@ -24,7 +24,7 @@ export function Hero({ signedIn, loading, onGuest }: { signedIn: boolean; loadin
 						: <Link className="lp-mono" to="/auth">Sign in</Link>}
 				</header>
 				<div className="lp-hero-copy">
-					<h1 className="lp-h1">Your whole component system, on one map.</h1>
+					<h1 className="lp-h1 lp-page-title">Your whole component system, on one map.</h1>
 					<p className="lp-sub">Scaffold a new design system from scratch or audit existing tokens with CSS import. Get help and fix issues with the AI advisor.</p>
 				</div>
 				<div className="lp-hero-note lp-mono">The plan every new file opens with</div>

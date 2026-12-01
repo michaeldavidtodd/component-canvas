@@ -244,11 +244,16 @@
 	font-family: Boldonse, Inter, system-ui, sans-serif;
 	font-weight: 400;
 	font-size: clamp(42px, 4.9vw, 68px);
-	line-height: 1;
-	letter-spacing: -0.01em;
 	text-wrap: balance;
 	/*filter: drop-shadow(0 3px 5px pink);*/
+}
+.lp-page-title {
+	line-height: 1;
+	letter-spacing: -0.01em;
 	text-shadow: 0 -2px var(--lp-bg), 2px -2px var(--lp-bg), -2px -2px var(--lp-bg);
+}
+.lp-text-accent {
+	color: var(--lp-cyan);
 }
 
 .lp-sub {

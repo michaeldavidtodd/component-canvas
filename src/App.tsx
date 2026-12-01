@@ -11,6 +11,7 @@ import Auth from "./pages/Auth";
 import Landing from "./pages/Landing";
 import SharedProject from "./pages/SharedProject";
 import Privacy from "./pages/Privacy";
+import Roadmap from "./pages/Roadmap";
 import NotFound from "./pages/NotFound";
 import { ScrollToTop } from "./components/ScrollToTop";
 
@@ -33,6 +34,7 @@ const App = () => (
                 <Route path="/auth" element={<Auth />} />
                 <Route path="/share/:shareToken" element={<SharedProject />} />
                 <Route path="/privacy" element={<Privacy />} />
+                <Route path="/roadmap" element={<Roadmap />} />
                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                 <Route path="*" element={<NotFound />} />
               </Routes>

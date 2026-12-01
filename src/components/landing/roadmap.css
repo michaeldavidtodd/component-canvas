@@ -1,0 +1,293 @@
+/* Roadmap surface, scoped under .lp-roadmap. It shares the marketing surface's
+   dark ground and tokens (see landing.css) and adds a two-column editorial
+   layout: a sticky statement on the left, the roadmap's ruled rows on the right.
+   No cards and no diagram: the product's own node colours stay out of it. */
+
+.lp-roadmap {
+	min-height: 100svh;
+}
+
+/* Top bar: brand on the left, back link on the right. */
+.lp-roadmap-top {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 16px;
+	padding:
+		calc(22px + env(safe-area-inset-top, 0px))
+		calc(40px + env(safe-area-inset-right, 0px))
+		22px
+		calc(40px + env(safe-area-inset-left, 0px));
+	border-bottom: 1px solid var(--lp-line);
+}
+
+.lp-roadmap-top .lp-mono {
+	color: var(--lp-faint);
+}
+
+.lp-roadmap-top a:hover {
+	color: var(--lp-ink);
+}
+
+/* Statement and route. The left column holds while the list scrolls past it. */
+.lp-roadmap-main {
+	max-width: 1240px;
+	margin: 0 auto;
+	padding: 12vh 40px 10vh;
+	display: grid;
+	grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
+	gap: 72px;
+	align-items: start;
+}
+
+.lp-roadmap-intro {
+	position: sticky;
+	top: 64px;
+}
+
+.lp-roadmap-title {
+	font-family: Boldonse, Inter, system-ui, sans-serif;
+	font-weight: 400;
+	font-size: clamp(36px, 4.6vw, 58px);
+	text-wrap: balance;
+	margin: 0;
+}
+
+.lp-roadmap-lede {
+	margin: 24px 0 0;
+	max-width: 40ch;
+	font-size: 17px;
+	line-height: 1.65;
+	color: var(--lp-dim);
+}
+
+.lp-roadmap-lede strong {
+	color: var(--lp-ink);
+	font-weight: 600;
+}
+
+/* Status key: a small square marker, then the label and its meaning. */
+.lp-roadmap-legend {
+	margin: 36px 0 0;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	max-width: 40ch;
+}
+
+.lp-roadmap-legend li {
+	display: grid;
+	grid-template-columns: 13px minmax(0, 1fr);
+	gap: 11px;
+	align-items: start;
+}
+
+.lp-roadmap-dot {
+	width: 8px;
+	height: 8px;
+	margin-top: 6px;
+	border-radius: 2px;
+	border: 1px solid var(--lp-chip-line);
+	background: transparent;
+}
+
+.lp-roadmap-dot[data-status="soon"] {
+	border-color: var(--lp-cyan);
+	background: var(--lp-cyan);
+}
+
+.lp-roadmap-dot[data-status="planned"] {
+	border-color: var(--lp-dim);
+}
+
+.lp-roadmap-dot[data-status="exploring"] {
+	border-color: var(--lp-faint);
+}
+
+.lp-roadmap-legend strong {
+	display: block;
+	font-size: 14px;
+	line-height: 1.4;
+	color: var(--lp-ink);
+	font-weight: 600;
+}
+
+.lp-roadmap-legend strong + span {
+	display: block;
+	margin-top: 3px;
+	font-size: 13px;
+	line-height: 1.5;
+	color: var(--lp-faint);
+}
+
+.lp-roadmap-fine {
+	margin: 30px 0 0;
+	padding-top: 18px;
+	border-top: 1px solid var(--lp-line);
+	max-width: 40ch;
+	font-size: 13px;
+	line-height: 1.6;
+	color: var(--lp-faint);
+}
+
+/* The route: one ruled row per direction, closed by the status header. */
+.lp-roadmap-list {
+	min-width: 0;
+}
+
+.lp-roadmap-list-head {
+	display: flex;
+	justify-content: space-between;
+	gap: 16px;
+	padding-bottom: 14px;
+	border-bottom: 1px solid var(--lp-line);
+	font-family: "DM Mono", ui-monospace, monospace;
+	font-size: 11px;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: var(--lp-faint);
+}
+
+.lp-roadmap-item {
+	padding: 32px 0 34px;
+	border-bottom: 1px solid var(--lp-line);
+}
+
+.lp-roadmap-item-head {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 16px;
+}
+
+.lp-roadmap-index {
+	color: var(--lp-faint);
+}
+
+.lp-roadmap-status {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 11px;
+	color: var(--lp-dim);
+}
+
+.lp-roadmap-status::before {
+	content: "";
+	width: 7px;
+	height: 7px;
+	border-radius: 2px;
+	border: 1px solid currentColor;
+}
+
+.lp-roadmap-item[data-status="soon"] .lp-roadmap-status {
+	color: var(--lp-ink);
+}
+
+.lp-roadmap-item[data-status="soon"] .lp-roadmap-status::before {
+	border-color: var(--lp-cyan);
+	background: var(--lp-cyan);
+}
+
+.lp-roadmap-item[data-status="exploring"] .lp-roadmap-status {
+	color: var(--lp-faint);
+}
+
+.lp-roadmap-item h2 {
+	margin: 14px 0 0;
+	font-family: Boldonse, Inter, system-ui, sans-serif;
+	font-weight: 400;
+	font-size: clamp(24px, 2.3vw, 32px);
+	line-height: 1.55;
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+}
+
+.lp-roadmap-item p {
+	margin: 12px 0 0;
+	max-width: 58ch;
+	font-size: 16.5px;
+	line-height: 1.65;
+	color: var(--lp-dim);
+}
+
+/* What exists today, kept on the same line as the claim it qualifies. */
+.lp-roadmap-today {
+	display: grid;
+	grid-template-columns: 64px minmax(0, 1fr);
+	gap: 12px;
+	margin-top: 18px !important;
+	padding-top: 16px;
+	border-top: 1px solid var(--lp-line);
+	font-size: 14px !important;
+	line-height: 1.6 !important;
+	color: var(--lp-faint) !important;
+}
+
+.lp-roadmap-today > span:first-child {
+	padding-top: 3px;
+	font-family: "DM Mono", ui-monospace, monospace;
+	font-size: 11px;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+}
+
+/* Closing action: a quieter close than the landing page's sign-up block. */
+.lp-roadmap-cta {
+	border-top: 1px solid var(--lp-line);
+	padding: 14vh 24px 12vh;
+	text-align: center;
+}
+
+.lp-roadmap-cta .lp-sub {
+	margin-left: auto;
+	margin-right: auto;
+}
+
+@media (max-width: 1023px) {
+	.lp-roadmap-main {
+		grid-template-columns: 1fr;
+		gap: 48px;
+		padding: 8vh 32px;
+	}
+
+	.lp-roadmap-intro {
+		position: static;
+	}
+
+	.lp-roadmap-lede,
+	.lp-roadmap-legend,
+	.lp-roadmap-fine {
+		max-width: 56ch;
+	}
+}
+
+@media (max-width: 720px) {
+	.lp-roadmap-top {
+		padding: calc(18px + env(safe-area-inset-top, 0px)) 22px 18px;
+	}
+
+	.lp-roadmap-main {
+		padding: 52px 22px 64px;
+		gap: 36px;
+	}
+
+	.lp-roadmap-title {
+		font-size: clamp(32px, 9vw, 42px);
+	}
+
+	.lp-roadmap-item {
+		padding: 26px 0 28px;
+	}
+
+	.lp-roadmap-today {
+		grid-template-columns: 1fr;
+		gap: 6px;
+	}
+
+	.lp-roadmap-cta {
+		padding: 84px 22px 72px;
+	}
+}

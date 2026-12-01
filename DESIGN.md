@@ -647,7 +647,7 @@ stage 16px). Never pill a card, and never square off a dock button.
 
 ### Navigation
 - **Marketing top bar:** brand mark + "Component Canvas" in DM Mono 12px/0.14em uppercase left, a mono sign-in or "Open app →" link right, absolutely positioned over the map at `26px 40px`. Links inherit colour, gain underline at 4px offset on hover. No border, no background — the map is behind it.
-- **Footer:** three-part flex row on a `--lp-line` rule: brand, the honesty line ("Modeled on Figma's structure — no plugin, no sync"), and mono links.
+- **Footer:** three-part flex row on a `--lp-line` rule: brand, the honesty line ("Modeled on Figma's structure — no plugin, no sync"), and mono links (Roadmap, Privacy, sign in/start free).
 
 ### Labels and Hints
 - `.lp-mono` is the single label primitive: DM Mono 12px, 0.14em tracking, uppercase, in `--lp-ink-faint` unless it names something active. The 11px dock-hint and footer cut is the only smaller size.
@@ -676,7 +676,7 @@ stage 16px). Never pill a card, and never square off a dock button.
 - **Don't** add gradients, glows, gradient text, glassmorphism, or `backdrop-filter` to the marketing surface — the app dock is the only blurred surface in the product.
 - **Don't** put an eyebrow or kicker label above a headline, and don't build hero-metric rows or stat strips; the hero opens on the headline itself.
 - **Don't** box sections in cards: marketing structure is 1px `--lp-line` rules and hairlines, never a stack of separated tiles.
-- **Don't** imply a Figma plugin, sync, file import, or a downloadable macOS app. The desktop app is "coming soon" wherever it appears.
+- **Don't** imply a Figma plugin, sync, file import, or a downloadable macOS app. The desktop app is "coming soon" wherever it appears. A roadmap may name an integration as future work only when it states in the same row that it is not available today.
 - **Don't** use two families for one job or fabricate a weight Boldonse doesn't have — no faux-bold display type, no display face set inline in a component, and no display leading tighter than 1.55.
 - **Don't** centre or offset an element with `transform` when an entrance animation owns `transform` — a `both` fill overwrites it. Centre with the `translate` property, the way the hero dock does. The same trap applies to an SVG group placed by a `transform` attribute: animate `scale` and `opacity` there, never `transform`, or the entrance replaces the placement and stacks every shape on the origin.
 - **Don't** invent a diagram vocabulary of your own: no dot-and-label chip, no kind dot, no arrowhead, no separate edge palette. A diagram that shows a node shows the app's node, and an edge is coloured by what it connects.
