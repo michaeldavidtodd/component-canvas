@@ -51,6 +51,7 @@ import { ColorThemesContext } from "@/hooks/color-theme-context";
 import { useNavigate } from "react-router-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
+import { SkipLink } from "@/components/SkipLink";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ToastAction } from "@/components/ui/toast";
@@ -1507,6 +1508,7 @@ export const ComponentLibraryPlanner = ({
 		<ReactFlowProvider>
 			{!isSharedView && <ProjectManager onProjectLoaded={handleProjectLoaded} onInitialized={setIsProjectInitialized} />}
 			<div className="flex h-dvh flex-col bg-canvas overflow-hidden">
+				<SkipLink targetId="main">Skip to canvas</SkipLink>
 				{!isSharedView && <ProjectBrowser open={showProjectBrowser} onOpenChange={setShowProjectBrowser} />}
 
 				{/* Global header shared by the canvas, the structured map, and version preview */}
@@ -1542,7 +1544,7 @@ export const ComponentLibraryPlanner = ({
 					/>
 				)}
 
-				<div className="relative flex flex-1 min-h-0">
+				<main id="main" tabIndex={-1} className="relative flex flex-1 min-h-0 focus:outline-hidden">
 					{/* Aside */}
 					{!isSharedView && !isUIHidden &&
 						<aside className={cn("absolute empty:hidden z-10 top-0 right-4 h-[calc(100%-2rem)] w-100 max-w-[calc(100%-2rem)] flex shrink-0 flex-col gap-4 my-4 pb-4 min-h-0", showVersionHistory ? '' : '')}>
@@ -1753,7 +1755,7 @@ export const ComponentLibraryPlanner = ({
 								</div>
 							)}
 						</div>
-				</div>
+				</main>
 			</div>
 
 			<CssImportDialog open={showCssImport} onOpenChange={setShowCssImport} nodes={nodes as Node<ComponentNodeData>[]} onImport={handleCssImport} />

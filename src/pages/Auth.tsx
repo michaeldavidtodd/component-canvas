@@ -117,19 +117,19 @@ const Auth = () => {
 
   if (confirming) {
     return (
-      <div className="min-h-dvh bg-background flex items-center justify-center p-4">
+      <main className="min-h-dvh bg-background flex items-center justify-center p-4">
         <Card className="w-full max-w-md">
           <CardHeader>
             <CardTitle>Confirming your email</CardTitle>
             <CardDescription>Checking that link — this takes a moment.</CardDescription>
           </CardHeader>
         </Card>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="min-h-dvh bg-background flex items-center justify-center p-4">
+    <main className="min-h-dvh bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
           <h1 className="text-2xl font-bold">Component Canvas</h1>
@@ -252,7 +252,7 @@ const Auth = () => {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </main>
   );
 };
 

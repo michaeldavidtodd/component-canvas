@@ -7,6 +7,7 @@ import { Checks } from '@/components/landing/Checks';
 import { Benefits } from '@/components/landing/Benefits';
 import { Closing } from '@/components/landing/Closing';
 import { SiteFooter } from '@/components/landing/SiteFooter';
+import { SkipLink } from '@/components/SkipLink';
 import '@/components/landing/landing.css';
 
 const Landing = () => {
@@ -32,26 +33,29 @@ const Landing = () => {
 
 	return (
 		<div className="lp">
-			<Hero signedIn={signedIn} loading={loading} onGuest={handleGuest} />
+			<SkipLink targetId="main">Skip to content</SkipLink>
+			<main id="main" tabIndex={-1} className="focus:outline-hidden">
+				<Hero signedIn={signedIn} loading={loading} onGuest={handleGuest} />
 
-			<section className="lp-statement" aria-label="The problem">
-				<div className="lp-statement-inner">
-					<h2 className="lp-h2">
-						Component systems don't fail in the components. They fail in the seams.
-					</h2>
-					<p>
-						The variant nobody documented. The alias that points nowhere. The hierarchy three
-						teams remember three ways. <strong>Component Canvas makes the seams visible</strong>{' '}
-						while changing them is still cheap — before a wrong structure gets built, adopted,
-						and defended.
-					</p>
-				</div>
-			</section>
+				<section className="lp-statement" aria-label="The problem">
+					<div className="lp-statement-inner">
+						<h2 className="lp-h2">
+							Component systems don't fail in the components. They fail in the seams.
+						</h2>
+						<p>
+							The variant nobody documented. The alias that points nowhere. The hierarchy three
+							teams remember three ways. <strong>Component Canvas makes the seams visible</strong>{' '}
+							while changing them is still cheap — before a wrong structure gets built, adopted,
+							and defended.
+						</p>
+					</div>
+				</section>
 
-			<Chapters />
-			<Checks />
-			<Benefits />
-			<Closing signedIn={signedIn} onGuest={handleGuest} />
+				<Chapters />
+				<Checks />
+				<Benefits />
+				<Closing signedIn={signedIn} onGuest={handleGuest} />
+			</main>
 
 			<SiteFooter signedIn={signedIn} />
 		</div>
