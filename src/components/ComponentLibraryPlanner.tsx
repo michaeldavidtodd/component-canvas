@@ -1668,7 +1668,7 @@ export const ComponentLibraryPlanner = ({
 										<Background className="*:stroke-border!" gap={16} />
 										<ConnectionRuleTooltip hover={connectionHover} />
 										{!isUIHidden && (
-											<div id="floating-ui" className="z-10 absolute left-4 top-4 flex flex-col gap-4">
+											<div id="floating-ui" className="z-10 absolute left-4 top-4 flex flex-col gap-4 *:shadow-lg">
 												<ConnectionLegend />
 												<MiniMap className="minimap max-lg:hidden m-0 border border-border rounded-xl [&>svg]:bg-card overflow-hidden" nodeColor={(node) => getComponentColor((node.data as ComponentNodeData).componentType)} />
 												<DockAwareControls dockVisible={!isSharedView} onLockChange={handleCanvasLockChange} ready={!pendingFirstLayout} />

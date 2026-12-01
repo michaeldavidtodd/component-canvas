@@ -362,7 +362,7 @@
 }
 
 .react-flow__controls button {
-	@apply size-8 bg-card border-0 hover:bg-primary rounded-full outline-1 outline-border hover:text-primary-foreground;
+	@apply size-8 bg-card border-0 hover:bg-primary rounded-full outline-1 outline-border hover:text-primary-foreground shadow-md;
 }
 
 /* Lock button gets a filled background while the canvas is locked. */
@@ -370,7 +370,7 @@
 	@apply bg-primary text-primary-foreground hover:bg-primary/90;
 }
 .react-flow__minimap {
-	@apply bg-card border shadow-md m-0;
+	@apply bg-card border m-0;
 	position: unset;
 }
 
