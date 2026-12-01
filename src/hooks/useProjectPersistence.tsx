@@ -33,11 +33,9 @@ export const useProjectPersistence = () => {
   // Load projects for current user
   const loadProjects = useCallback(async () => {
     if (!user) {
-      console.log('🚫 LoadProjects: No user');
       return;
     }
 
-    console.log('🔍 LoadProjects: Starting to load projects for user:', user.id);
     setLoading(true);
     try {
       const { data, error } = await supabase
@@ -48,8 +46,6 @@ export const useProjectPersistence = () => {
 
       if (error) throw error;
       
-      console.log('📋 LoadProjects: Raw projects from DB:', data);
-      console.log('📊 LoadProjects: Found', data?.length || 0, 'projects');
       
       setProjects(data || []);
     } catch (error) {
@@ -73,7 +69,6 @@ export const useProjectPersistence = () => {
 
     const requestId = ++versionsRequestRef.current;
     const mutationAtStart = versionsMutationRef.current;
-    console.log('🔍 Loading versions for project:', projectId);
     setVersionsLoading(true);
     setVersions([]);
 
@@ -87,8 +82,6 @@ export const useProjectPersistence = () => {
       if (error) throw error;
       if (requestId !== versionsRequestRef.current || mutationAtStart !== versionsMutationRef.current) return;
 
-      console.log('📋 Raw versions data from DB:', data);
-
       const transformedData: ProjectVersion[] = (data || []).map(row => ({
         id: row.id,
         project_id: row.project_id,
@@ -100,14 +93,6 @@ export const useProjectPersistence = () => {
         is_auto_save: row.is_auto_save,
         created_at: row.created_at
       }));
-
-      console.log('🔄 Transformed versions:', transformedData.map(v => ({
-        id: v.id,
-        name: v.name,
-        nodesCount: v.nodes?.length,
-        edgesCount: v.edges?.length,
-        isAutoSave: v.is_auto_save
-      })));
 
       setVersions(transformedData);
     } catch (error) {
@@ -225,8 +210,6 @@ export const useProjectPersistence = () => {
   const updateProject = useCallback(async (projectId: string, updates: Partial<Pick<Project, 'name' | 'description'>>) => {
     if (!user) return null;
 
-    console.log('🔄 updateProject called with:', { projectId, updates, currentProjectId: currentProjectRef.current?.id });
-
     try {
       const { data, error } = await supabase
         .from('projects')
@@ -238,13 +221,11 @@ export const useProjectPersistence = () => {
       if (error) throw error;
 
       const updatedProject = data as Project;
-      console.log('🔄 Database update successful:', updatedProject);
       
       setProjects(prev => prev.map(p => p.id === projectId ? updatedProject : p));
 
       // Keep currentProject in sync when the project being edited is the open one
       if (currentProjectRef.current?.id === projectId) {
-        console.log('🔄 Updating currentProject state to:', updatedProject.name);
         // Create a new object reference to ensure React detects the change
         setCurrentProjectState({ ...updatedProject });
       }
@@ -277,14 +258,6 @@ export const useProjectPersistence = () => {
   ) => {
     if (!user || !projectId) return null;
 
-    console.log('💾 Saving version:', {
-      projectId,
-      nodesCount: nodes.length,
-      edgesCount: edges.length,
-      versionName,
-      isAutoSave
-    });
-
     try {
       // Get next version number
       const { data: versionData } = await supabase
@@ -307,13 +280,6 @@ export const useProjectPersistence = () => {
         .single();
 
       if (error) throw error;
-
-      console.log('✅ Version saved successfully:', {
-        versionId: data.id,
-        versionNumber: data.version_number,
-        savedNodesCount: Array.isArray(data.nodes) ? data.nodes.length : 0,
-        savedEdgesCount: Array.isArray(data.edges) ? data.edges.length : 0
-      });
 
       const newVersion: ProjectVersion = {
         id: data.id,
@@ -714,8 +680,6 @@ export const useProjectPersistence = () => {
   // Update ref when currentProject changes
   useEffect(() => {
     currentProjectRef.current = currentProject;
-    console.log('🎯 useProjectPersistence: currentProject changed:', currentProject);
-    console.log('🎯 useProjectPersistence: ref updated to:', currentProjectRef.current);
   }, [currentProject]);
 
   // Remember the active project per user so a refresh or reopen returns to the
@@ -737,7 +701,6 @@ export const useProjectPersistence = () => {
 
     // Actions
     setCurrentProject: (project: Project | null) => {
-      console.log('🔧 setCurrentProject called with:', project);
       setCurrentProjectState(project);
     },
     selectProject,

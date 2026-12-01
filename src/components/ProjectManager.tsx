@@ -34,7 +34,6 @@ export const ProjectManager = ({ onProjectLoaded, onInitialized }: ProjectManage
   // Reset initialization when user or projects change
   useEffect(() => {
     if (user && !isAnonymous && !loading) {
-      console.log('🔄 ProjectManager: Resetting initialization state');
       setIsInitialized(false);
       initializingRef.current = false;
     }
@@ -42,28 +41,15 @@ export const ProjectManager = ({ onProjectLoaded, onInitialized }: ProjectManage
 
   // Step 1: Initialize project when user is ready AND projects are loaded
   useEffect(() => {
-    console.log('🔄 ProjectManager: Effect triggered', {
-      user: !!user,
-      isAnonymous,
-      loading,
-      isInitialized,
-      initializingRef: initializingRef.current,
-      projectsLoaded,
-      projectsCount: projects.length
-    });
-
     if (!user || isAnonymous || loading || isInitialized || initializingRef.current) {
-      console.log('🚫 ProjectManager: Early return');
       return;
     }
     
     // Wait for the initial project load to complete
     if (!projectsLoaded) {
-      console.log('🚫 ProjectManager: Projects not loaded yet');
       return;
     }
 
-    console.log('🚀 ProjectManager: Initializing with', projects.length, 'projects');
     initializingRef.current = true;
 
     const initializeProject = async () => {
@@ -81,11 +67,9 @@ export const ProjectManager = ({ onProjectLoaded, onInitialized }: ProjectManage
           : null;
         const project = routeProject ?? storedProject ?? projects[0];
 
-        console.log('📁 Using existing project:', project.name, 'ID:', project.id);
         await selectProject(project);
       } else {
         // Create new project
-        console.log('🆕 Creating new project');
         const project = await createProject('My Component Library', 'A visual library of design components');
         if (project) {
           const initialDocument = createInitialDocument();
@@ -128,10 +112,8 @@ export const ProjectManager = ({ onProjectLoaded, onInitialized }: ProjectManage
 
     if (versions.length > 0) {
       const latestVersion = versions[0];
-      console.log('🎯 Loading version:', latestVersion.name || 'Auto-save');
       onProjectLoaded(latestVersion.nodes, latestVersion.edges);
     } else {
-      console.log('🎯 Loading default nodes');
       const initialDocument = createInitialDocument();
       onProjectLoaded(initialDocument.nodes, initialDocument.edges);
     }
@@ -140,7 +122,6 @@ export const ProjectManager = ({ onProjectLoaded, onInitialized }: ProjectManage
   // Step 3: Handle anonymous users
   useEffect(() => {
     if ((isAnonymous || !user) && !loading && !isInitialized) {
-      console.log('👤 Anonymous user - using defaults');
       const initialDocument = createInitialDocument();
       onProjectLoaded(initialDocument.nodes, initialDocument.edges);
       setIsInitialized(true);

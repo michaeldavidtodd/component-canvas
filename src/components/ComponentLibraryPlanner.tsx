@@ -460,11 +460,9 @@ export const ComponentLibraryPlanner = ({
 	                },
 	        });
 
-
 	// Load shared project data
 	useEffect(() => {
 		if (isSharedView && sharedProjectData) {
-			console.log("📋 Loading shared project data:", sharedProjectData);
 			const latestVersion = sharedProjectData.versions[0];
 			if (latestVersion) {
 				const sharedDocument = normalizeDocument(latestVersion.nodes as Node<ComponentNodeData>[], latestVersion.edges);
@@ -484,27 +482,10 @@ export const ComponentLibraryPlanner = ({
 		}
 	}, [isSharedView, isProjectInitialized, isAnonymous]);
 
-	// Debug currentProject changes
-	useEffect(() => {
-		console.log("🔍 ComponentLibraryPlanner: currentProject changed:", currentProject?.name);
-	}, [currentProject]);
-
 	// Normalize existing edges: default type (for delete button) and solid lines
 	useEffect(() => {
 		setEdges((currentEdges) => normalizeEdges(currentEdges));
 	}, [setEdges]); // Run once on mount
-
-	// Debug logging
-	console.log("🔍 ComponentLibraryPlanner state:", {
-		user: !!user,
-		isAnonymous,
-		currentProject: !!currentProject,
-		projectName: currentProject?.name,
-		projectId: currentProject?.id,
-		autoSaveEnabled,
-		isProjectInitialized,
-		versionsCount: versions.length,
-	});
 
 	// Update edge colors when node types change
 	useEffect(() => {
@@ -1093,7 +1074,6 @@ export const ComponentLibraryPlanner = ({
 	// Handle project data loading
 	const handleProjectLoaded = useCallback(
 		(loadedNodes: Node[], loadedEdges: Edge[]) => {
-			console.log("📋 Loading project data:", { nodesCount: loadedNodes.length, edgesCount: loadedEdges.length });
 			const loadedDocument = normalizeDocument(loadedNodes as Node<ComponentNodeData>[], loadedEdges);
 			setNodes(loadedDocument.nodes);
 			setEdges(loadedDocument.edges);

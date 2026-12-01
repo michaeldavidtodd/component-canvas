@@ -195,7 +195,6 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 
 	const addNode = useCallback(
 		(side: "top" | "bottom") => {
-			console.log("ADD NODE CALLED!", side);
 			const nodes = getNodes();
 			const edges = getEdges();
 			const currentNode = nodes.find((n) => n.id === id);

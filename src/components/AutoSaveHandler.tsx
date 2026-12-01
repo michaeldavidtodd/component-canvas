@@ -27,57 +27,39 @@ export const AutoSaveHandler = ({
 
   // Auto-save functionality
   useEffect(() => {
-    console.log('🤖 AutoSave effect triggered:', { 
-      currentProject: !!currentProject, 
-      autoSaveEnabled, 
-      isInitialized,
-      nodesCount: nodes.length,
-      edgesCount: edges.length,
-      hasInitializedRef: hasInitializedRef.current
-    });
-
-    if (!currentProject || !autoSaveEnabled) {
-      console.log('🚫 AutoSave skipped: missing project or disabled');
-      return;
-    }
+    if (!currentProject || !autoSaveEnabled) return;
 
     // Don't auto-save if not fully initialized yet
-    if (!isInitialized) {
-      console.log('🚫 AutoSave skipped: not initialized');
-      return;
-    }
+    if (!isInitialized) return;
 
     // Compare content only: selection, drag state, and measured sizes are
     // ignored so interacting with the canvas doesn't create empty versions.
-    const snapshot = serializeDocument(nodes, edges);
-
-    // Don't auto-save on first initialization after loading
+    //
+    // The baseline is fingerprinted once, on the first run after the project
+    // finishes loading. Every later run waits for 2s of quiet before
+    // fingerprinting, because `nodes` and `edges` are replaced on every pointer
+    // move of a drag — fingerprinting up front would walk the whole document
+    // per frame, which a 300-node Tailwind palette makes visible.
     if (!hasInitializedRef.current) {
-      console.log('📝 AutoSave: First initialization, setting baseline');
+      previousSnapshotRef.current = serializeDocument(nodes, edges);
       hasInitializedRef.current = true;
-      previousSnapshotRef.current = snapshot;
       return;
     }
-
-    if (previousSnapshotRef.current === snapshot) {
-      console.log('🚫 AutoSave skipped: no changes detected');
-      return;
-    }
-
-    console.log('⏰ AutoSave: Changes detected, setting timeout...');
 
     const timeoutId = setTimeout(() => {
-      console.log('💾 AutoSave: Executing auto-save');
+      const snapshot = serializeDocument(nodes, edges);
+      if (previousSnapshotRef.current === snapshot) return;
+
+      let viewport: Viewport | undefined;
       try {
-        const viewport = getViewport();
-        onAutoSave(currentProject.id, nodes, edges, viewport);
-        previousSnapshotRef.current = snapshot;
-      } catch (error) {
-        // Fallback if viewport is not available
-        console.warn('Viewport not available for auto-save, saving without viewport');
-        onAutoSave(currentProject.id, nodes, edges, undefined);
-        previousSnapshotRef.current = snapshot;
+        viewport = getViewport();
+      } catch {
+        // The canvas can be unmounted while the timer is pending; save without it.
+        viewport = undefined;
       }
+
+      onAutoSave(currentProject.id, nodes, edges, viewport);
+      previousSnapshotRef.current = snapshot;
     }, 2000); // Auto-save after 2 seconds of inactivity
 
     return () => clearTimeout(timeoutId);
