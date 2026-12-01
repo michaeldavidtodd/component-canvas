@@ -15,7 +15,7 @@ export const ConnectionLegend = () => {
 					<section className="space-y-2">
 						{COMPONENT_TYPES.map(({ type, label, icon: Icon, bgClass }) => (
 							<div key={type} className="flex items-center gap-2">
-								<div className={`p-1 rounded-md text-background ${bgClass}`}>
+								<div className={`p-1 rounded-md text-black ${bgClass}`}>
 									<Icon className="w-3 h-3" />
 								</div>
 								<span className="text-xs text-muted-foreground">{label}</span>

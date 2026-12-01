@@ -16,6 +16,8 @@ export default function SimpleDeleteEdge(props: EdgeProps) {
 
   // The canvas lock (Controls) clears `selectable`, so treat that as read-only.
   const isLocked = !props.selectable;
+  // React Flow makes edges focusable; Enter selects one, so `selected` is the
+  // keyboard path — the button must stay mounted for it, not just on hover.
   const showButton = !isLocked && (isHovered || props.selected);
 
   useEffect(() => {
@@ -69,7 +71,8 @@ export default function SimpleDeleteEdge(props: EdgeProps) {
             onMouseLeave={handleMouseLeave}
           >
             <button
-              className="w-7 h-7 bg-destructive hover:bg-destructive/80 text-destructive-foreground rounded-full flex items-center justify-center border-2 border-background shadow-lg transition-colors"
+              type="button"
+              className="w-7 h-7 bg-destructive hover:bg-destructive/80 text-destructive-foreground rounded-full flex items-center justify-center border-2 border-background shadow-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               onClick={(e) => {
                 e.stopPropagation();
                 setEdges((edges) => edges.filter((edge) => edge.id !== props.id));

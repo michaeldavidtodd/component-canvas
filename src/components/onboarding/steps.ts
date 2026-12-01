@@ -128,38 +128,45 @@ const projectStep: OnboardingStep = {
 };
 
 /** Guests start on an unsaved demo project, so they learn that before they invest in it. */
-const guestStep = (isMobile: boolean): OnboardingStep => ({
+const guestStep: OnboardingStep = {
   id: 'guest',
   title: 'This is a demo',
-  description: isMobile
-    ? 'You are not signed in, so nothing here is saved — reloading resets the plan. Use Sign in at the bottom of the screen to keep your work.'
-    : 'You are not signed in, so nothing here is saved — reloading resets the plan. Sign in from the Account menu to keep your work, share it, and see the features below.',
-  target: isMobile
-    ? { ring: '[data-onboarding-target="mobile-account"]' }
-    : { ring: '[data-onboarding-target="dock-group-account"]', mask: DOCK },
-});
+  description:
+    'You are not signed in, so nothing here is saved — reloading resets the plan. Sign in from the Account menu to keep your work, share it, and see the features below.',
+  target: { ring: '[data-onboarding-target="dock-group-account"]', mask: DOCK },
+};
 
 const readOnlyStep: OnboardingStep = {
   id: 'read-only',
   title: 'Built for a larger screen',
   description:
-    'This phone view is read-only: pan the plan to read it, then open it on a laptop to edit, connect, and rearrange nodes.',
+    'This phone view is read-only for editing: pan the plan, switch between Canvas, Structured map and Palettes, and open it on a laptop to edit, connect, and rearrange nodes.',
   target: null,
 };
 
 /**
- * Steps are assembled per audience. Below 768px the dock, the properties panel,
- * and the view switch are not rendered and the canvas is read-only, so pointing
- * at them would teach affordances the screen does not have.
+ * Steps are assembled per audience. Below 768px editing stays desktop-only, so
+ * the tour skips the edit-only steps but still points at the dock: the view
+ * switch, the palettes, and — for a signed-in session — the project menu.
  */
 export const buildOnboardingSteps = ({ isAnonymous, isMobile }: OnboardingContext): OnboardingStep[] => {
   if (isMobile) {
-    return [planStep, ...(isAnonymous ? [guestStep(true)] : []), readOnlyStep];
+    return [
+      planStep,
+      ...(isAnonymous ? [guestStep] : []),
+      tokensStep,
+      viewsStep,
+      palettesStep,
+      // The Project menu holds history and share links and is only rendered for
+      // a signed-in session: a guest has no group to point at and no work to save.
+      ...(isAnonymous ? [] : [projectStep]),
+      readOnlyStep,
+    ];
   }
 
   return [
     planStep,
-    ...(isAnonymous ? [guestStep(false)] : []),
+    ...(isAnonymous ? [guestStep] : []),
     tokensStep,
     viewsStep,
     palettesStep,

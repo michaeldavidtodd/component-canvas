@@ -37,7 +37,7 @@ export const VersionHistory = ({ projectName, versions, loading = false, preview
 	const showLoading = loading && versions.length === 0;
 
 	return (
-		<div className="overflow-hidden w-100 flex flex-col bg-card rounded-2xl mb-4">
+		<div className="overflow-hidden w-full flex flex-col bg-card rounded-2xl mb-4">
 			<header className="flex items-start justify-between gap-2 py-6 px-7 border-b border-secondary">
 				<div className="min-w-0">
 					<h2 className="flex items-center gap-2 text-sm font-semibold leading-tight text-foreground font-display">

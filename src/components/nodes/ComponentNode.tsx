@@ -49,8 +49,6 @@ const handleColorsEqual = (a: HandleColors, b: HandleColors): boolean => a.top =
 const getHandleStyle = (color: string | undefined): CSSProperties | undefined => (color ? ({ "--handle-color": color } as CSSProperties) : undefined);
 
 export const ComponentNode = memo(({ data, selected, id, selectable, isConnectable }: NodeProps<Node<ComponentNodeData>>) => {
-	const [hoveredSide, setHoveredSide] = useState<"top" | "bottom" | null>(null);
-	const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
 	const cardRef = useRef<HTMLDivElement>(null);
 	const { setNodes, setEdges, getNodes, getEdges } = useReactFlow();
 
@@ -71,10 +69,6 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 
 	// The canvas lock (Controls) clears `selectable`, so treat that as read-only.
 	const isLocked = !selectable;
-
-	useEffect(() => {
-		if (isLocked) setHoveredSide(null);
-	}, [isLocked]);
 
 	// The card fits its content up to a width cap chosen with the resize handle.
 	// Its own content still sets the floor, so the cap can never squash the card
@@ -284,26 +278,14 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 		[id, setNodes, setEdges, getNodes, getEdges],
 	);
 
-	const handleMouseEnter = (side: "top" | "bottom") => {
-		if (isLocked) return;
-		if (timeoutRef.current) {
-			clearTimeout(timeoutRef.current);
-		}
-		setHoveredSide(side);
-	};
-
-	const handleMouseLeave = () => {
-		timeoutRef.current = setTimeout(() => {
-			setHoveredSide(null);
-		}, 150);
-	};
-
 	// The card is the element React Flow measures: it shrink-wraps its content
 	// (bounded by the width cap), so the minimap and selection geometry match
 	// what is on screen.
 	return (
 		<div
 			ref={cardRef}
+			role="group"
+			aria-label={`${getNodeTypeLabel(data.componentType, data.tokenKind).replace(/\b\w/g, (c) => c.toUpperCase())}: ${data.label}`}
 			data-component-type={data.componentType}
 			data-highlighted={isChildOfSelectedMain || undefined}
 			style={{ maxWidth: widthCap }}
@@ -320,16 +302,17 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 				</>
 			)}
 
-			{/* Top handle with add button */}
-			<div className="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center" onMouseEnter={() => handleMouseEnter("top")} onMouseLeave={handleMouseLeave}>
+			{/* Top handle with add button. The button stays mounted (when unlocked) and is
+			    revealed on hover or keyboard focus, so it is reachable without a pointer. */}
+			<div className="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center">
 				<Handle type="target" position={Position.Top} isConnectable={isConnectable} className={`w-3! h-3! !bg-border${isConnectable ? " hover:bg-primary!" : ""}`} style={getHandleStyle(handleColors.top)} />
-				{!isLocked && hoveredSide === "top" && (
-					<div className="absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-8 w-8 h-8 flex items-center justify-center" onMouseEnter={() => handleMouseEnter("top")} onMouseLeave={handleMouseLeave}>
+				{!isLocked && (
+					<div className="pointer-events-none absolute top-0 left-1/2 transform -translate-x-1/2 -translate-y-8 w-8 h-8 flex items-center justify-center opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
 						<button
-							className="w-6 h-6 bg-primary hover:bg-primary/80 text-primary-foreground rounded-full flex items-center justify-center shadow-lg transition-colors z-50"
+							type="button"
+							className="pointer-events-auto w-6 h-6 bg-primary hover:bg-primary/80 text-primary-foreground rounded-full flex items-center justify-center shadow-lg transition-colors z-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
 							onClick={(e) => {
 								e.stopPropagation();
-								console.log("BUTTON CLICKED TOP!");
 								addNode("top");
 							}}
 							aria-label="Add node above"
@@ -344,7 +327,7 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 				<div className="flex flex-col gap-2 mb-2">
 					<div className="flex flex-row justify-between gap-2 items-center">
 						<p className={`text-[12px] capitalize ${getComponentTextClass(data.componentType)}`}>{getNodeTypeLabel(data.componentType, data.tokenKind)}</p>
-						<div className={`p-1 gap-1 rounded-md flex items-center text-background ${getComponentBgClass(data.componentType)}`}>
+						<div className={`p-1 gap-1 rounded-md flex items-center text-black ${getComponentBgClass(data.componentType)}`}>
 							<NodeIcon className="size-3" />
 						</div>
 					</div>
@@ -456,16 +439,17 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 				)}
 			</div>
 
-			{/* Bottom handle with add button */}
-			<div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-1/2 w-8 h-8 flex items-center justify-center" onMouseEnter={() => handleMouseEnter("bottom")} onMouseLeave={handleMouseLeave}>
+			{/* Bottom handle with add button. Always mounted (when unlocked and a child is
+			    allowed) so it is reachable by keyboard; revealed on hover or focus. */}
+			<div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-1/2 w-8 h-8 flex items-center justify-center">
 				<Handle type="source" position={Position.Bottom} isConnectable={isConnectable} className={`w-3! h-3! !bg-border${isConnectable ? " hover:bg-primary!" : ""}`} style={getHandleStyle(handleColors.bottom)} />
-				{!isLocked && canAddChild && hoveredSide === "bottom" && (
-					<div className="absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-8 w-8 h-8 flex items-center justify-center" onMouseEnter={() => handleMouseEnter("bottom")} onMouseLeave={handleMouseLeave}>
+				{!isLocked && canAddChild && (
+					<div className="pointer-events-none absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-8 w-8 h-8 flex items-center justify-center opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
 						<button
-							className="w-6 h-6 bg-primary hover:bg-primary/80 text-primary-foreground rounded-full flex items-center justify-center shadow-lg transition-colors z-50"
+							type="button"
+							className="pointer-events-auto w-6 h-6 bg-primary hover:bg-primary/80 text-primary-foreground rounded-full flex items-center justify-center shadow-lg transition-colors z-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
 							onClick={(e) => {
 								e.stopPropagation();
-								console.log("BUTTON CLICKED BOTTOM!");
 								addNode("bottom");
 							}}
 							aria-label="Add node below"

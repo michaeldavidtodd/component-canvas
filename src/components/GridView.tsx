@@ -195,7 +195,7 @@ const TokenChip = memo(({ item, selected, dimmed, isLocked, isDragging, swatchBy
 			className={`group absolute flex items-center gap-1.5 rounded-lg border bg-workspace px-2 text-left shadow-xs transition-all duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${isDragging ? "border-primary ring-2 ring-primary" : selected ? `${getComponentBorderClass(data.componentType)} ring-2 ring-primary/20` : "border-border hover:border-muted-foreground/40"} ${dimmed ? "opacity-40" : "opacity-100"} ${isLocked ? "cursor-default" : "cursor-pointer"}`}
 			style={{ left: item.x, top: item.y, width: item.width, height: TOKEN_NODE_HEIGHT }}
 		>
-			<span className={`flex size-5 shrink-0 items-center justify-center rounded-md ${meta.bgClass} text-background`}>
+			<span className={`flex size-5 shrink-0 items-center justify-center rounded-md ${meta.bgClass} text-black`}>
 				<Icon className="size-3" />
 			</span>
 			<span className={`min-w-0 flex-1 truncate text-xs ${isSemantic ? "font-mono" : ""}`}>
@@ -277,7 +277,7 @@ const TokenChip = memo(({ item, selected, dimmed, isLocked, isDragging, swatchBy
 										onAddChild(item.node, option.type);
 										setMenuOpen(false);
 									}}
-									className={`flex size-7 shrink-0 items-center justify-center rounded-full ${optionMeta.bgClass} text-background shadow-md transition-transform hover:scale-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring`}
+									className={`flex size-7 shrink-0 items-center justify-center rounded-full ${optionMeta.bgClass} text-black shadow-md transition-transform hover:scale-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring`}
 								>
 									<OptionIcon className="size-4" />
 								</button>
