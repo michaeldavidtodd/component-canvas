@@ -1,4 +1,6 @@
 import { INDIGO } from './cardTokens';
+import { RevealSection } from './RevealSection';
+import { reveal } from './reveal';
 
 /* Three answers to "what does it actually help me plan?" — drawn as small
    diagrams so each pillar shows the relationship it is about. */
@@ -62,17 +64,17 @@ const PILLARS = [
 
 export function PillarsV3() {
   return (
-    <section className="unt-section" aria-label="What you can plan">
+    <RevealSection className="unt-section" label="What you can plan">
       <div className="unt-wrap">
-        <span className="unt-kicker unt-mono">What you can plan</span>
-        <h2 className="unt-h2">Ramps, tokens, and the components they resolve into — <em>one connected map</em>.</h2>
-        <p className="unt-lede">
+        <span className="unt-kicker unt-mono" {...reveal(0)}>What you can plan</span>
+        <h2 className="unt-h2" {...reveal(1)}>Ramps, tokens, and the components they resolve into — <em>one connected map</em>.</h2>
+        <p className="unt-lede" {...reveal(2)}>
           Most teams can name their components. Few can draw the lines between a color, the token that names it, and the role it fills.
           Component Canvas makes those lines first-class.
         </p>
         <div className="unt-pillars">
-          {PILLARS.map((p) => (
-            <article className="unt-pillar" key={p.n}>
+          {PILLARS.map((p, i) => (
+            <article className="unt-pillar" key={p.n} {...reveal(3 + i)}>
               <span className="unt-pillar-n unt-mono">{p.n}</span>
               {p.art}
               <h3>{p.title}</h3>
@@ -81,6 +83,6 @@ export function PillarsV3() {
           ))}
         </div>
       </div>
-    </section>
+    </RevealSection>
   );
 }

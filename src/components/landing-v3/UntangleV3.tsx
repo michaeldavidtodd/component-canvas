@@ -1,4 +1,6 @@
 import { UntangleCanvas } from './UntangleCanvas';
+import { RevealSection } from './RevealSection';
+import { reveal } from './reveal';
 
 /* The centrepiece: one system, untangled. A ramp swatch resolves into a token,
    the token fills a component role, and the role resolves back to a swatch —
@@ -7,12 +9,12 @@ import { UntangleCanvas } from './UntangleCanvas';
 
 export function UntangleV3() {
   return (
-    <section className="unt-section unt-untangle" aria-label="Untangle one relationship">
+    <RevealSection className="unt-section unt-untangle" label="Untangle one relationship">
       <div className="unt-wrap">
         <div className="unt-untangle-head">
-          <span className="unt-kicker unt-mono">See it end to end</span>
-          <h2 className="unt-h2">Every role, traced back to the <em>swatch</em> it came from.</h2>
-          <p className="unt-lede">
+          <span className="unt-kicker unt-mono" {...reveal(0)}>See it end to end</span>
+          <h2 className="unt-h2" {...reveal(1)}>Every role, traced back to the <em>swatch</em> it came from.</h2>
+          <p className="unt-lede" {...reveal(2)}>
             A component role is only as good as the chain behind it. Here is one starter plan — the indigo ramp, the token
             alias chain, and the variant whose colour roles resolve back to those tokens.
           </p>
@@ -21,6 +23,6 @@ export function UntangleV3() {
         <UntangleCanvas />
         <p className="unt-untangle-caption unt-mono">Ramp → token → role · all editable, all on one map</p>
       </div>
-    </section>
+    </RevealSection>
   );
 }
