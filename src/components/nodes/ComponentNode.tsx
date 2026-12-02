@@ -447,7 +447,7 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 							<span className="truncate">{colorThemes.map((theme) => theme.label).join(" · ")}</span>
 						</div>
 						{variantColorRows.map((row, index) => (
-							<div key={index} className="flex items-center gap-2">
+							<div key={index} data-color-role={row.label} className="flex items-center gap-2">
 								{/* One swatch per theme, in the order the legend names them. */}
 								<span className="flex shrink-0 gap-1">
 									{colorThemes.map((theme, themeIndex) => (

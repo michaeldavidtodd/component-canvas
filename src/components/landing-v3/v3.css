@@ -139,15 +139,61 @@
 .unt-pillar .unt-pillar-n { display: block; color: var(--unt-faint); margin-bottom: 12px; }
 
 /* =============================== untangle (end-to-end demo) */
-.unt-untangle { background: radial-gradient(100% 80% at 50% 0%, rgba(102,255,255,.07), transparent 60%); }
+/* The dot grid is the section's own background — the same 16px grid the canvas
+   used to carry — so the visual sits on it unframed, directly under the copy. */
+.unt-untangle {
+  background:
+    radial-gradient(100% 80% at 50% 0%, rgba(102, 255, 255, .07), transparent 60%),
+    radial-gradient(rgba(38, 48, 78, .7) 1px, transparent 1px);
+  background-size: auto, 16px 16px;
+}
 .unt-untangle-head { max-width: 820px; margin: 0 auto clamp(30px, 4vh, 48px); text-align: center; }
-.unt-stage { background: linear-gradient(180deg, #0a1022, #070b18); border: 1px solid var(--unt-line); border-radius: 22px; padding: clamp(18px, 2.6vw, 34px); box-shadow: 0 40px 110px -50px rgba(0,0,0,.8); position: relative; overflow: hidden; }
-.unt-stage::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--unt-variant), transparent); }
-.unt-stage svg { width: 100%; height: auto; display: block; overflow: visible; }
-.unt-untangle-ladder { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 340px; margin: 0 auto; }
-.unt-untangle .unt-stage { max-width: 1100px; margin: 0 auto; }
-.unt-untangle-ladder .unt-card { width: 100%; }
-.unt-stage-caption { margin-top: 16px; color: var(--unt-faint); text-align: center; }
+.unt-untangle-caption { margin-top: 16px; color: var(--unt-faint); text-align: center; }
+
+/* End-to-end stage: the real canvas, arranged into the story's columns. */
+.unt-untangle-canvas { position: relative; height: clamp(430px, 48vw, 580px); pointer-events: none; }
+.unt-untangle-canvas .react-flow { background: transparent; }
+
+/* The leaf's long alias line wants to push the card past the measured node
+   width; pin the card to the wrapper so its drawn edge — and the side handles
+   on it — sit where the edges actually connect. The app truncates that line in
+   narrow cards, so the text just reads shorter, as on the canvas. */
+.unt-untangle-canvas .react-flow__node-leaf > * { width: 100%; }
+
+/* The story cards only show a handle where an edge actually connects: the
+   fork leaves sideways and the roles read on the left, so the unused
+   top/bottom dots of those cards step out. */
+.unt-untangle-canvas .react-flow__node-component .react-flow__handle-top,
+.unt-untangle-canvas .react-flow__node-fork .react-flow__handle-bottom,
+.unt-untangle-canvas .react-flow__node-leaf .react-flow__handle-top,
+.unt-untangle-canvas .react-flow__node-leaf .react-flow__handle-bottom,
+.unt-untangle-canvas .react-flow__node-variant .react-flow__handle-top,
+.unt-untangle-canvas .react-flow__node-variant .react-flow__handle-bottom { display: none; }
+
+/* Edges: the app's gold chain plus a light travelling along each connector. */
+.unt-edge-base { stroke-width: 2; }
+.unt-edge-pulse { stroke: #e8ecf6; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 0.06 0.94; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .unt-untangle-canvas .unt-edge-pulse { animation: unt-edge-pulse 3.4s linear infinite; }
+}
+@keyframes unt-edge-pulse {
+  from { stroke-dashoffset: 1.1; opacity: 0; }
+  12% { opacity: .42; }
+  88% { opacity: .42; }
+  to { stroke-dashoffset: -1.1; opacity: 0; }
+}
+
+/* The ramp column, in the node card's language. */
+.unt-ramp { width: 170px; background: hsl(var(--workspace)); border: 2px solid hsl(var(--border)); border-radius: 10px; padding: 10px 12px 12px; }
+.unt-ramp-head { display: block; font-size: 9px; letter-spacing: .12em; color: var(--unt-faint); margin-bottom: 8px; }
+.unt-ramp-row { display: flex; align-items: center; gap: 8px; padding: 2px 4px; border-radius: 6px; }
+.unt-ramp-row b { font-size: 10px; font-weight: 500; color: var(--unt-dim); }
+.unt-ramp-row em { font-style: normal; font-size: 9px; color: var(--unt-cyan); margin-left: auto; }
+.unt-ramp-swatch { width: 26px; height: 13px; border-radius: 3px; border: 1px solid rgba(255,255,255,.14); flex: none; }
+.unt-ramp-row.is-ring { outline: 1.5px solid var(--unt-cyan); outline-offset: 1px; }
+.unt-ramp-row.is-ring b { color: var(--unt-ink); }
+
+.unt-col-label { font-size: 11px; letter-spacing: .12em; color: var(--unt-faint); white-space: nowrap; }
 
 /* node card shared visual */
 .unt-card-bg { fill: #1e293b; }
