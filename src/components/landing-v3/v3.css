@@ -252,9 +252,18 @@
 .unt-untangle-canvas .react-flow__node-variant .react-flow__handle-top,
 .unt-untangle-canvas .react-flow__node-variant .react-flow__handle-bottom { display: none; }
 
-/* Edges: the app's gold chain plus a light travelling along each connector. */
-.unt-edge-base { stroke-width: 2; }
-.unt-edge-pulse { stroke: #e8ecf6; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 0.06 0.94; opacity: 0; }
+/* The app's top and bottom dots ride the 32px hover target that straddles the
+   card's 2px border, which parks them 14px outside the card — under the add
+   button that lives there on the canvas. The story has no add buttons, so its
+   connectors land on the card itself: pull the dots back onto the edge. */
+.unt-untangle-canvas .react-flow__handle-top { top: 14px; }
+.unt-untangle-canvas .react-flow__handle-bottom { bottom: 14px; }
+
+/* Edges: the app's gold chain plus a light travelling along each connector.
+   pathLength=1 (see UntEdge) normalises every dash to a fraction of its own
+   path, so one rule fits an edge of any length. */
+.unt-edge-base { stroke-width: 2; stroke-dashoffset: 0; }
+.unt-edge-pulse { stroke: #f7faff; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 0.06 0.94; opacity: 0; }
 
 /* ---------- assembly ---------- */
 
@@ -264,8 +273,19 @@
    --stagger-delay, one per connector inline — and nothing draws until the
    section has been reached (see useInViewOnce). */
 .unt-untangle-canvas:not(.is-revealed) .react-flow { opacity: 0; }
-.unt-untangle-canvas.is-revealed .react-flow__node > div { animation: unt-node-pop .55s var(--unt-spring) var(--stagger-delay, 0ms) both; }
-.unt-untangle-canvas.is-revealed .unt-edge-base { stroke-dasharray: 1; animation: unt-draw .7s var(--unt-out) both; }
+.unt-untangle-canvas.is-revealed .react-flow__node > div:not(.react-flow__handle) { animation: unt-node-pop .55s var(--unt-spring) var(--stagger-delay, 0ms) both; }
+/* A dot anchored straight to a card's edge is not inside the card, so it does not
+   inherit the pop — it fades in on the card's own beat instead. Opacity only: the
+   dot's transform is what centres it on the edge. */
+.unt-untangle-canvas.is-revealed .react-flow__node > .react-flow__handle { animation: unt-dot-in .55s var(--unt-spring) var(--stagger-delay, 0ms) backwards; }
+@keyframes unt-dot-in { from { opacity: 0; } }
+/* The draw-in fills BACKWARDS only, never forwards: a held end frame
+   (fill-mode: both) leaves the browser painting the animation's last frame
+   instead of the resting style, and in WebKit that frame is the dash's gap —
+   the connector draws itself in and then vanishes. Backwards keeps the pre-roll
+   hidden during each edge's delay, and once it ends the offset returns to the
+   resting 0, so a landed connector is painted from ordinary style. */
+.unt-untangle-canvas.is-revealed .unt-edge-base { stroke-dasharray: 1; animation: unt-draw .7s var(--unt-out) backwards; }
 @keyframes unt-node-pop { from { opacity: 0; transform: scale(.84); } to { opacity: 1; transform: none; } }
 @keyframes unt-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
@@ -274,8 +294,8 @@
 }
 @keyframes unt-edge-pulse {
   from { stroke-dashoffset: 1.1; opacity: 0; }
-  12% { opacity: .42; }
-  88% { opacity: .42; }
+  12% { opacity: .55; }
+  88% { opacity: .55; }
   to { stroke-dashoffset: -1.1; opacity: 0; }
 }
 
@@ -337,5 +357,5 @@
 @media (prefers-reduced-motion: reduce) {
   .unt *, .unt *::before, .unt *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .unt-conn::before { display: none !important; }
-  .unt-rel.is-revealed .unt-edge { animation: none; stroke-dashoffset: 0; }
+  .unt-untangle-canvas.is-revealed .unt-edge-base { stroke-dashoffset: 0; }
 }

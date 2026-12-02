@@ -522,15 +522,20 @@
    itself in. The delays ride in from the document (see revealPlan): one per card
    as --stagger-delay, one per edge inline. Nothing runs until its canvas is
    revealed. */
-.lp-stage.is-revealed .react-flow__node > div,
-.lp-hero-canvas.is-revealed .react-flow__node > div {
+.lp-stage.is-revealed .react-flow__node > div:not(.react-flow__handle),
+.lp-hero-canvas.is-revealed .react-flow__node > div:not(.react-flow__handle) {
 	animation: lp-node-pop 0.55s var(--lp-spring) var(--stagger-delay, 0ms) both;
 }
 
+/* Draw-in fills BACKWARDS, never forwards: while the delay runs the first frame
+   has the line hidden, and once it ends the offset returns to its resting 0 and
+   the line is painted from ordinary style. A held end frame (fill-mode: both)
+   leaves the browser painting the animation's last frame instead, and in WebKit
+   that frame is the dash's gap — the connector draws in, then disappears. */
 .lp-stage.is-revealed .lp-edge-base,
 .lp-hero-canvas.is-revealed .lp-edge-base {
 	stroke-dasharray: 1;
-	animation: lp-draw 0.7s var(--lp-out) both;
+	animation: lp-draw 0.7s var(--lp-out) backwards;
 }
 
 /* A soft light travels each connection after the canvas has arrived: a hair of
@@ -656,7 +661,7 @@
 }
 
 .lp-stage.is-revealed .lp-ede {
-	animation: lp-draw 0.9s var(--lp-out) both;
+	animation: lp-draw 0.9s var(--lp-out) backwards;
 	opacity: 1;
 }
 
@@ -897,7 +902,7 @@
 }
 
 .lp-glyph[data-on="true"] .g-edge {
-	animation: lp-draw 1.1s var(--lp-out) both;
+	animation: lp-draw 1.1s var(--lp-out) backwards;
 }
 
 .lp-glyph[data-on="true"] .g-node {

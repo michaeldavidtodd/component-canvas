@@ -141,7 +141,9 @@ function UntEdge(props: EdgeProps) {
   return (
     <>
       <BaseEdge path={edgePath} pathLength={1} className="unt-edge-base" style={{ ...props.style, animationDelay: `${delay}ms` }} />
-      <path d={edgePath} pathLength={1} fill="none" className="unt-edge-pulse" style={{ ...props.style, animationDelay: `${delay + PULSE_LAG_MS}ms` }} />
+      {/* The light keeps its own colour (see .unt-edge-pulse) instead of taking the
+          connector's: an edge tinted by its token would hide a token-coloured light. */}
+      <path d={edgePath} pathLength={1} fill="none" className="unt-edge-pulse" style={{ animationDelay: `${delay + PULSE_LAG_MS}ms` }} />
     </>
   );
 }
