@@ -8,7 +8,7 @@ export function ClosingV3({ signedIn, onGuest }: { signedIn: boolean; onGuest: (
     <RevealSection className="unt-close" label="Get started">
       <div className="unt-close-inner">
         <span className="unt-kicker unt-mono" {...reveal(0)}>Start the map</span>
-        <h2 className="unt-h3" {...reveal(1)}>Untangle it while it’s still <span className="unt-accent">cheap</span>.</h2>
+        <h2 className="unt-h3 lp-page-title" {...reveal(1)}>Untangle it while it’s still <span className="unt-accent">cheap</span>.</h2>
         <p className="unt-close-sub" {...reveal(2)}>
           Spin up a new file and meet the starter plan — Button → Primary Button → Button Icon beside its brand → primary →
           foreground | background chain. Edit it, audit it, share it with the team.

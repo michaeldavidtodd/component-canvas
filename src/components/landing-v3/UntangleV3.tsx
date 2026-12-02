@@ -13,7 +13,7 @@ export function UntangleV3() {
       <div className="unt-wrap">
         <div className="unt-untangle-head">
           <span className="unt-kicker unt-mono" {...reveal(0)}>See it end to end</span>
-          <h2 className="unt-h2" {...reveal(1)}>Every role, traced back to the <em>swatch</em> it came from.</h2>
+          <h2 className="unt-h2 lp-page-title" {...reveal(1)}>Every role, traced back to the <em>swatch</em> it came from.</h2>
           <p className="unt-lede" {...reveal(2)}>
             A component role is only as good as the chain behind it. Here is one starter plan — the indigo ramp, the token
             alias chain, and the variant whose colour roles resolve back to those tokens.

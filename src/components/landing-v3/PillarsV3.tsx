@@ -1,9 +1,11 @@
 import { INDIGO } from './cardTokens';
+import { MiniNode, type MiniRow } from './MiniNode';
 import { RevealSection } from './RevealSection';
 import { reveal } from './reveal';
 
-/* Three answers to "what does it actually help me plan?" — drawn as small
-   diagrams so each pillar shows the relationship it is about. */
+/* Three answers to "what does it actually help me plan?" — each drawn from the
+   product's own card (see MiniNode), so the pillars show the surfaces the app
+   draws rather than a stylised picture of them. */
 
 function RampMini() {
   return (
@@ -21,53 +23,49 @@ function RampMini() {
   );
 }
 
-function ChainMini() {
-  const chip = (x: number, label: string) => (
-    <g key={label}>
-      <rect x={x} y={18} width={70} height={26} rx={6} fill="#0d1326" stroke="#f5b800" strokeWidth={1.5} />
-      <text x={x + 10} y={35} fill="#ffd24d" style={{ fontSize: 10, fontFamily: 'var(--unt-mono)' }}>{label}</text>
-    </g>
-  );
+/* The alias tree, in the starter plan's own nodes: brand → primary, then the
+   two segments primary fills. Each card is the token card the canvas draws, so
+   the structure reads the way it does in the app — and ends in two children,
+   which is the point of the pillar. */
+function TokenTree() {
   return (
-    <svg viewBox="0 0 260 60" aria-hidden="true">
-      <path d="M70 31 H88" stroke="#f5b800" strokeWidth={1.5} />
-      <path d="M158 31 H176" stroke="#f5b800" strokeWidth={1.5} />
-      {chip(0, 'brand')}
-      {chip(88, 'primary')}
-      {chip(176, 'fg | bg')}
-    </svg>
+    <div className="unt-mini-tree">
+      <MiniNode type="token" label="brand" />
+      <span className="unt-mini-link" aria-hidden="true" />
+      <MiniNode type="token" label="primary" />
+      <span className="unt-mini-fork" aria-hidden="true"><i className="up" /><i className="down" /></span>
+      <div className="unt-mini-kids">
+        <MiniNode type="token" label="foreground" />
+        <MiniNode type="token" label="background" />
+      </div>
+    </div>
   );
 }
 
-function MapMini() {
-  return (
-    <svg viewBox="0 0 260 60" aria-hidden="true">
-      <rect x={14} y={10} width={150} height={40} rx={7} fill="#1e293b" stroke="#29c2ff" strokeWidth={2} />
-      <rect x={18} y={14} width={142} height={2} rx={1} fill="#29c2ff" />
-      <text x={26} y={28} fill="#66d4ff" style={{ fontSize: 8, fontFamily: 'Inter' }}>VARIANT</text>
-      <text x={26} y={42} fill="#f1f5f9" style={{ fontSize: 11, fontWeight: 600, fontFamily: 'Inter' }}>Primary Button</text>
-      <g>
-        <rect x={176} y={10} width={70} height={18} rx={4} fill="#4f46e5" />
-        <rect x={176} y={32} width={70} height={18} rx={4} fill="#eef2ff" />
-      </g>
-      <path d="M164 22 H176" stroke="#f5b800" strokeWidth={1.5} />
-      <path d="M164 42 H176" stroke="#f5b800" strokeWidth={1.5} />
-    </svg>
-  );
+/* The starter plan's variant, drawn as the canvas draws it: two colour roles,
+   each bound to its alias and to the swatch it resolves to in both themes. The
+   swatches are the same indigo shades the ramp pillar lays out. */
+const VARIANT_ROWS: readonly MiniRow[] = [
+  { role: 'foreground', token: 'brand.primary.foreground', swatches: [INDIGO[0][1], INDIGO[10][1]] },
+  { role: 'background', token: 'brand.primary.background', swatches: [INDIGO[6][1], INDIGO[4][1]] },
+];
+
+function VariantCard() {
+  return <MiniNode type="variant" label="Primary Button" rows={VARIANT_ROWS} />;
 }
 
 const PILLARS = [
   { n: '01', title: 'Plan color ramps', body: 'Lay out every hue and shade as a grid of swatches, then alias the few you actually use. Change a swatch once and everything it feeds follows.', art: <RampMini /> },
-  { n: '02', title: 'Plan token structures', body: 'Build semantic chains — brand → primary → foreground — and see the whole alias tree, including the branch that goes nowhere, before it ships.', art: <ChainMini /> },
-  { n: '03', title: 'Map tokens to components', body: 'Bind each variant’s color roles to the tokens that define them. The map shows exactly which component lights up when a token changes.', art: <MapMini /> },
+  { n: '02', title: 'Plan token structures', body: 'Build semantic chains — brand → primary → foreground — and see the whole alias tree, including the branch that goes nowhere, before it ships.', art: <TokenTree /> },
+  { n: '03', title: 'Map tokens to components', body: 'Bind each variant’s color roles to the tokens that define them. The map shows exactly which component lights up when a token changes.', art: <VariantCard /> },
 ];
 
 export function PillarsV3() {
   return (
-    <RevealSection className="unt-section" label="What you can plan">
+    <RevealSection className="unt-section unt-plan" label="What you can plan">
       <div className="unt-wrap">
         <span className="unt-kicker unt-mono" {...reveal(0)}>What you can plan</span>
-        <h2 className="unt-h2" {...reveal(1)}>Ramps, tokens, and the components they resolve into — <em>one connected map</em>.</h2>
+        <h2 className="unt-h2 lp-page-title" {...reveal(1)}>Ramps, tokens, and the components they resolve into — <em>one connected map</em>.</h2>
         <p className="unt-lede" {...reveal(2)}>
           Most teams can name their components. Few can draw the lines between a color, the token that names it, and the role it fills.
           Component Canvas makes those lines first-class.
@@ -76,9 +74,9 @@ export function PillarsV3() {
           {PILLARS.map((p, i) => (
             <article className="unt-pillar" key={p.n} {...reveal(3 + i)}>
               <span className="unt-pillar-n unt-mono">{p.n}</span>
-              {p.art}
+              <div className="unt-pillar-art">{p.art}</div>
               <h3>{p.title}</h3>
-              <p>{p.body}</p>
+              <p className="text-balance">{p.body}</p>
             </article>
           ))}
         </div>

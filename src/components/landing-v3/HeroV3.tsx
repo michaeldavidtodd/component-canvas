@@ -32,7 +32,7 @@ export function HeroV3({ signedIn, onGuest }: { signedIn: boolean; onGuest: () =
       <div className="unt-hero-inner">
         <div className="unt-hero-copy">
           <span className="unt-eyebrow unt-mono"><span className="unt-dot" />Design-system planning</span>
-          <h1 className="unt-h1">Untangle your <span className="unt-accent">design system</span>.</h1>
+          <h1 className="unt-h1 lp-page-title">Untangle your <span className="unt-accent">design system</span>.</h1>
           <p className="unt-hero-sub">
             Plan color ramps and token structures, then see exactly which components they resolve into — your whole system on one map.
           </p>

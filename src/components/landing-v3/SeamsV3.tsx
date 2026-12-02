@@ -15,7 +15,7 @@ export function SeamsV3() {
     <RevealSection className="unt-section unt-seams" label="Why it matters">
       <div className="unt-wrap">
         <span className="unt-kicker unt-mono" {...reveal(0)}>Why it matters</span>
-        <h2 className="unt-h2" {...reveal(1)}>Systems don’t fail in the components. They fail in the <em>seams</em>.</h2>
+        <h2 className="unt-h2 lp-page-title" {...reveal(1)}>Systems don’t fail in the components. They fail in the <em>seams</em>.</h2>
         <p className="unt-lede" {...reveal(2)}>
           The variant nobody documented. The alias that points nowhere. The hierarchy three teams remember three ways.{' '}
           <strong>Component Canvas makes the seams visible</strong> while changing them is still cheap — before a wrong
