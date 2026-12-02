@@ -76,7 +76,7 @@ export interface OpenRouterRequest {
  * Caps on what the proxy will forward.
  *
  * These bound a single request rather than ration a person. The ceiling is sized
- * against the largest document the app ships by default: the starter plan plus
+ * against the largest document the app ships by default: the sample structure plus
  * the whole Tailwind palette is 294 nodes and projects to about 112 kB, so a
  * real document has room to roughly double before it is refused, and a token
  * bomb stops at a quarter of a megabyte. Per-user budgets are the function's

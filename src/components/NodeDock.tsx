@@ -181,7 +181,7 @@ interface NodeDockProps {
  * Figma-style floating dock at the bottom of the canvas.
  *
  * The dock is icon-only; hovering a control reveals its label in a tooltip.
- * View toggles (Canvas, Structured map, Lock) sit on the left and reflect the
+ * View toggles (Canvas, Structured Map, Lock) sit on the left and reflect the
  * current state. Menu groups (Add, Layout, Project, Account) sit on the right
  * and expand a panel upward when activated. The dock is the app's primary
  * navigation.
@@ -279,13 +279,13 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 			setTimeout(() => setCopied(false), 2000);
 
 			toast({
-				title: "Project shared!",
-				description: "Share link copied to clipboard",
+				title: "Share link copied",
+				description: "Anyone with the link can view this project.",
 			});
 		} catch {
 			toast({
-				title: "Error",
-				description: "Failed to create share link",
+				title: "Couldn't create the share link",
+				description: "Try again, or check your connection.",
 				variant: "destructive",
 			});
 		}
@@ -299,13 +299,13 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 			setShareDialogOpen(false);
 
 			toast({
-				title: "Sharing disabled",
-				description: "Project is now private",
+				title: "Share link removed",
+				description: "This project is private again.",
 			});
 		} catch {
 			toast({
-				title: "Error",
-				description: "Failed to disable sharing",
+				title: "Couldn't stop sharing",
+				description: "Try again.",
 				variant: "destructive",
 			});
 		}
@@ -326,8 +326,8 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 			setEditingName(false);
 		} catch {
 			toast({
-				title: "Error",
-				description: "Failed to update project name",
+				title: "Couldn't rename the project",
+				description: "Try again.",
 				variant: "destructive",
 			});
 		}
@@ -341,8 +341,8 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 			await onSignOut();
 		} catch {
 			toast({
-				title: "Error",
-				description: "Failed to sign out",
+				title: "Couldn't sign out",
+				description: "Try again.",
 				variant: "destructive",
 			});
 		} finally {

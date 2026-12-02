@@ -972,7 +972,7 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 		const hasNodes = nodes.some((node) => !node.hidden && !isPaletteNode(node.data));
 		const hasVisibleTypes = visibleTypes.size > 0;
 		const title = !hasNodes ? "Nothing to map yet" : !hasVisibleTypes ? "No node types selected" : "No nodes match the current filters";
-		const description = !hasNodes ? "Add components, variants, or tokens from the Add menu or the canvas, then connect them. They'll appear here as a structured map." : !hasVisibleTypes ? "Turn on a node type in the header to see it in the map." : "The current filters hide every node. Turn on a node type in the header to see it.";
+		const description = !hasNodes ? "Add components, variants, or tokens from the Add menu or the canvas, then connect them. They'll appear here as a Structured Map." : !hasVisibleTypes ? "Turn on a node type in the header to see it in the map." : "The current filters hide every node. Turn on a node type in the header to see it.";
 
 		return (
 			<div className="flex h-full flex-col items-center justify-center gap-4 bg-canvas p-8 text-center" onClick={() => onNodeSelect(null)}>

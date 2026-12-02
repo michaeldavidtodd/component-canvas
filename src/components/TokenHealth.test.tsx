@@ -9,7 +9,7 @@ const noop = () => {};
 describe("TokenHealth", () => {
 	it("renders the healthy state when there are no findings", () => {
 		const html = renderToStaticMarkup(<TokenHealth findings={[]} onClose={noop} />);
-		expect(html).toContain("Token structure looks healthy");
+		expect(html).toContain("The review is clean");
 	});
 
 	it("groups findings by severity and counts them", () => {
@@ -68,7 +68,7 @@ describe("TokenHealth", () => {
 
 	it("announces the finding count as a status, so a changed set is not silent", () => {
 		const empty = renderToStaticMarkup(<TokenHealth findings={[]} onClose={noop} />);
-		expect(empty).toMatch(/role="status"[^>]*>No issues found/);
+		expect(empty).toMatch(/role="status"[^>]*>No findings/);
 
 		const findings: AuditFinding[] = [{ check: "unused-token", severity: "warning", message: "Unused token.", tokenNames: [], nodeIds: ["solo"] }];
 		const html = renderToStaticMarkup(<TokenHealth findings={findings} onClose={noop} />);

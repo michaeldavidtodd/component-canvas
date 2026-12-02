@@ -7,7 +7,7 @@ import { DEFAULT_COLOR_THEMES, type ColorTheme } from "@/lib/colorThemes";
  *
  * The canvas shows every theme a plan carries at once, so a node needs the theme
  * list rather than one selection, and it renders far from where that list is
- * computed. The structured map is different: a chip has room for one swatch, so
+ * computed. The Structured Map is different: a chip has room for one swatch, so
  * it previews one theme and takes it as a prop.
  *
  * Defaults to the built-in themes, so a canvas rendered outside the workspace

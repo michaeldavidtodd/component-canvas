@@ -34,7 +34,7 @@ export interface ComponentTypeMeta {
 export const COMPONENT_TYPE_META: Record<ComponentType, ComponentTypeMeta> = {
   "main-component": {
     type: "main-component",
-    label: "Main Component",
+    label: "Main component",
     description: "The source of truth for a component",
     icon: Component,
     bgClass: "bg-component-main",
@@ -56,7 +56,7 @@ export const COMPONENT_TYPE_META: Record<ComponentType, ComponentTypeMeta> = {
   },
   "sub-component": {
     type: "sub-component",
-    label: "Sub Component",
+    label: "Sub component",
     description: "A nested building block",
     icon: Square,
     bgClass: "bg-component-sub",
@@ -67,7 +67,7 @@ export const COMPONENT_TYPE_META: Record<ComponentType, ComponentTypeMeta> = {
   },
   token: {
     type: "token",
-    label: "Design Token",
+    label: "Design token",
     description: "A shared color, spacing, or size value",
     icon: Palette,
     bgClass: "bg-component-token",

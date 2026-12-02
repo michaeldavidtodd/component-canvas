@@ -186,8 +186,8 @@ export const ProjectBrowser = ({ open, onOpenChange }: ProjectBrowserProps) => {
       const project = await createProject(name, newDescription.trim() || undefined);
       if (project) {
         // Seed a version so the new project opens deterministically instead of
-        // inheriting what's currently on the canvas. A new file opens on the
-        // starter plan, with Tailwind's palette beside it.
+        // inheriting what's currently on the canvas. A new project opens on the
+        // sample structure, with Tailwind's palette beside it.
         const starter = createInitialDocument();
         const version = await saveVersion(project.id, starter.nodes, starter.edges, undefined, 'Initial version', false);
         if (!version) {

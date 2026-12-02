@@ -80,10 +80,10 @@ export const isDeletionConfirmed = (typed: string, email: string): boolean => {
  * old address keeps signing in until then.
  */
 export const pendingEmailNotice = (email: string): string =>
-	`We sent a confirmation link to ${email}. Your sign-in email changes once you open it.`;
+	`A confirmation link is on its way to ${email}. Your sign-in email changes once you open it.`;
 
 /** What to tell someone whose delete call failed. */
 export const deleteFailureMessage = (error: { code?: string; message: string }): string =>
 	error.code === "PGRST202"
-		? "Deleting an account isn't switched on for this server yet. The delete_own_account function is missing — apply the database migrations."
+		? "Deleting an account isn't switched on for this server yet. Its latest database migrations haven't been applied."
 		: error.message;

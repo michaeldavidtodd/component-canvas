@@ -136,7 +136,7 @@ const STARTER_LITERALS: Record<string, Record<string, readonly [hue: string, sha
 
 const findNode = (nodes: readonly Node<ComponentNodeData>[], id: string): Node<ComponentNodeData> => {
 	const node = nodes.find((candidate) => candidate.id === id);
-	if (!node) throw new Error(`The starter plan has no node ${id}.`);
+	if (!node) throw new Error(`The sample structure has no node ${id}.`);
 	return node;
 };
 
@@ -160,7 +160,7 @@ const createPlan = (): { nodes: Node<ComponentNodeData>[]; edges: Edge[] } => {
 };
 
 /**
- * The starter plan and the palette its colors are imported from.
+ * The sample structure and the palette its colors are imported from.
  *
  * The palette is laid out beside the plan, and the plan's leaves then point at
  * the four swatches they map to. The two are built together because a swatch's
@@ -202,9 +202,9 @@ export const createStarterDocument = (): { plan: PaletteMutation; palette: Palet
 };
 
 /**
- * The document a new file opens with: the starter plan and its palette, laid out
- * beside it. One starter for every path that makes a file, so a new project, a
- * guest canvas, and a duplicated project all open on the same plan.
+ * The document a new project opens with: the sample structure and its palette,
+ * laid out beside it. One sample for every path that makes a project, so a new
+ * project, a guest canvas, and a duplicated project all open the same way.
  */
 export const createInitialDocument = (): { nodes: Node<ComponentNodeData>[]; edges: Edge[] } => {
 	const { plan, palette } = createStarterDocument();

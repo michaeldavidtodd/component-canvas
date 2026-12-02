@@ -64,7 +64,7 @@ interface WorkspaceHeaderProps {
 }
 
 /**
- * The single header shared by the canvas, the structured map, and version
+ * The single header shared by the canvas, the Structured Map, and version
  * preview. It carries the view title plus the editing controls, only adds the
  * type filters in the map view where they apply, and swaps to the preview
  * actions while a saved version is being previewed. Staying mounted in every
@@ -189,7 +189,7 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 									<Button variant="outline" size="icon" className="size-8" onClick={onShowHistory} aria-label="Version history">
 										<History className="size-3.5" />
 									</Button>
-									<Button variant="outline" size="icon" className="size-8" onClick={onToggleTokenHealth} aria-label="Token health" aria-pressed={showTokenHealth} title="Token health" data-onboarding-target="token-health">
+									<Button variant="outline" size="icon" className="size-8" onClick={onToggleTokenHealth} aria-label="Review the plan" aria-pressed={showTokenHealth} title="Find structural problems in the plan" data-onboarding-target="token-health">
 										<Activity className="size-3.5" />
 									</Button>
 									<Button variant="outline" size="icon" className="size-8" onClick={onOpenAiReview} aria-label="Ask the advisor" title={`Ask the advisor (${chordLabel("K")})`} data-onboarding-target="advisor">

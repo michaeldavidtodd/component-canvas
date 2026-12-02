@@ -136,7 +136,7 @@ describe("loadProjects", () => {
 
 	it("starts a brand-new account with an empty project list", async () => {
 		// The reported bug: a new account saw someone else's shared project and
-		// opened it instead of the starter plan.
+		// opened it instead of the sample structure.
 		fake.rows = [foreignPublicProject];
 
 		const { result } = renderHook(() => useProjectPersistence());

@@ -67,7 +67,7 @@ describe("WorkspaceHeader theme switch", () => {
 		expect(html).not.toContain("Preview theme");
 	});
 
-	it("previews a theme in the structured map", () => {
+	it("previews a theme in the Structured Map", () => {
 		const html = render({ viewMode: "tokens", nodes: [colorToken] });
 
 		expect(html).toContain("Preview theme");
@@ -116,7 +116,7 @@ describe("WorkspaceHeader type counts", () => {
 	it("leaves palette nodes out of the map's type filters", () => {
 		const html = render({ nodes: [paletteNode, swatchNode, plainNode], viewMode: "tokens" });
 
-		expect(html).toContain("1 Design Token");
+		expect(html).toContain("1 Design token");
 		expect(html).toContain("0 Groups");
 	});
 });

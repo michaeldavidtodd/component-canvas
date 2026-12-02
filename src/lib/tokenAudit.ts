@@ -129,7 +129,7 @@ export const auditTokenMap = (nodes: TokenNode[], edges: Edge[] = []): AuditFind
 			findings.push({
 				check: "unused-theme-value",
 				severity: "warning",
-				message: `${data.label} has segments beneath it, so its ${themeValues.map(([themeId]) => getColorThemeLabel(themeId)).join(" and ")} value is never read. Map values on its leaves instead.`,
+				message: `${data.label} has segments beneath it, so its ${themeValues.map(([themeId]) => getColorThemeLabel(themeId)).join(" and ")} value is never read. Map values on the nodes beneath it instead.`,
 				tokenNames: [data.label],
 				nodeIds: [node.id],
 				fix: { summary: `Clear ${data.label}'s values`, operations: [{ op: "updateNode", nodeId: node.id, data: { tokenThemeLiterals: undefined } }] },

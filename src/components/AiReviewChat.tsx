@@ -167,12 +167,12 @@ const Disclosure = ({ onDismiss }: { onDismiss: () => void }) => (
 		<CollapsibleTrigger className="flex w-full items-center gap-2 text-start text-xs font-medium text-foreground">
 			<ShieldCheck className="size-3.5 shrink-0 text-muted-foreground" />
 			What leaves this machine
-			<span className="ms-auto hidden font-normal text-muted-foreground sm:inline">Node fields and edges only</span>
+			<span className="ms-auto hidden font-normal text-muted-foreground sm:inline">Node fields and connections only</span>
 			<ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform data-[state=open]:rotate-180" />
 		</CollapsibleTrigger>
 		<CollapsibleContent className="pt-2 text-xs text-muted-foreground">
-			<p>Node fields: {PROJECTED_NODE_FIELDS.join(", ")}. Edges reduce to id, source, and target.</p>
-			<p className="mt-1">Positions, styling, selection, and Figma links are never sent. Questions run on free models, which may log or train on prompts — don't send anything you wouldn't share.</p>
+			<p>Node fields: {PROJECTED_NODE_FIELDS.join(", ")}. Each connection sends its id and the two nodes it joins.</p>
+			<p className="mt-1">Positions, styling, selection, and Figma links are never sent. Questions run on free models, which may log or train on prompts, so don't send anything you wouldn't share.</p>
 			<Button variant="ghost" size="xs" className="-ml-2 mt-1" onClick={onDismiss}>
 				Don't show again
 			</Button>
@@ -360,7 +360,7 @@ const AdvisorSidebar = ({ entries, findings, onSelectNode, onReference }: { entr
 
 				<TabsContent value="findings" className="mt-0 min-h-0 flex-1 overflow-y-auto ">
 					{findings.length === 0 ? (
-						<p className="px-2 py-3 text-xs text-muted-foreground">No token health findings.</p>
+						<p className="px-2 py-3 text-xs text-muted-foreground">No findings.</p>
 					) : (
 						<FindingList
 							findings={findings}
@@ -592,7 +592,7 @@ export const AiReviewChat = ({ open, onOpenChange, document: projection, finding
 					<Sparkles className="size-4 shrink-0 text-primary" />
 					<div className="min-w-0 flex-1">
 						<DialogTitle className="text-sm font-medium">Design-system advisor</DialogTitle>
-						<DialogDescription className="truncate text-xs">Ask whether your token structure holds up. It reads the current map and the token health findings.</DialogDescription>
+						<DialogDescription className="truncate text-xs">Ask whether your token structure holds up. It reads the current map and the review findings.</DialogDescription>
 					</div>
 					<kbd className="hidden shrink-0 rounded-md border border-border bg-muted px-1.5 py-0.5 font-display text-xs text-muted-foreground sm:block">{chordLabel("K")}</kbd>
 					<DialogClose asChild>

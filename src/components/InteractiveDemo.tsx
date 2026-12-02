@@ -7,7 +7,7 @@ import { getComponentColor } from "@/lib/componentTypes";
 import { getLayoutedElements } from "@/lib/graphLayout";
 
 const initialNodes: Node[] = [
-	// Top level - Main Component
+	// Top level - Main component
 	{
 		id: "button-main",
 		type: "component",

@@ -22,10 +22,10 @@ export const TokenHealth = ({ findings, onSelectNode, onApplyFix, onClose }: Tok
 	<Card className="flex-1 p-0 gap-0 flex flex-col">
 		<div className="flex items-start justify-between gap-2 p-3 px-5">
 			<div>
-				<h3 className="text-lg font-semibold text-foreground mb-1">Token health</h3>
-				<p className="text-sm text-muted-foreground" role="status">{findings.length === 0 ? "No issues found" : `${findings.length} ${findings.length === 1 ? "finding" : "findings"}`}</p>
+				<h3 className="text-lg font-semibold text-foreground mb-1">Review</h3>
+				<p className="text-sm text-muted-foreground" role="status">{findings.length === 0 ? "No findings" : `${findings.length} ${findings.length === 1 ? "finding" : "findings"}`}</p>
 			</div>
-			<Button variant="ghost" size="icon" className="size-8" onClick={onClose} aria-label="Close token health">
+			<Button variant="ghost" size="icon" className="size-8" onClick={onClose} aria-label="Close review">
 				<X className="size-4" />
 			</Button>
 		</div>
@@ -33,7 +33,7 @@ export const TokenHealth = ({ findings, onSelectNode, onApplyFix, onClose }: Tok
 		{findings.length === 0 ? (
 			<div className="flex flex-1 items-center justify-center p-6 text-center">
 				<div>
-					<p className="text-sm font-medium text-foreground">Token structure looks healthy</p>
+					<p className="text-sm font-medium text-foreground">The review is clean</p>
 					<p className="mt-1 text-xs text-muted-foreground">No invalid values, dangling theme values, unused tokens, values on branch segments, or color roles bound to literals.</p>
 				</div>
 			</div>

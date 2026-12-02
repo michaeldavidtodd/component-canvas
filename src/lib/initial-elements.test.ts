@@ -20,7 +20,7 @@ describe("the starter document", () => {
 		return { ...starter, nodes, lookup: new Map(nodes.map((entry) => [entry.id, entry])) };
 	};
 
-	it("opens on the starter plan with Tailwind's palette beside it", () => {
+	it("opens with the sample structure and Tailwind's palette beside it", () => {
 		const { plan, palette } = createStarterDocument();
 		const document = createInitialDocument();
 		const [grid] = listColorPalettes(document.nodes, document.edges);
@@ -141,7 +141,7 @@ describe("isUnarrangedStarterDocument", () => {
 		expect(isUnarrangedStarterDocument(moved)).toBe(false);
 	});
 
-	it("is false for a document that isn't the starter plan", () => {
+	it("is false for a document that isn't the sample structure", () => {
 		const document = createInitialDocument();
 		const extra = { ...document.nodes.find((node) => node.id === "1")!, id: "extra" };
 

@@ -51,8 +51,8 @@ export const useProjectPersistence = () => {
     } catch (error) {
       console.error('❌ LoadProjects: Error loading projects:', error);
       toast({
-        title: "Error",
-        description: "Failed to load projects",
+        title: "Couldn't load projects",
+        description: "Try again, or check your connection.",
         variant: "destructive"
       });
     } finally {
@@ -99,8 +99,8 @@ export const useProjectPersistence = () => {
       if (requestId !== versionsRequestRef.current) return;
       console.error('❌ Error loading versions:', error);
       toast({
-        title: "Error",
-        description: "Failed to load project versions",
+        title: "Couldn't load versions",
+        description: "Try again, or check your connection.",
         variant: "destructive"
       });
     } finally {
@@ -136,16 +136,16 @@ export const useProjectPersistence = () => {
       setCurrentProjectState(newProject);
       
       toast({
-        title: "Success",
-        description: "Project created successfully"
+        title: "Project created",
+        description: "It opens with a sample structure you can edit or clear."
       });
 
       return newProject;
     } catch (error) {
       console.error('Error creating project:', error);
       toast({
-        title: "Error",
-        description: "Failed to create project",
+        title: "Couldn't create the project",
+        description: "Try again, or check your connection.",
         variant: "destructive"
       });
       return null;
@@ -198,8 +198,8 @@ export const useProjectPersistence = () => {
     } catch (error) {
       console.error('Error selecting project:', error);
       toast({
-        title: "Error",
-        description: "Failed to open project",
+        title: "Couldn't open the project",
+        description: "Try again.",
         variant: "destructive"
       });
       return null;
@@ -231,16 +231,15 @@ export const useProjectPersistence = () => {
       }
       
       toast({
-        title: "Success",
-        description: "Project updated successfully"
+        title: "Project updated"
       });
 
       return updatedProject;
     } catch (error) {
       console.error('Error updating project:', error);
       toast({
-        title: "Error",
-        description: "Failed to update project",
+        title: "Couldn't save the project",
+        description: "Try again.",
         variant: "destructive"
       });
       return null;
@@ -304,8 +303,8 @@ export const useProjectPersistence = () => {
       // Only show toasts for manual saves, not during initialization or auto-saves
       if (!isAutoSave && versionName !== 'Initial version') {
         toast({
-          title: "Success",
-          description: "Version saved successfully"
+          title: "Version saved",
+          description: "You'll find it in History."
         });
       }
 
@@ -314,8 +313,8 @@ export const useProjectPersistence = () => {
       console.error('❌ Error saving version:', error);
       if (!isAutoSave) {
         toast({
-          title: "Error",
-          description: "Failed to save version",
+          title: "Couldn't save the version",
+          description: "Try again.",
           variant: "destructive"
         });
       }
@@ -370,7 +369,7 @@ export const useProjectPersistence = () => {
         console.error('Error loading version:', error);
         toast({
           title: "Couldn't load version",
-          description: "Please try again.",
+          description: "Try again.",
           variant: "destructive"
         });
         return null;
@@ -407,7 +406,7 @@ export const useProjectPersistence = () => {
           });
           toast({
             title: "Couldn't delete version",
-            description: "The version is still here. Please try again.",
+            description: "The version is still here. Try again.",
             variant: "destructive"
           });
         }
@@ -415,7 +414,7 @@ export const useProjectPersistence = () => {
 
       const { dismiss } = toast({
         title: "Version deleted",
-        description: `"${formatVersionName(version)}" will be removed.`,
+        description: `Undo restores "${formatVersionName(version)}".`,
         action: (
           <ToastAction
             altText="Undo delete"
@@ -458,7 +457,7 @@ export const useProjectPersistence = () => {
           await selectProject(remaining[0]);
         } else {
           // Keep the app usable when the last project is deleted. The replacement
-          // is a new file, so it opens on the starter plan like any other.
+          // is a new project, so it opens on the sample structure like any other.
           const replacement = await createProject('Untitled Project');
           if (replacement) {
             const starter = createInitialDocument();
@@ -469,8 +468,8 @@ export const useProjectPersistence = () => {
 
       if (!options?.silent) {
         toast({
-          title: "Success",
-          description: "Project deleted successfully"
+          title: "Project deleted",
+          description: "It cannot be undone."
         });
       }
 
@@ -478,8 +477,8 @@ export const useProjectPersistence = () => {
     } catch (error) {
       console.error('Error deleting project:', error);
       toast({
-        title: "Error",
-        description: "Failed to delete project",
+        title: "Couldn't delete the project",
+        description: "Try again.",
         variant: "destructive"
       });
       return false;
@@ -563,16 +562,16 @@ export const useProjectPersistence = () => {
       await selectProject(newProject);
 
       toast({
-        title: "Success",
-        description: "Project duplicated successfully"
+        title: "Project duplicated",
+        description: "The copy opens, marked (copy)."
       });
 
       return newProject;
     } catch (error) {
       console.error('Error duplicating project:', error);
       toast({
-        title: "Error",
-        description: "Failed to duplicate project",
+        title: "Couldn't duplicate the project",
+        description: "Try again, or check your connection.",
         variant: "destructive"
       });
       return null;
@@ -608,8 +607,8 @@ export const useProjectPersistence = () => {
     } catch (error) {
       console.error('Error toggling project public status:', error);
       toast({
-        title: "Error",
-        description: "Failed to update sharing settings",
+        title: "Couldn't update sharing",
+        description: "Try again, or check your connection.",
         variant: "destructive"
       });
       throw error;

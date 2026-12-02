@@ -1,0 +1,405 @@
+/* The documentation page, scoped under .lp-docs. Same dark ground, type, and
+   document rhythm as the privacy policy (see privacy.css): the surface's color
+   tokens live once, in src/theme/marketingSurface.css, and the node colors in
+   src/theme/componentColors.css — the root's `dark` class pins the palette's
+   dark values. Adds a sticky section index, key chips, a shortcut table, and
+   the node-type legend. */
+
+.lp-docs {
+	position: relative;
+	background: var(--lp-bg);
+	color: var(--lp-ink);
+	font-family: Inter, system-ui, sans-serif;
+	-webkit-font-smoothing: antialiased;
+	overflow-x: clip;
+	scrollbar-color: var(--lp-chip-line) var(--lp-bg);
+}
+
+.lp-docs ::selection {
+	background: var(--lp-cyan);
+	color: var(--lp-bg);
+}
+
+.lp-docs :focus-visible {
+	outline: 2px solid var(--lp-cyan);
+	outline-offset: 3px;
+	border-radius: 4px;
+}
+
+.lp-docs a {
+	color: var(--lp-cyan);
+	text-decoration: none;
+}
+
+.lp-docs a:hover {
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+
+/* Top bar: brand on the left, back link on the right (as on the roadmap). */
+.lp-docs-top {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 16px;
+	padding: calc(22px + env(safe-area-inset-top, 0px)) 40px 22px;
+	border-bottom: 1px solid var(--lp-line);
+}
+
+.lp-docs-top .lp-mono {
+	color: var(--lp-faint);
+}
+
+.lp-docs-top a {
+	color: var(--lp-dim);
+}
+
+.lp-docs-top a:hover {
+	color: var(--lp-ink);
+}
+
+/* Shell: a sticky section index beside the document column. The TOC entries
+   are buttons, not #href links — HashRouter owns the URL hash, so an anchor
+   would navigate instead of scroll. */
+.lp-docs-shell {
+	display: grid;
+	grid-template-columns: 208px minmax(0, 720px);
+	gap: 56px;
+	justify-content: center;
+	align-items: start;
+	max-width: 1120px;
+	margin: 0 auto;
+	padding: 64px 24px 96px;
+}
+
+.lp-docs-toc {
+	position: sticky;
+	top: 28px;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	border-left: 1px solid var(--lp-line);
+	padding-left: 16px;
+}
+
+.lp-docs-toc-kicker {
+	color: var(--lp-faint);
+	font-family: "DM Mono", ui-monospace, monospace;
+	font-size: 11px;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+}
+
+.lp-docs-toc button {
+	position: relative;
+	background: none;
+	border: 0;
+	padding: 0;
+	text-align: left;
+	cursor: pointer;
+	color: var(--lp-faint);
+	font-family: "DM Mono", ui-monospace, monospace;
+	font-size: 12.5px;
+	line-height: 1.45;
+	transition: color 0.15s ease;
+}
+
+.lp-docs-toc button:hover {
+	color: var(--lp-ink);
+}
+
+/* The section in view: full-ink entry plus a cyan tick sitting on the index
+   rail (the nav's 1px border, 17px left of each button). */
+.lp-docs-toc button[aria-current] {
+	color: var(--lp-ink);
+}
+
+.lp-docs-toc button[aria-current]::before {
+	content: "";
+	position: absolute;
+	left: -17px;
+	top: 0;
+	bottom: 0;
+	width: 3px;
+	border-radius: 2px;
+	background: var(--lp-cyan);
+}
+
+.lp-docs-doc {
+	min-width: 0;
+}
+
+.lp-docs-kicker {
+	display: block;
+	margin-bottom: 18px;
+	color: var(--lp-faint);
+	font-family: "DM Mono", ui-monospace, monospace;
+	font-size: 12px;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+}
+
+.lp-docs-title {
+	font-family: Boldonse, Inter, system-ui, sans-serif;
+	font-weight: 400;
+	font-size: clamp(38px, 6vw, 56px);
+	line-height: 1.05;
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+	margin: 0;
+}
+
+.lp-docs-lede {
+	margin: 34px 0 0;
+	max-width: 62ch;
+	font-size: 19px;
+	line-height: 1.6;
+	color: var(--lp-dim);
+	text-wrap: balance;
+}
+
+.lp-docs-lede strong {
+	color: var(--lp-ink);
+	font-weight: 600;
+}
+
+.lp-docs-section {
+	margin-top: 54px;
+	padding-top: 30px;
+	border-top: 1px solid var(--lp-line);
+	scroll-margin-top: 24px;
+}
+
+.lp-docs-section:first-of-type {
+	margin-top: 40px;
+	border-top: none;
+	padding-top: 0;
+}
+
+.lp-docs-h2 {
+	font-family: Unbounded, Inter, system-ui, sans-serif;
+	font-weight: 600;
+	font-size: clamp(19px, 2.6vw, 23px);
+	line-height: 1.3;
+	letter-spacing: -0.01em;
+	color: var(--lp-ink);
+	margin: 0;
+	text-wrap: balance;
+}
+
+.lp-docs-h3 {
+	font-family: Unbounded, Inter, system-ui, sans-serif;
+	font-weight: 500;
+	font-size: 15px;
+	line-height: 1.4;
+	color: var(--lp-ink);
+	margin: 26px 0 10px;
+}
+
+.lp-docs-p {
+	margin: 16px 0 0;
+	font-size: 16.5px;
+	line-height: 1.72;
+	color: var(--lp-dim);
+	max-width: 64ch;
+}
+
+.lp-docs-p:first-of-type {
+	margin-top: 14px;
+}
+
+.lp-docs-p strong,
+.lp-docs-list strong {
+	color: var(--lp-ink);
+	font-weight: 600;
+}
+
+.lp-docs-p code,
+.lp-docs-list code {
+	font-family: "DM Mono", ui-monospace, monospace;
+	font-size: 0.92em;
+	color: var(--lp-ink);
+	background: var(--lp-chip);
+	border: 1px solid var(--lp-chip-line);
+	border-radius: 5px;
+	padding: 1px 5px;
+}
+
+.lp-docs-list {
+	margin: 18px 0 0;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	max-width: 64ch;
+}
+
+.lp-docs-list li {
+	position: relative;
+	padding-left: 22px;
+	font-size: 16.5px;
+	line-height: 1.66;
+	color: var(--lp-dim);
+}
+
+.lp-docs-list li::before {
+	content: "";
+	position: absolute;
+	left: 2px;
+	top: 0.72em;
+	width: 7px;
+	height: 7px;
+	border-radius: 2px;
+	background: hsl(var(--component-variant));
+}
+
+.lp-docs-note {
+	margin: 18px 0 0;
+	padding: 16px 18px;
+	border: 1px solid var(--lp-chip-line);
+	border-left: 3px solid hsl(var(--component-token));
+	border-radius: 10px;
+	background: var(--lp-chip);
+	font-size: 15px;
+	line-height: 1.6;
+	color: var(--lp-dim);
+	max-width: 64ch;
+}
+
+.lp-docs-note strong {
+	color: var(--lp-ink);
+	font-weight: 600;
+}
+
+/* Key chips, matching the in-app shortcut list. */
+.lp-docs-kbd {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 26px;
+	height: 26px;
+	padding: 0 7px;
+	border: 1px solid var(--lp-chip-line);
+	border-bottom-width: 2px;
+	border-radius: 6px;
+	background: var(--lp-chip);
+	color: var(--lp-ink);
+	font-family: "DM Mono", ui-monospace, monospace;
+	font-size: 12px;
+	line-height: 1;
+}
+
+/* In-prose section reference: a button so HashRouter never reads it as a route. */
+.lp-docs-ref {
+	background: none;
+	border: 0;
+	padding: 0;
+	cursor: pointer;
+	font: inherit;
+	color: var(--lp-cyan);
+}
+
+.lp-docs-ref:hover {
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+
+.lp-docs-table {
+	width: 100%;
+	margin-top: 22px;
+	border-collapse: collapse;
+}
+
+.lp-docs-table td {
+	padding: 12px 0;
+	border-top: 1px solid var(--lp-line);
+	vertical-align: middle;
+	font-size: 16px;
+	line-height: 1.5;
+	color: var(--lp-dim);
+}
+
+.lp-docs-table tr:first-child td {
+	border-top: none;
+}
+
+.lp-docs-table td:last-child {
+	text-align: right;
+	white-space: nowrap;
+}
+
+.lp-docs-keys {
+	display: inline-flex;
+	gap: 5px;
+}
+
+.lp-docs-td-note {
+	display: block;
+	font-size: 13.5px;
+	color: var(--lp-faint);
+}
+
+/* Node-type legend. The swatch colours are the app's semantic per-type
+   colours and carry meaning — never decorative accents. */
+.lp-docs-legend {
+	margin: 18px 0 0;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	flex-direction: column;
+	gap: 12px 24px;
+}
+
+.lp-docs-legend li {
+	display: inline-flex;
+	align-items: center;
+	gap: 9px;
+	font-size: 15.5px;
+	line-height: 1.4;
+	color: var(--lp-dim);
+}
+
+.lp-docs-dot {
+	width: 11px;
+	height: 11px;
+	border-radius: 3px;
+	flex: none;
+}
+
+/* Phone layout: the index unstacks into a wrapping row above the document. */
+@media (max-width: 1000px) {
+	.lp-docs-top {
+		padding: calc(18px + env(safe-area-inset-top, 0px)) 22px 18px;
+	}
+	.lp-docs-shell {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 26px;
+		padding: 44px 22px 64px;
+	}
+	.lp-docs-toc {
+		position: static;
+		flex-direction: row;
+		flex-wrap: wrap;
+		gap: 10px 18px;
+		border-left: none;
+		border-bottom: 1px solid var(--lp-line);
+		padding: 0 0 18px;
+	}
+	.lp-docs-toc button[aria-current]::before {
+		left: 0;
+		right: 0;
+		top: auto;
+		bottom: -18px;
+		width: auto;
+		height: 2px;
+	}
+	.lp-docs-toc-kicker {
+		flex-basis: 100%;
+	}
+	.lp-docs-p,
+	.lp-docs-list li,
+	.lp-docs-note {
+		font-size: 16px;
+	}
+}

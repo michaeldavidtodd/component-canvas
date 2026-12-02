@@ -77,7 +77,7 @@ export default function Roadmap() {
 
 	useEffect(() => {
 		const prevTitle = document.title;
-		document.title = 'Roadmap — Component Canvas';
+		document.title = 'Component Canvas: Roadmap';
 		return () => { document.title = prevTitle; };
 	}, []);
 
@@ -93,9 +93,9 @@ export default function Roadmap() {
 	}, []);
 
 	return (
-		<div className="lp lp-roadmap">
+		<div className="lp lp-roadmap dark">
 			<header className="lp-roadmap-top">
-				<Link className="lp-brand" to="/" aria-label="Component Canvas — home">
+				<Link className="lp-brand" to="/" aria-label="Component Canvas home">
 					<span className="lp-mark" aria-hidden="true"><i /><i /><i /><i /></span>
 					<span className="lp-mono" style={{ color: 'var(--lp-ink)' }}>Component Canvas</span>
 				</Link>
@@ -152,12 +152,12 @@ export default function Roadmap() {
 				<section className="lp-roadmap-cta" aria-label="Start with the map">
 					<h2 className="lp-h2">The map is here today.</h2>
 					<p className="lp-sub">
-						The canvas, the structured map, the palette, and read-only links are live now. Start with
+						The canvas, the Structured Map, the palette, and read-only links are live now. Start with
 						the system you have.
 					</p>
 					<div className="lp-form">
 						{signedIn
-							? <Link className="lp-btn lp-btn-fill" to="/app">Open app</Link>
+							? <Link className="lp-btn lp-btn-fill" to="/app">Start planning</Link>
 							: <Link className="lp-btn lp-btn-fill" to="/auth?mode=signup">Start free</Link>}
 					</div>
 				</section>

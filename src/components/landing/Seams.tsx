@@ -18,7 +18,7 @@ export function Seams() {
         <h2 className="unt-h2 lp-page-title" {...reveal(1)}>Systems don’t fail in the components. They fail in the <em>seams</em>.</h2>
         <p className="unt-lede" {...reveal(2)}>
           The variant nobody documented. The alias that points nowhere. The hierarchy three teams remember three ways.{' '}
-          <strong>Component Canvas makes the seams visible</strong> while changing them is still cheap — before a wrong
+          <strong>Component Canvas makes the seams visible</strong> while changing them is still cheap, before a wrong
           structure gets built, adopted, and defended.
         </p>
         <div className="unt-seams-list">

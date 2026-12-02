@@ -181,8 +181,8 @@ export function ThemeProvider({
         if (error) {
           console.error("Error saving theme preference:", error)
           toast({
-            title: "Error",
-            description: "Failed to save theme preference",
+            title: "Couldn't save your theme",
+            description: "It applies for this visit, not next time.",
             variant: "destructive",
           })
         }

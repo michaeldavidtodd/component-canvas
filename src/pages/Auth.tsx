@@ -119,7 +119,7 @@ const Auth = () => {
         <Card className="w-full max-w-md">
           <CardHeader>
             <CardTitle>Confirming your email</CardTitle>
-            <CardDescription>Checking that link — this takes a moment.</CardDescription>
+            <CardDescription>Checking that link. This takes a moment.</CardDescription>
           </CardHeader>
         </Card>
       </main>

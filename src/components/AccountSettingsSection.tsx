@@ -106,7 +106,7 @@ export const AccountSettingsSection = ({ account, onUpdateName, onUpdateEmail, o
 					</form>
 				</AccountRow>
 
-				<AccountRow title="Email" description="Where confirmation links and sign-in codes go. A new address takes over once you open the link we send it." result={emailForm.result}>
+				<AccountRow title="Email" description="Where confirmation links and sign-in codes go. A new address takes over once you open the confirmation link." result={emailForm.result}>
 					<form noValidate onSubmit={(event) => submit(event, emailForm.run)} className="flex items-start gap-2">
 						<Label htmlFor="account-email" className="sr-only">
 							Email

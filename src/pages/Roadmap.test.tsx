@@ -68,7 +68,7 @@ describe("Roadmap", () => {
 });
 
 describe("SiteFooter", () => {
-	it("carries the roadmap alongside the privacy policy", () => {
+	it("carries the roadmap and docs alongside the privacy policy", () => {
 		const html = renderToStaticMarkup(
 			<MemoryRouter>
 				<SiteFooter signedIn={false} />
@@ -76,6 +76,7 @@ describe("SiteFooter", () => {
 		);
 
 		expect(html).toContain('href="/roadmap"');
+		expect(html).toContain('href="/docs"');
 		expect(html).toContain('href="/privacy"');
 	});
 });

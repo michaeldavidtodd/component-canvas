@@ -134,7 +134,7 @@ describe("OnboardingPanel", () => {
 	it("keys the five node types with their own labels", () => {
 		const html = renderPanel(desktop, 0);
 
-		for (const label of ["Main Component", "Variant", "Sub Component", "Design Token", "Instance"]) {
+		for (const label of ["Main component", "Variant", "Sub component", "Design token", "Instance"]) {
 			expect(html).toContain(label);
 		}
 	});

@@ -3,7 +3,7 @@ import type { Rect } from "@xyflow/react";
 
 import { getHeroViewport, PORTRAIT_MARGIN, WIDE_AREA_MIN_WIDTH } from "@/lib/heroFit";
 
-/** The starter plan the hero renders, at the size the layout arranges it to. */
+/** The sample structure the hero renders, at the size the layout arranges it to. */
 const PLAN: Rect = { x: 50, y: 50, width: 848, height: 676 };
 
 /** Where the plan lands in the canvas, as the gaps it leaves on each side. */

@@ -119,7 +119,7 @@ const AutoLayoutHandler = ({ autoSmartLayout, onLayout, skipNextRef }: { autoSma
 			const currentNodes = reactFlowInstance.getNodes();
 			const currentCount = currentNodes.length;
 
-			// A node added from the structured map may have been placed below the
+			// A node added from the Structured Map may have been placed below the
 			// tree on purpose. Skip the next auto-layout so that choice sticks.
 			if (skipNextRef?.current) {
 				skipNextRef.current = false;
@@ -290,7 +290,7 @@ export const ComponentLibraryPlanner = ({
 	);
 	const [selectedNode, setSelectedNode] = useState<Node<ComponentNodeData> | null>(null);
 	// The specific grid occurrence that was clicked. A node can appear in several
-	// places in the structured map, so this disambiguates which parent to show.
+	// places in the Structured Map, so this disambiguates which parent to show.
 	const [selectedOccurrenceId, setSelectedOccurrenceId] = useState<string | null>(null);
 	// A node being configured in the properties panel before it's added to the
 	// project. It isn't in `nodes` yet, so the panel edits this copy.
@@ -331,15 +331,15 @@ export const ComponentLibraryPlanner = ({
 	// Hides the properties panel, floating UI, and dock so the canvas can be
 	// viewed unobstructed. Cmd+\ toggles it back.
 	const [isUIHidden, setIsUIHidden] = useState(false);
-	// The canvas is the free-form editor; the structured map is a table-like read
+	// The canvas is the free-form editor; the Structured Map is a table-like read
 	// of the same nodes and edges.
 	const [viewMode, setViewMode] = useState<ViewMode>("canvas");
 	// Color themes are a view preference. The plan stores a value per theme, and this
-	// decides which one the canvas and the structured map resolve colors in.
+	// decides which one the canvas and the Structured Map resolve colors in.
 	const [colorThemeId, setColorThemeId] = useState(DEFAULT_COLOR_THEME_ID);
 	const colorThemes = useMemo(() => listColorThemes((nodes as Node<ComponentNodeData>[]).map((node) => node.data)), [nodes]);
 	// A palette is hundreds of swatches, so the canvas leaves it out unless asked.
-	// The palette view reads the whole document; the structured map keeps palette
+	// The palette view reads the whole document; the Structured Map keeps palette
 	// nodes for color resolution but does not lay them out.
 	const [showPaletteNodes, setShowPaletteNodes] = useState(false);
 	const paletteNodeIds = useMemo(() => new Set((nodes as Node<ComponentNodeData>[]).filter((node) => isPaletteNode(node.data)).map((node) => node.id)), [nodes]);
@@ -348,7 +348,7 @@ export const ComponentLibraryPlanner = ({
 	const canvasDocument = useMemo(() => (showPaletteNodes ? { nodes: nodes as Node<ComponentNodeData>[], edges } : hidePaletteNodes(nodes as Node<ComponentNodeData>[], edges)), [nodes, edges, showPaletteNodes]);
 	const canvasNodes = canvasDocument.nodes;
 	const canvasEdges = canvasDocument.edges;
-	// Which node types are shown in the structured map. Kept here so the filter
+	// Which node types are shown in the Structured Map. Kept here so the filter
 	// survives switching between the canvas and the map.
 	const [visibleTypes, setVisibleTypes] = useState<Set<ComponentType>>(() => new Set(COMPONENT_TYPES.map((meta) => meta.type)));
 	// Tracks an in-progress canvas connection so ineligible targets can explain
@@ -435,7 +435,7 @@ export const ComponentLibraryPlanner = ({
 			if (next?.selected) {
 				return next.data === current.data ? current : (next as Node<ComponentNodeData>);
 			}
-			// The structured map and the palette view track their selection separately
+			// The Structured Map and the palette view track their selection separately
 			// from the node's `selected` flag, so editing a property there shouldn't
 			// clear the panel. Keep the live node as long as it still exists.
 			if (viewModeRef.current !== "canvas" && next) {
@@ -611,7 +611,7 @@ export const ComponentLibraryPlanner = ({
 		setNodes((current) => current.map((node) => (node.id === nodeId ? { ...node, selected: true } : node.selected ? { ...node, selected: false } : node)));
 		setSelectedNode(target as Node<ComponentNodeData>);
 		setSelectedOccurrenceId(null);
-		// The structured map scrolls to the row on its own; the canvas needs an
+		// The Structured Map scrolls to the row on its own; the canvas needs an
 		// explicit pan so a finding never selects a node that's off-screen.
 		if (viewModeRef.current !== "canvas") return;
 		const instance = reactFlowRef.current;
@@ -624,7 +624,7 @@ export const ComponentLibraryPlanner = ({
 
 	const handleRevealComplete = useCallback(() => setRevealNodeId(null), []);
 
-	// Start a draft from the structured map's Add menu. The properties panel
+	// Start a draft from the Structured Map's Add menu. The properties panel
 	// edits the draft; nothing is added to the project until it's saved.
 	const handleStartDraft = useCallback((type: ComponentType) => {
 		const node: Node<ComponentNodeData> = {
@@ -1491,7 +1491,7 @@ export const ComponentLibraryPlanner = ({
 				<SkipLink targetId="main">Skip to canvas</SkipLink>
 				{!isSharedView && <ProjectBrowser open={showProjectBrowser} onOpenChange={setShowProjectBrowser} />}
 
-				{/* Global header shared by the canvas, the structured map, and version preview */}
+				{/* Global header shared by the canvas, the Structured Map, and version preview */}
 				{!isUIHidden && (
 					<WorkspaceHeader
 						viewMode={viewMode}
@@ -1623,7 +1623,7 @@ export const ComponentLibraryPlanner = ({
 									<div className="pointer-events-none absolute bottom-24 left-1/2 z-10 -translate-x-1/2">
 										<p className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background/90 px-3 py-1 text-xs text-muted-foreground shadow-xs backdrop-blur">
 											<Laptop className="size-3.5" aria-hidden="true" />
-											Viewing only — editing is available on desktop
+											Viewing only; editing is available on desktop
 										</p>
 									</div>
 								)}
@@ -1771,7 +1771,7 @@ export const ComponentLibraryPlanner = ({
 				/>
 			)}
 
-			{/* Canvas placement for a node created from the structured map */}
+			{/* Canvas placement for a node created from the Structured Map */}
 			<Dialog
 				open={!!pendingPlacement}
 				onOpenChange={(open) => {

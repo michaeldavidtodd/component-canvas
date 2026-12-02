@@ -1,0 +1,57 @@
+/* The node-type palette: the colors that identify what a node is.
+ *
+ * The single definition of the six component-type fills and their ink half.
+ * Both surfaces consume these --component-* custom properties; neither copies
+ * their values:
+ *
+ *   - The app themes them: `:root` carries the light values, `.dark` (a class
+ *     on <html>, see theme-provider.tsx) the dark ones, and the Tailwind
+ *     utilities in index.css stay pointed at the live variables.
+ *   - The marketing surface (see src/components/landing/) sits on a ground
+ *     that never changes theme, so its committed-dark roots carry the `.dark`
+ *     class (see Landing.tsx's `.unt dark`) and read the dark values the same
+ *     way — never a re-pinned hex.
+ *
+ * Fills and handles use the lighter value; `*-ink` variants keep the hue while
+ * passing contrast as text. Ink mirrors the fill in dark mode except for
+ * variant, whose label uses the lighter half of its swatch so it holds on the
+ * dark workspace.
+ *
+ * src/theme/componentColors.test.ts guards the set against the type list in
+ * src/lib/componentTypes.ts, and against marketing sheets re-declaring colors
+ * of their own. */
+
+:root {
+	--component-main: 256 100% 65%;
+	--component-variant: 212 100% 65%;
+	--component-sub: 151 100% 45%;
+	--component-token: 46 100% 50%;
+	--component-instance: 344 100% 62%;
+	--component-group: 0 0% 29%;
+
+	/* Ink variants for text on light surfaces: the darker half of each type's
+	   swatch, so labels and icons keep the hue while passing WCAG 1.4.3
+	   (>= 4.5:1 on white). Fills and handles keep the lighter values above. */
+	--component-main-ink: 260 100% 44%;
+	--component-variant-ink: 216 100% 50%;
+	--component-sub-ink: 150 100% 33%;
+	--component-token-ink: 38 100% 40%;
+	--component-instance-ink: 344 100% 45%;
+	--component-group-ink: 0 0% 17%;
+}
+
+.dark {
+	--component-main: 258 90% 66%;
+	--component-variant: 216 100% 60%;
+	--component-sub: 151 100% 45%;
+	--component-token: 46 100% 50%;
+	--component-instance: 344 100% 62%;
+	--component-group: 0 0% 54%;
+
+	--component-main-ink: 258 90% 76%;
+	--component-variant-ink: 212 100% 65%;
+	--component-sub-ink: 151 100% 45%;
+	--component-token-ink: 46 100% 50%;
+	--component-instance-ink: 344 100% 62%;
+	--component-group-ink: 0 0% 84%;
+}

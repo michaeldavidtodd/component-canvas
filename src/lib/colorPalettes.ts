@@ -55,7 +55,7 @@ export const isPaletteNode = (data: ComponentNodeData): boolean => isPaletteSwat
 
 /**
  * A canvas view of the document: palette nodes hidden, and the edges that would
- * point at them dropped. The palette view and the structured map read the full
+ * point at them dropped. The palette view and the Structured Map read the full
  * document; the canvas (and a version preview) leaves the grid out unless asked.
  */
 export const hidePaletteNodes = (nodes: Node<ComponentNodeData>[], edges: Edge[]): PaletteMutation => {

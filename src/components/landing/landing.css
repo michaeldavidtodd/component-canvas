@@ -1,26 +1,13 @@
-/* The marketing surface's shared chrome, scoped under .lp: its tokens, type,
-   buttons, the site footer, and the canvas the homepage hero mounts. The legal
-   and roadmap pages set the .lp root; the homepage carries .unt instead and has
-   its own sheet (home.css) on the same ground, which is why the pieces the
-   homepage also uses (the hero canvas, the page-title treatment) are scoped to
-   themselves rather than to .lp. */
+/* The marketing surface's shared chrome, scoped under .lp: its type,
+   buttons, the site footer, and the canvas the homepage hero mounts. The
+   surface's color tokens live once, in src/theme/marketingSurface.css. The
+   legal and roadmap pages set the .lp root; the homepage carries .unt instead
+   and has its own sheet (home.css) on the same ground, which is why the
+   pieces the homepage also uses (the hero canvas, the page-title treatment)
+   are scoped to themselves rather than to .lp. */
 @import "tailwindcss";
 
 .lp {
-	--lp-bg: #05070f;
-	--lp-ink: #edf1f8;
-	--lp-dim: #9aa4b8;
-	--lp-faint: #7c86a0;
-	--lp-line: #1d2540;
-	--lp-chip: #0d1326;
-	--lp-chip-line: #26304e;
-	--lp-cyan: #66ffff;
-	--lp-main: #8d5cff;
-	--lp-variant: #29c2ff;
-	--lp-sub: #00e67a;
-	--lp-token: #f5b800;
-	--lp-instance: #ff955c;
-
 	position: relative;
 	background: var(--lp-bg);
 	color: var(--lp-ink);
@@ -28,7 +15,7 @@
 	-webkit-font-smoothing: antialiased;
 	-webkit-tap-highlight-color: transparent;
 	overflow-x: clip;
-	scrollbar-color: #26304e #05070f;
+	scrollbar-color: var(--lp-chip-line) var(--lp-bg);
 }
 
 /* The easings the canvas assembles with. An undefined custom property would
@@ -43,7 +30,7 @@
 
 .lp ::selection {
 	background: var(--lp-cyan);
-	color: #05070f;
+	color: var(--lp-bg);
 }
 
 .lp :focus-visible {
@@ -80,17 +67,20 @@
 	border-radius: 2px;
 }
 
+/* The brand mark carries the node colors, so its squares are the palette
+   itself (see src/theme/componentColors.css); the marketing roots carry the
+   `dark` class, which pins the committed-dark values for them. */
 .lp-mark i:nth-child(1) {
-	background: var(--lp-main);
+	background: hsl(var(--component-main));
 }
 .lp-mark i:nth-child(2) {
-	background: var(--lp-variant);
+	background: hsl(var(--component-variant));
 }
 .lp-mark i:nth-child(3) {
-	background: var(--lp-token);
+	background: hsl(var(--component-token));
 }
 .lp-mark i:nth-child(4) {
-	background: var(--lp-sub);
+	background: hsl(var(--component-sub));
 }
 
 /* ---------- buttons ---------- */
@@ -126,7 +116,7 @@
 
 .lp-btn-fill {
 	background: var(--lp-cyan);
-	color: #05070f !important;
+	color: var(--lp-bg) !important;
 }
 
 .lp-btn-fill:hover {

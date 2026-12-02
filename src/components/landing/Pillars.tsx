@@ -23,7 +23,7 @@ function RampMini() {
   );
 }
 
-/* The alias tree, in the starter plan's own nodes: brand → primary, then the
+/* The alias tree, in the sample structure's own nodes: brand → primary, then the
    two segments primary fills. Each card is the token card the canvas draws, so
    the structure reads the way it does in the app — and ends in two children,
    which is the point of the pillar. */
@@ -42,7 +42,7 @@ function TokenTree() {
   );
 }
 
-/* The starter plan's variant, drawn as the canvas draws it: two colour roles,
+/* The sample structure's variant, drawn as the canvas draws it: two colour roles,
    each bound to its alias and to the swatch it resolves to in both themes. The
    swatches are the same indigo shades the ramp pillar lays out. */
 const VARIANT_ROWS: readonly MiniRow[] = [
@@ -56,7 +56,7 @@ function VariantCard() {
 
 const PILLARS = [
   { n: '01', title: 'Plan color ramps', body: 'Lay out every hue and shade as a grid of swatches, then alias the few you actually use. Change a swatch once and everything it feeds follows.', art: <RampMini /> },
-  { n: '02', title: 'Plan token structures', body: 'Build semantic chains — brand → primary → foreground — and see the whole alias tree, including the branch that goes nowhere, before it ships.', art: <TokenTree /> },
+  { n: '02', title: 'Plan token structures', body: 'Build semantic chains (brand → primary → foreground) and see the whole alias tree, including the branch that goes nowhere, before it ships.', art: <TokenTree /> },
   { n: '03', title: 'Map tokens to components', body: 'Bind each variant’s color roles to the tokens that define them. The map shows exactly which component lights up when a token changes.', art: <VariantCard /> },
 ];
 
@@ -65,7 +65,7 @@ export function Pillars() {
     <RevealSection className="unt-section unt-plan" label="What you can plan">
       <div className="unt-wrap">
         <span className="unt-kicker unt-mono" {...reveal(0)}>What you can plan</span>
-        <h2 className="unt-h2 lp-page-title" {...reveal(1)}>Ramps, tokens, and the components they resolve into — <em>one connected map</em>.</h2>
+        <h2 className="unt-h2 lp-page-title" {...reveal(1)}>Ramps, tokens, and the components they resolve into: <em>one connected map</em>.</h2>
         <p className="unt-lede" {...reveal(2)}>
           Most teams can name their components. Few can draw the lines between a color, the token that names it, and the role it fills.
           Component Canvas makes those lines first-class.

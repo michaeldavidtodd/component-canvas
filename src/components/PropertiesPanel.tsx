@@ -53,10 +53,10 @@ interface PropertiesPanelProps {
 }
 
 const componentTypeOptions: { value: ComponentType; label: string }[] = [
-	{ value: "main-component", label: "Main Component" },
+	{ value: "main-component", label: "Main component" },
 	{ value: "variant", label: "Variant" },
-	{ value: "sub-component", label: "Sub Component" },
-	{ value: "token", label: "Design Token" },
+	{ value: "sub-component", label: "Sub component" },
+	{ value: "token", label: "Design token" },
 	{ value: "instance", label: "Instance" },
 	{ value: "group", label: "Group" },
 ];
@@ -101,7 +101,7 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 	// type of its own still counts as a color.
 	const tokenResolvedType = useMemo(() => (selectedNode && selectedNode.data.componentType === "token" ? resolveTokenColor(selectedNode.id, nodeLookup)?.tokenType : undefined), [selectedNode, nodeLookup]);
 
-	// The structured map is needed to order the picker and to choose which parent
+	// The Structured Map is needed to order the picker and to choose which parent
 	// to show when the picker is closed. Compute it when either is needed.
 	const layout = useMemo(() => {
 		if (draft) return null;
@@ -109,7 +109,7 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 		return buildTokenLayout(nodes, edges, visibleTypes);
 	}, [draft, parentOpen, currentParents.length, nodes, edges, visibleTypes]);
 
-	// Visual order of the structured map, used to break ties between items that
+	// Visual order of the Structured Map, used to break ties between items that
 	// share the same breadcrumb prefix.
 	const gridOrder = useMemo(() => {
 		if (!layout) return new Map<string, number>();
@@ -123,7 +123,7 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 
 	// When several parents are assigned, prefer the direct parent of the grid
 	// occurrence that was clicked. That is the parent the chip is actually
-	// displayed under in the structured map. Fall back to row proximity when the
+	// displayed under in the Structured Map. Fall back to row proximity when the
 	// selection didn't come from the map or the occurrence is no longer visible.
 	const displayParent = useMemo(() => {
 		if (!selectedNode || currentParents.length <= 1) return currentParents[0] ?? null;
@@ -680,7 +680,7 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 								<Field>
 									<Label className="text-sm font-medium text-muted-foreground">Alias</Label>
 									<div className="mt-1 truncate rounded-xl border border-border bg-muted/40 px-3 py-2 font-mono text-sm text-foreground">{tokenPath}</div>
-									<p className="text-xs text-muted-foreground">{tokenIsBranch ? "Values live on the leaves beneath this segment." : "The full name a variant role maps to."}</p>
+									<p className="text-xs text-muted-foreground">{tokenIsBranch ? "Values live on the nodes beneath this segment." : "The full name a variant role maps to."}</p>
 								</Field>
 
 								{/* One alias, one literal per theme, so the same name can follow the light

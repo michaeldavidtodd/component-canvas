@@ -1,0 +1,22 @@
+/* The marketing surface's own ground: the committed dark these pages sit on.
+ *
+ * The app themes <html> through index.css; the marketing pages never change
+ * theme, so their chrome — ground, ink, lines, chips, and the cyan accent —
+ * lives here once and is scoped to the marketing roots themselves, never to
+ * :root. Every marketing sheet (landing, roadmap, docs, privacy) and the
+ * homepage (which aliases these values to its own `--unt-*` naming) reads
+ * these; none re-pins the hexes. src/theme/componentColors.test.ts guards
+ * that contract. */
+.lp,
+.lp-docs,
+.lp-legal,
+.unt {
+	--lp-bg: #05070f;
+	--lp-ink: #edf1f8;
+	--lp-dim: #9aa4b8;
+	--lp-faint: #7c86a0;
+	--lp-line: #1d2540;
+	--lp-chip: #0d1326;
+	--lp-chip-line: #26304e;
+	--lp-cyan: #66ffff;
+}

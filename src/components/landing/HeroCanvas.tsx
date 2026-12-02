@@ -11,8 +11,8 @@ import { getAssemblyOrder, getRevealDelays, withRevealDelays } from '@/lib/revea
 import type { ComponentNodeData } from '@/types/component';
 
 /* The first viewport is the app's canvas rather than a drawing of it: the same
-   React Flow surface, the same node and edge components, and the same starter
-   document a new file opens with. Only the chrome is missing — no key, minimap,
+   React Flow surface, the same node and edge components, and the same sample
+   document a new project opens with. Only the chrome is missing — no key, minimap,
    controls, properties panel, or dock — because the copy takes that space and
    nothing here is editable.
 
@@ -91,7 +91,7 @@ export function HeroCanvas() {
 	// the change handler — the same controlled state the app's canvas keeps.
 	const [nodes, setNodes, onNodesChange] = useNodesState<Node<ComponentNodeData>>(STAGGERED.nodes);
 	// The plan is arranged at the spacing of the real cards, exactly as the app
-	// arranges a new file, and only then framed. The hero stays out of sight until
+	        // arranges a new project, and only then framed. The hero stays out of sight until
 	// both have happened, so it never shows the plan move into its arrangement.
 	const [arranged, setArranged] = useState(false);
 

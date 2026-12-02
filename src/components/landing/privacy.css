@@ -1,34 +1,20 @@
 /* Privacy policy document surface, scoped under .lp-legal. Shares the marketing
-   surface's dark ground and tokens (see landing.css); adds a readable document
-   layout for the long-form policy. */
+   surface's dark ground and tokens (see src/theme/marketingSurface.css); adds a
+   readable document layout for the long-form policy. */
 
 .lp-legal {
-        --lp-bg: #05070f;
-        --lp-ink: #edf1f8;
-        --lp-dim: #9aa4b8;
-        --lp-faint: #7c86a0;
-        --lp-line: #1d2540;
-        --lp-chip: #0d1326;
-        --lp-chip-line: #26304e;
-        --lp-cyan: #66ffff;
-        --lp-main: #8d5cff;
-        --lp-variant: #29c2ff;
-        --lp-sub: #00e67a;
-        --lp-token: #f5b800;
-        --lp-instance: #ff955c;
-
         position: relative;
         background: var(--lp-bg);
         color: var(--lp-ink);
         font-family: Inter, system-ui, sans-serif;
         -webkit-font-smoothing: antialiased;
         overflow-x: clip;
-        scrollbar-color: #26304e #05070f;
+        scrollbar-color: var(--lp-chip-line) var(--lp-bg);
 }
 
 .lp-legal ::selection {
         background: var(--lp-cyan);
-        color: #05070f;
+        color: var(--lp-bg);
 }
 
 .lp-legal :focus-visible {
@@ -193,14 +179,14 @@
         width: 7px;
         height: 7px;
         border-radius: 2px;
-        background: var(--lp-variant);
+        background: hsl(var(--component-variant));
 }
 
 .lp-legal-note {
         margin: 18px 0 0;
         padding: 16px 18px;
         border: 1px solid var(--lp-chip-line);
-        border-left: 3px solid var(--lp-token);
+        border-left: 3px solid hsl(var(--component-token));
         border-radius: 10px;
         background: var(--lp-chip);
         font-size: 15px;

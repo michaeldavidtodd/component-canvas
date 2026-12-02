@@ -1,5 +1,10 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+/* The node-type palette (--component-* fills and inks), the single definition
+   both this theme and the marketing surface consume. */
+@import "./theme/componentColors.css";
+/* The marketing surface's committed-dark chrome (--lp-*), defined once. */
+@import "./theme/marketingSurface.css";
 
 /* Figma-inspired design system for component library planning tool */
 
@@ -156,23 +161,8 @@
 		--brand-orange: 25 100% 65%;
 		--brand-yellow: 55 100% 70%;
 
-		/* Component type colors */
-		--component-main: 256 100% 65%;
-		--component-variant: 212 100% 65%;
-		--component-sub: 151 100% 45%;
-		--component-token: 46 100% 50%;
-		--component-instance: 344 100% 62%;
-		--component-group: 0 0% 29%;
-
-		/* Ink variants for text on light surfaces: the darker half of each type's
-		   swatch, so labels and icons keep the hue while passing WCAG 1.4.3
-		   (>= 4.5:1 on white). Fills and handles keep the lighter values above. */
-		--component-main-ink: 260 100% 44%;
-		--component-variant-ink: 216 100% 50%;
-		--component-sub-ink: 150 100% 33%;
-		--component-token-ink: 38 100% 40%;
-		--component-instance-ink: 344 100% 45%;
-		--component-group-ink: 0 0% 17%;
+		/* Component type colors live in the shared palette: see the
+		   @import above and src/theme/componentColors.css. */
 
 		/* Status colors */
 		--destructive: 0 84% 60%;
@@ -249,23 +239,6 @@
 
 		--accent: 217.2 32.6% 17.5%;
 		--accent-foreground: 210 40% 98%;
-
-		/* Component type colors for dark mode */
-		--component-main: 258 90% 66%;
-		--component-variant: 216 100% 60%;
-		--component-sub: 151 100% 45%;
-		--component-token: 46 100% 50%;
-		--component-instance: 344 100% 62%;
-		--component-group: 0 0% 54%;
-
-		/* Ink mirrors the fill in dark mode, except variant: its label uses the
-		   lighter half of the swatch so it holds on the dark workspace. */
-		--component-main-ink: 258 90% 76%;
-		--component-variant-ink: 212 100% 65%;
-		--component-sub-ink: 151 100% 45%;
-		--component-token-ink: 46 100% 50%;
-		--component-instance-ink: 344 100% 62%;
-		--component-group-ink: 0 0% 84%;
 
 		/* Status colors for dark mode */
 		--destructive: 0 84% 65%;

@@ -6,22 +6,25 @@
 @import "tailwindcss";
 
 .unt {
-  --unt-bg: #05070f;
-  /* Shared title styling (see .lp-page-title in landing.css) knocks the display
-     type out of the page's own background; the homepage is not inside .lp, so it
-     supplies that variable here. */
-  --lp-bg: var(--unt-bg);
-  --unt-ink: #edf1f8;
-  --unt-dim: #9aa4b8;
+  /* The marketing surface's chrome, aliased to this page's own naming; the
+     values live once, in src/theme/marketingSurface.css. The homepage keeps
+     one local override: --unt-faint sits one step deeper than the shared
+     --lp-faint. */
+  --unt-bg: var(--lp-bg);
+  --unt-ink: var(--lp-ink);
+  --unt-dim: var(--lp-dim);
   --unt-faint: #6f7994;
-  --unt-line: #1d2540;
-  --unt-chip: #0d1326;
-  --unt-chip-line: #26304e;
-  --unt-cyan: #66ffff;
-  --unt-main: #8d5cff;
-  --unt-variant: #29c2ff;
-  --unt-sub: #00e67a;
-  --unt-token: #f5b800;
+  --unt-line: var(--lp-line);
+  --unt-chip: var(--lp-chip);
+  --unt-chip-line: var(--lp-chip-line);
+  --unt-cyan: var(--lp-cyan);
+  /* Node hues alias the shared palette (src/theme/componentColors.css) rather
+     than re-pinning hexes; the page root carries the `dark` class, so these
+     resolve to the committed-dark values. */
+  --unt-main: hsl(var(--component-main));
+  --unt-variant: hsl(var(--component-variant));
+  --unt-sub: hsl(var(--component-sub));
+  --unt-token: hsl(var(--component-token));
   --unt-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
   --unt-out: cubic-bezier(0.16, 1, 0.3, 1);
   --unt-display: Boldonse, Inter, system-ui, sans-serif;
@@ -29,9 +32,9 @@
 
   position: relative; background: var(--unt-bg); color: var(--unt-ink);
   font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased;
-  -webkit-tap-highlight-color: transparent; overflow-x: clip; scrollbar-color: #26304e #05070f;
+  -webkit-tap-highlight-color: transparent; overflow-x: clip; scrollbar-color: var(--unt-chip-line) var(--unt-bg);
 }
-.unt ::selection { background: var(--unt-cyan); color: #05070f; }
+.unt ::selection { background: var(--unt-cyan); color: var(--unt-bg); }
 .unt :focus-visible { outline: 2px solid var(--unt-cyan); outline-offset: 3px; border-radius: 4px; }
 .unt a { color: inherit; text-decoration: none; }
 .unt-mono { font-family: var(--unt-mono); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; }
@@ -59,7 +62,7 @@
 /* buttons */
 .unt-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-weight: 600; font-size: 15px; line-height: 1; min-height: 50px; padding: 16px 28px; border-radius: 999px; border: 1px solid transparent; cursor: pointer; white-space: nowrap; transition: transform .5s var(--unt-out), background-color .25s, border-color .25s, color .25s, box-shadow .5s var(--unt-out); }
 .unt-btn:hover { transform: translateY(-2px); }
-.unt-btn-fill { background: var(--unt-cyan); color: #05070f; }
+.unt-btn-fill { background: var(--unt-cyan); color: var(--unt-bg); }
 .unt-btn-fill:hover { background: #8fffff; box-shadow: 0 12px 40px -8px rgba(102,255,255,.45); }
 .unt-btn-ghost { border-color: var(--unt-chip-line); color: #c6cedf; background: rgba(13,19,38,.4); }
 .unt-btn-ghost:hover { border-color: var(--unt-variant); color: var(--unt-ink); }
@@ -149,15 +152,15 @@
 .unt-close { --unt-accent: var(--unt-cyan); }
 
 /* =============================== seams (strongest statement) */
-.unt-seams { background: radial-gradient(90% 80% at 50% 0%, rgba(139,92,255,.10), transparent 60%); }
+.unt-seams { background: radial-gradient(90% 80% at 50% 0%, color-mix(in srgb, hsl(var(--component-main)) 10%, transparent), transparent 60%); }
 .unt-seams .unt-wrap { max-width: 1080px; text-align: center; }
 .unt-seams h2 { font-size: clamp(30px, 4.4vw, 60px); line-height: 1.28; margin-bottom: 26px; }
 .unt-seams .unt-lede { max-width: 60ch; margin: 0 auto; }
 .unt-seams-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 12px; margin: 26px auto 0; max-width: 74ch; }
 .unt-seam-chip { font-family: var(--unt-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--unt-dim); border: 1px solid var(--unt-chip-line); border-radius: 999px; padding: 8px 14px; background: rgba(13,19,38,.5); }
-.unt-seam-chip:nth-child(1) { border-color: rgba(41,194,255,.4); color: #9fdcff; }
-.unt-seam-chip:nth-child(2) { border-color: rgba(245,184,0,.4); color: #ffd24d; }
-.unt-seam-chip:nth-child(3) { border-color: rgba(0,230,122,.35); color: #7bf0b4; }
+.unt-seam-chip:nth-child(1) { border-color: color-mix(in srgb, hsl(var(--component-variant)) 40%, transparent); color: hsl(var(--component-variant-ink)); }
+.unt-seam-chip:nth-child(2) { border-color: color-mix(in srgb, hsl(var(--component-token)) 40%, transparent); color: hsl(var(--component-token-ink)); }
+.unt-seam-chip:nth-child(3) { border-color: color-mix(in srgb, hsl(var(--component-sub)) 35%, transparent); color: hsl(var(--component-sub-ink)); }
 
 /* =============================== pillars */
 .unt-pillars { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(16px, 2vw, 28px); margin-top: clamp(36px, 5vh, 56px); }

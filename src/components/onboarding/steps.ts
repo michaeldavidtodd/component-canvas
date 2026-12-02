@@ -52,7 +52,7 @@ const planStep: OnboardingStep = {
   id: 'plan',
   title: 'This is a plan, not a picture',
   description:
-    'The starter project maps one main component, its variants, and the tokens they use — the structure you would otherwise hold in your head, or in a Figma library.',
+    "The sample structure maps one main component, its variants, and the tokens they use. It's the structure you'd otherwise hold in your head, or in a Figma library.",
   legend: true,
   target: { ring: NODES, pad: PLAN_PAD },
 };
@@ -61,7 +61,7 @@ const tokensStep: OnboardingStep = {
   id: 'tokens',
   title: 'Tokens chain instead of repeating',
   description:
-    'A semantic token carries one segment; the chain is what gives it meaning. Only the leaf maps to a literal value per theme, so one change moves the whole chain.',
+    'A semantic token carries one segment; the chain is what gives it meaning. Only the end node maps to a literal value per theme, so one change moves the whole chain.',
   chain: ['brand', 'primary', 'foreground'],
   target: { ring: TOKEN_NODES, pad: PLAN_PAD },
 };
@@ -70,7 +70,7 @@ const viewsStep: OnboardingStep = {
   id: 'views',
   title: 'One plan, three views',
   description:
-    'Canvas is for building. The structured map reads the same plan as a hierarchy grid — columns are levels, rows are leaves.',
+    'Canvas is for building. The Structured Map reads the same plan as a hierarchy grid: columns are levels, and each row is one chain down to its end node.',
   target: { ring: '[data-onboarding-target="view-toggles"]' },
 };
 
@@ -78,17 +78,17 @@ const palettesStep: OnboardingStep = {
   id: 'palettes',
   title: 'Every shade is a token',
   description:
-    "One hue per row, one shade per column, one color token per cell — Tailwind's 26 hues at 11 shades (50–950) are already there in a new project. A swatch edits like any other token, and removing a hue or a shade takes its tokens with it.",
+    "One hue per row, one shade per column, one color token per cell. Tailwind's 26 hues at 11 shades (50–950) are already there in a new project. A swatch edits like any other token, and removing a hue or a shade takes its tokens with it.",
   hint: 'Palettes view',
   target: { ring: '[data-onboarding-target="view-palettes"]' },
 };
 
 const healthStep: OnboardingStep = {
   id: 'health',
-  title: 'The plan audits itself',
+  title: 'The review runs itself',
   description:
-    'Token health lists invalid values, dangling theme entries, aliases sitting on a branch segment, and color roles bound straight to a literal. Pick a finding and the canvas points at the node it came from.',
-  hint: 'Token health',
+    'The review lists invalid values, dangling theme entries, aliases sitting on a branch segment, and color roles bound straight to a literal. Pick a finding and the canvas points at the node it came from.',
+  hint: 'Review',
   target: { ring: '[data-onboarding-target="token-health"]' },
 };
 
@@ -106,7 +106,7 @@ const importStep: OnboardingStep = {
   id: 'import',
   title: 'Bring a stylesheet in',
   description:
-    'Paste custom properties, or upload the file, and each one becomes a typed token with its scope for light and dark. The parsed table is a preview — nothing lands until you accept it.',
+    'Paste custom properties, or upload the file, and each one becomes a typed token with its scope for light and dark. The parsed table is a preview: nothing lands until you accept it.',
   hint: 'Import → CSS',
   target: { ring: '[data-onboarding-target="dock-group-import"]', mask: DOCK },
 };
@@ -124,7 +124,7 @@ const projectStep: OnboardingStep = {
   id: 'project',
   title: 'Saved automatically, shareable in one click',
   description:
-    'Every change is versioned. History browses and restores any version; Invite your team for a review with a read-only share link.',
+    'Every change is versioned. History browses and restores any version; Share gives you a read-only share link for review.',
   hint: 'Project → History, Share',
   target: { ring: '[data-onboarding-target="dock-group-project"]', mask: DOCK },
 };
@@ -132,9 +132,9 @@ const projectStep: OnboardingStep = {
 /** Guests start on an unsaved demo project, so they learn that before they invest in it. */
 const guestStep: OnboardingStep = {
   id: 'guest',
-  title: 'This is a demo',
+  title: 'This is guest mode',
   description:
-    'You are not signed in, so nothing here is saved — reloading resets the plan. Sign in from the Account menu to keep your work, share it, and see the features below.',
+    "You're not signed in, so nothing here is saved; reloading resets the plan. Sign in from the Account menu to keep your work, share it, and see the features below.",
   target: { ring: '[data-onboarding-target="dock-group-account"]', mask: DOCK },
 };
 
@@ -142,7 +142,7 @@ const readOnlyStep: OnboardingStep = {
   id: 'read-only',
   title: 'Built for a larger screen',
   description:
-    'This phone view is read-only for editing: pan the plan, switch between Canvas, Structured map and Palettes, and open it on a laptop to edit, connect, and rearrange nodes.',
+    'This phone view is read-only for editing: pan the plan, switch between Canvas, Structured Map and Palettes, and open it on a laptop to edit, connect, and rearrange nodes.',
   target: null,
 };
 

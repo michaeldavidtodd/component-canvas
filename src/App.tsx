@@ -18,6 +18,7 @@ const Auth = lazy(() => import("./pages/Auth"));
 const SharedProject = lazy(() => import("./pages/SharedProject"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Roadmap = lazy(() => import("./pages/Roadmap"));
+const Docs = lazy(() => import("./pages/Docs"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const queryClient = new QueryClient();
@@ -49,6 +50,7 @@ const App = () => (
                   <Route path="/share/:shareToken" element={<SharedProject />} />
                   <Route path="/privacy" element={<Privacy />} />
                   <Route path="/roadmap" element={<Roadmap />} />
+                  <Route path="/docs" element={<Docs />} />
                   {/* The two earlier marketing pages are gone; their addresses
                       still reach the site rather than a 404. */}
                   <Route path="/v2" element={<Navigate to="/" replace />} />
