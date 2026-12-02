@@ -16,8 +16,6 @@
 	--lp-sub: #00e67a;
 	--lp-token: #f5b800;
 	--lp-instance: #ff955c;
-	--lp-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
-	--lp-out: cubic-bezier(0.16, 1, 0.3, 1);
 
 	position: relative;
 	background: var(--lp-bg);
@@ -27,6 +25,16 @@
 	-webkit-tap-highlight-color: transparent;
 	overflow-x: clip;
 	scrollbar-color: #26304e #05070f;
+}
+
+/* The easings the canvas assembles with. The hero canvas is one component mounted
+   on two pages — here under .lp and on v3 without it — and an undefined custom
+   property would invalidate the whole animation (it computes to none, silently),
+   so the canvas is given them in its own right. */
+.lp,
+.lp-hero-canvas {
+	--lp-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+	--lp-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .lp ::selection {

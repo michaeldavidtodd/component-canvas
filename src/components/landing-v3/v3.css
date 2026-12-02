@@ -177,8 +177,22 @@
 /* Edges: the app's gold chain plus a light travelling along each connector. */
 .unt-edge-base { stroke-width: 2; }
 .unt-edge-pulse { stroke: #e8ecf6; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 0.06 0.94; opacity: 0; }
+
+/* ---------- assembly ---------- */
+
+/* The map assembles the way the homepage's plan does (see revealPlan): each card
+   pops in on the product's spring, then the connector that grows the next card
+   draws itself in. The delays ride in from the document — one per card as
+   --stagger-delay, one per connector inline — and nothing draws until the
+   section has been reached (see useInViewOnce). */
+.unt-untangle-canvas:not(.is-revealed) .react-flow { opacity: 0; }
+.unt-untangle-canvas.is-revealed .react-flow__node > div { animation: unt-node-pop .55s var(--unt-spring) var(--stagger-delay, 0ms) both; }
+.unt-untangle-canvas.is-revealed .unt-edge-base { stroke-dasharray: 1; animation: unt-draw .7s var(--unt-out) both; }
+@keyframes unt-node-pop { from { opacity: 0; transform: scale(.84); } to { opacity: 1; transform: none; } }
+@keyframes unt-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
 @media (prefers-reduced-motion: no-preference) {
-  .unt-untangle-canvas .unt-edge-pulse { animation: unt-edge-pulse 3.4s linear infinite; }
+  .unt-untangle-canvas.is-revealed .unt-edge-pulse { animation: unt-edge-pulse 3.4s linear infinite; }
 }
 @keyframes unt-edge-pulse {
   from { stroke-dashoffset: 1.1; opacity: 0; }

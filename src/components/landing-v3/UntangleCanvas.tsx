@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import {
   BaseEdge,
   Handle,
@@ -16,7 +16,9 @@ import {
 import '@xyflow/react/dist/style.css';
 
 import { ComponentNode } from '@/components/nodes/ComponentNode';
+import { useInViewOnce } from '@/components/landing/useInViewOnce';
 import { createStarterDocument } from '@/lib/initial-elements';
+import { getAssemblyOrder, getRevealDelays, withRevealDelays } from '@/lib/revealPlan';
 import type { ComponentNodeData } from '@/types/component';
 import { INDIGO } from './cardTokens';
 
@@ -105,17 +107,41 @@ const DOCUMENT_EDGES: Edge[] = [
   { id: 'e23-bg', source: '23', sourceHandle: 'out', target: '2', targetHandle: 'role-background', type: 'unt', style: { stroke: TOKEN_GOLD } },
 ];
 
-/** Each light starts after the edge before it in the trace, so the story reads in order. */
-const PULSE_DELAYS: Record<string, number> = { 'e20-21': 0, 'e21-22': 600, 'e21-23': 1000, 'e22-fg': 1600, 'e23-bg': 2000 };
+/* The map assembles the way the hero's plan does (see revealPlan): the column
+   labels, then the ramp, then the alias chain card by card — each connector
+   growing in before the card it feeds. Only the roots are listed; the rest of
+   the order follows from the edges. The variant is fed by both leaves, so it
+   enters the order twice: it reveals once, where it first appears. */
+const STORY_ROOTS = ['lab-tokens', 'lab-comp', 'ramp', '20'];
+
+const STORY_ORDER = (() => {
+  const seen = new Set<string>();
+  const roots = STORY_ROOTS.map((id) => DOCUMENT_NODES.find((node) => node.id === id)).filter(
+    (node): node is Node<ComponentNodeData> => Boolean(node),
+  );
+  return getAssemblyOrder(roots, DOCUMENT_EDGES).filter((step) => {
+    const key = `${step.kind}:${step.id}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+})();
+
+/* The document plus what its reveal needs: each card stamped with its delay (as
+   --stagger-delay for the CSS pop), each connector carrying its own in data. */
+const { nodes: REVEALED_NODES, edges: REVEALED_EDGES } = withRevealDelays(DOCUMENT_NODES, DOCUMENT_EDGES, getRevealDelays(STORY_ORDER));
+
+/** Each light starts once its connector has finished growing in (see UntEdge). */
+const PULSE_LAG_MS = 700;
 
 /** The app's edge minus its chrome, with a light travelling along it after arrival. */
 function UntEdge(props: EdgeProps) {
   const [edgePath] = getBezierPath(props);
-  const delay = PULSE_DELAYS[props.id] ?? 0;
+  const delay = (props.data as { delay?: number } | undefined)?.delay ?? 0;
   return (
     <>
-      <BaseEdge path={edgePath} pathLength={1} className="unt-edge-base" style={props.style} />
-      <path d={edgePath} pathLength={1} fill="none" className="unt-edge-pulse" style={{ ...props.style, animationDelay: `${delay}ms` }} />
+      <BaseEdge path={edgePath} pathLength={1} className="unt-edge-base" style={{ ...props.style, animationDelay: `${delay}ms` }} />
+      <path d={edgePath} pathLength={1} fill="none" className="unt-edge-pulse" style={{ ...props.style, animationDelay: `${delay + PULSE_LAG_MS}ms` }} />
     </>
   );
 }
@@ -207,8 +233,20 @@ const EDGE_TYPES = { unt: UntEdge };
 
 export function UntangleCanvas() {
   const containerRef = useRef<HTMLDivElement>(null);
+  // The map assembles once the section has been reached, the way the homepage's
+  // stages do — a diagram that finished before the reader arrived has no intro.
+  const { ref: revealRef, on: revealed } = useInViewOnce<HTMLDivElement>(0.25);
+  // The reveal and the fit watch the same box: one ref, two owners.
+  const setContainer = useCallback(
+    (el: HTMLDivElement | null) => {
+      containerRef.current = el;
+      revealRef(el);
+    },
+    [revealRef],
+  );
+
   return (
-    <div className="unt-untangle-canvas dark" aria-hidden="true" ref={containerRef}>
+    <div className={`unt-untangle-canvas dark${revealed ? ' is-revealed' : ''}`} aria-hidden="true" ref={setContainer}>
       <ReactFlowProvider>
         <StoryFlow containerRef={containerRef} />
       </ReactFlowProvider>
@@ -288,8 +326,8 @@ function StoryFlow({ containerRef }: { containerRef: RefObject<HTMLDivElement | 
 
   return (
     <ReactFlow
-      nodes={DOCUMENT_NODES}
-      edges={DOCUMENT_EDGES}
+      nodes={REVEALED_NODES}
+      edges={REVEALED_EDGES}
       nodeTypes={NODE_TYPES}
       edgeTypes={EDGE_TYPES}
       nodesDraggable={false}
