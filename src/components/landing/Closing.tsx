@@ -1,51 +1,32 @@
-import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { RevealSection } from './RevealSection';
+import { reveal } from './reveal';
 
 export function Closing({ signedIn, onGuest }: { signedIn: boolean; onGuest: () => void }) {
-	const [email, setEmail] = useState('');
-	const navigate = useNavigate();
-
-	const submit = (e: React.FormEvent) => {
-		e.preventDefault();
-		const q = email.trim();
-		navigate(`/auth?mode=signup${q ? `&email=${encodeURIComponent(q)}` : ''}`);
-	};
-
-	return (
-		<section className="lp-close" aria-label="Sign up">
-			<h2 className="lp-rise-scroll">Start with the map.</h2>
-			<p className="lp-sub lp-rise-scroll">
-				Sign-up is open and free. Bring your next component, variant, or token —
-				leave with a plan your team can actually build.
-			</p>
-			{signedIn ? (
-				<div className="lp-form">
-					<Link className="lp-btn lp-btn-fill" to="/app">Open app</Link>
-				</div>
-			) : (
-				<>
-					<form className="lp-form" onSubmit={submit}>
-						<label htmlFor="lp-email" className="sr-only">Work email</label>
-						<input
-							id="lp-email"
-							className="lp-email"
-							type="email"
-							placeholder="you@company.com"
-							autoComplete="email"
-							value={email}
-							onChange={(e) => setEmail(e.target.value)}
-						/>
-						<button type="submit" className="lp-btn lp-btn-fill">Start free</button>
-					</form>
-					<p className="lp-smallprint">
-						Prefer to look first?{' '}
-						<a href="#" data-textlink onClick={(e) => { e.preventDefault(); onGuest(); }}>
-							Continue as guest
-						</a>{' '}
-						— no account, no saving. macOS app coming soon.
-					</p>
-				</>
-			)}
-		</section>
-	);
+  const navigate = useNavigate();
+  return (
+    <RevealSection className="unt-close" label="Get started">
+      <div className="unt-close-inner">
+        <span className="unt-kicker unt-mono" {...reveal(0)}>Start the map</span>
+        <h2 className="unt-h3 lp-page-title" {...reveal(1)}>Untangle it while it’s still <span className="unt-accent">cheap</span>.</h2>
+        <p className="unt-close-sub" {...reveal(2)}>
+          Spin up a new file and meet the starter plan — Button → Primary Button → Button Icon beside its brand → primary →
+          foreground | background chain. Edit it, audit it, share it with the team.
+        </p>
+        <div className="unt-close-cta" {...reveal(3)}>
+          {signedIn
+            ? <button type="button" className="unt-btn unt-btn-fill" onClick={() => navigate('/app')}>Open the map →</button>
+            : <button type="button" className="unt-btn unt-btn-fill" onClick={() => navigate('/auth?mode=signup')}>Start free</button>}
+          <button type="button" className="unt-btn unt-btn-ghost" onClick={onGuest}>Explore as guest</button>
+        </div>
+        <footer className="unt-foot" {...reveal(4)}>
+          <span className="unt-mono">Component Canvas — modeled on Figma’s structure</span>
+          <nav className="unt-foot-links" aria-label="Footer">
+            <Link to="/roadmap">Roadmap</Link>
+            <Link to="/privacy">Privacy</Link>
+          </nav>
+        </footer>
+      </div>
+    </RevealSection>
+  );
 }

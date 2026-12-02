@@ -1,67 +1,72 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { Hero } from '@/components/landing/Hero';
-import { Chapters } from '@/components/landing/Chapters';
-import { Checks } from '@/components/landing/Checks';
-import { Benefits } from '@/components/landing/Benefits';
+import { Seams } from '@/components/landing/Seams';
+import { Pillars } from '@/components/landing/Pillars';
+import { Untangle } from '@/components/landing/Untangle';
 import { Closing } from '@/components/landing/Closing';
-import { SiteFooter } from '@/components/landing/SiteFooter';
-import { ScrollRail } from '@/components/landing/ScrollRail';
 import { SkipLink } from '@/components/SkipLink';
-import '@/components/landing/landing.css';
+import '@/components/landing/home.css';
+
+/* The homepage. The narrative is built around one takeaway: Component Canvas
+   untangles the relationships in a design system — color ramps, token
+   structures, and how they map back to components. The seams statement leads
+   immediately after the hero. */
 
 const Landing = () => {
-	const { user, isAnonymous, switchToAnonymous, loading } = useAuth();
-	const navigate = useNavigate();
-	const signedIn = !!user && !isAnonymous;
+  const { user, isAnonymous, switchToAnonymous } = useAuth();
+  const navigate = useNavigate();
+  const signedIn = !!user && !isAnonymous;
+  const progressRef = useRef<HTMLDivElement>(null);
 
-	useEffect(() => {
-		const prevBg = document.body.style.backgroundColor;
-		const prevScroll = document.documentElement.style.scrollbarColor;
-		document.body.style.backgroundColor = '#05070f';
-		document.documentElement.style.scrollbarColor = '#26304e #05070f';
-		return () => {
-			document.body.style.backgroundColor = prevBg;
-			document.documentElement.style.scrollbarColor = prevScroll;
-		};
-	}, []);
+  useEffect(() => {
+    const prevBg = document.body.style.backgroundColor;
+    const prevScroll = document.documentElement.style.scrollbarColor;
+    document.body.style.backgroundColor = '#05070f';
+    document.documentElement.style.scrollbarColor = '#26304e #05070f';
+    return () => {
+      document.body.style.backgroundColor = prevBg;
+      document.documentElement.style.scrollbarColor = prevScroll;
+    };
+  }, []);
 
-	const handleGuest = () => {
-		switchToAnonymous();
-		navigate('/app');
-	};
+  useEffect(() => {
+    const bar = progressRef.current;
+    if (!bar) return;
+    const apply = () => {
+      const doc = document.documentElement;
+      const max = doc.scrollHeight - window.innerHeight;
+      const p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      bar.style.setProperty('--p', p.toFixed(4));
+    };
+    apply();
+    window.addEventListener('scroll', apply, { passive: true });
+    window.addEventListener('resize', apply);
+    return () => {
+      window.removeEventListener('scroll', apply);
+      window.removeEventListener('resize', apply);
+    };
+  }, []);
 
-	return (
-		<div className="lp">
-			<ScrollRail />
-			<SkipLink targetId="main">Skip to content</SkipLink>
-			<main id="main" tabIndex={-1} className="focus:outline-hidden">
-				<Hero signedIn={signedIn} loading={loading} onGuest={handleGuest} />
+  const handleGuest = () => {
+    switchToAnonymous();
+    navigate('/app');
+  };
 
-				<section className="lp-statement" aria-label="The problem">
-					<div className="lp-statement-inner">
-						<h2 className="lp-h2 lp-rise-scroll">
-							Component systems don't fail in the components. They fail in the seams.
-						</h2>
-						<p className="lp-rise-scroll">
-							The variant nobody documented. The alias that points nowhere. The hierarchy three
-							teams remember three ways. <strong>Component Canvas makes the seams visible</strong>{' '}
-							while changing them is still cheap — before a wrong structure gets built, adopted,
-							and defended.
-						</p>
-					</div>
-				</section>
-
-				<Chapters />
-				<Checks />
-				<Benefits />
-				<Closing signedIn={signedIn} onGuest={handleGuest} />
-			</main>
-
-			<SiteFooter signedIn={signedIn} />
-		</div>
-	);
+  return (
+    <div className="unt dark">
+      <div ref={progressRef} className="unt-progress" aria-hidden="true"><i /></div>
+      <SkipLink targetId="unt-main">Skip to content</SkipLink>
+      <main id="unt-main" tabIndex={-1} className="focus:outline-hidden">
+        <Hero signedIn={signedIn} onGuest={handleGuest} />
+        <Seams />
+        <Pillars />
+        <Untangle />
+        <Closing signedIn={signedIn} onGuest={handleGuest} />
+      </main>
+    </div>
+  );
 };
 
 export default Landing;

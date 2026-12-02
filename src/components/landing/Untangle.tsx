@@ -7,7 +7,7 @@ import { reveal } from './reveal';
    drawn on the real canvas, in three columns (ramp, tokens, component), with
    each leaf's connector landing on the exact Colors row it feeds. */
 
-export function UntangleV3() {
+export function Untangle() {
   return (
     <RevealSection className="unt-section unt-untangle" label="Untangle one relationship">
       <div className="unt-wrap">

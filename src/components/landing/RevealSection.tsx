@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { useInViewOnce } from '@/components/landing/useInViewOnce';
+import { useInViewOnce } from './useInViewOnce';
 
 /* A section that assembles as the page scrolls to it.
 
@@ -7,7 +7,7 @@ import { useInViewOnce } from '@/components/landing/useInViewOnce';
    block: its heading group first, then whatever the section is actually made of
    — the seam chips, the three pillar cards, the actions. Children marked with
    reveal(step) rise into place in that order, one step apart (90 ms, see
-   reveal.ts); the motion itself lives in v3.css so every section moves the same
+   reveal.ts); the motion itself lives in home.css so every section moves the same
    way.
 
    The trigger is the same one-shot in-view check the untangle map uses: a

@@ -1,5 +1,9 @@
-/* Marketing landing surface, scoped under .lp. Dark by the surface's own
-   choice: the first viewport is the product's map canvas at night. */
+/* The marketing surface's shared chrome, scoped under .lp: its tokens, type,
+   buttons, the site footer, and the canvas the homepage hero mounts. The legal
+   and roadmap pages set the .lp root; the homepage carries .unt instead and has
+   its own sheet (home.css) on the same ground, which is why the pieces the
+   homepage also uses (the hero canvas, the page-title treatment) are scoped to
+   themselves rather than to .lp. */
 @import "tailwindcss";
 
 .lp {
@@ -27,10 +31,10 @@
 	scrollbar-color: #26304e #05070f;
 }
 
-/* The easings the canvas assembles with. The hero canvas is one component mounted
-   on two pages — here under .lp and on v3 without it — and an undefined custom
-   property would invalidate the whole animation (it computes to none, silently),
-   so the canvas is given them in its own right. */
+/* The easings the canvas assembles with. An undefined custom property would
+   invalidate the whole animation declaration (it computes to none, silently), so
+   the canvas is given them in its own right rather than inheriting them from a
+   page root. */
 .lp,
 .lp-hero-canvas {
 	--lp-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
@@ -128,29 +132,6 @@
 .lp-btn-fill:hover {
 	background: #8fffff;
 }
-
-.lp-btn-ghost {
-	color: #c6cedf;
-}
-.lp-btn-ghost:hover {
-	color: var(--lp-ink);
-}
-
-/* ---------- hero ---------- */
-
-.lp-hero {
-	overflow: hidden;
-	position: relative;
-}
-.lp-hero-content  {
-	position: relative;
-	min-height: 100svh;
-	/* Ultra-wide cap: past ~1600px the copy at the left and the plan framed in the
-	   right band drift far apart. Centring the hero keeps both inside a comfortable
-	   band, with the page ground showing as a seamless margin either side. */
-	max-width: 1600px;
-	margin: 0 auto;
-}
 /* The app's own canvas, mounted behind the copy and composed so the plan sits
    right of the headline (see HeroCanvas). It never takes a pointer, so scrolling
    and the links above it behave as usual. */
@@ -170,8 +151,7 @@
    React Flow caches each handle's position from getBoundingClientRect, which a
    scale on this wrapper would inflate. Measuring under the animation leaves the
    edges drawn a hair off their handles until the next resize re-measures them.
-   The class also starts the assembly the hero shares with the chapter stages (see
-   the assembly rules below). */
+   The class also starts the card-by-card assembly (see the rules below). */
 .lp-hero-canvas.is-revealed {
 	animation: lp-settle 1.2s var(--lp-out) 0.05s both;
 }
@@ -215,45 +195,11 @@
 	}
 }
 
-.lp-top {
-	/*position: absolute;*/
-	/*inset: 0 0 auto 0;*/
-	/*z-index: 4;*/
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	padding: calc(26px + env(safe-area-inset-top, 0px)) calc(40px + env(safe-area-inset-right, 0px)) 26px calc(40px + env(safe-area-inset-left, 0px));
-}
-
 .lp-brand {
 	display: inline-flex;
 	align-items: center;
 	gap: 12px;
 	color: var(--lp-ink);
-}
-
-.lp-top .lp-mono {
-	color: var(--lp-faint);
-}
-.lp-top a:hover {
-	color: var(--lp-ink);
-}
-
-.lp-hero-copy {
-	position: absolute;
-	z-index: 2;
-	left: 72px;
-	top: 47%;
-	transform: translateY(-50%);
-	max-width: 660px;
-}
-
-.lp-h1 {
-	font-family: Boldonse, Inter, system-ui, sans-serif;
-	font-weight: 400;
-	font-size: clamp(42px, 4.9vw, 68px);
-	text-wrap: balance;
-	/*filter: drop-shadow(0 3px 5px pink);*/
 }
 .lp-page-title {
 	line-height: 1;
@@ -273,56 +219,6 @@
 	text-wrap: balance;
 }
 
-@keyframes lp-rise {
-	from {
-		opacity: 0.35;
-		transform: translateY(16px);
-	}
-	to {
-		opacity: 1;
-		transform: none;
-	}
-}
-
-.lp-hero-copy > * {
-	animation: lp-rise 0.8s var(--lp-out) both;
-}
-
-.lp-hero-copy > *:nth-child(2) {
-	animation-delay: 0.08s;
-}
-
-.lp-dock {
-	position: fixed;
-	z-index: 3;
-	left: 50%;
-	bottom: calc(34px + env(safe-area-inset-bottom, 0px));
-	translate: -50% 0;
-	display: flex;
-	align-items: center;
-	gap: .5rem;
-	background: #0c1120;
-	border: 1px solid #232b42;
-	border-radius: 999px;
-	padding: 10px;
-	white-space: nowrap;
-	animation: lp-rise 0.8s var(--lp-out) 0.2s both;
-}
-
-.lp-dock .lp-hint {
-	font-family: "DM Mono", ui-monospace, monospace;
-	font-size: 11px;
-	letter-spacing: 0.12em;
-	text-transform: uppercase;
-	color: var(--lp-faint);
-}
-
-.lp-dock-sep {
-	width: 1px;
-	height: 20px;
-	background: #232b42;
-}
-
 /* diagram pieces */
 
 @keyframes lp-draw {
@@ -334,28 +230,6 @@
 	}
 }
 
-@keyframes lp-pop {
-	from {
-		opacity: 0.55;
-		transform: scale(0.96);
-	}
-	to {
-		opacity: 1;
-		transform: scale(1);
-	}
-}
-
-/* ---------- statement ---------- */
-
-.lp-statement {
-	padding: 19vh 24px 15vh;
-}
-
-.lp-statement-inner {
-	max-width: 1060px;
-	margin: 0 auto;
-}
-
 .lp-h2 {
 	font-family: Boldonse, Inter, system-ui, sans-serif;
 	font-weight: 400;
@@ -365,164 +239,12 @@
 	text-wrap: balance;
 }
 
-.lp-statement p {
-	margin-top: 28px;
-	max-width: 62ch;
-	font-size: 18px;
-	line-height: 1.65;
-	color: var(--lp-dim);
-}
-
-.lp-statement p strong {
-	color: var(--lp-ink);
-	font-weight: 600;
-}
-
-/* ---------- how it works: chapters + evolving stage ---------- */
-
-.lp-chapters {
-	border-top: 1px solid var(--lp-line);
-}
-
-.lp-chapters-head {
-	max-width: 1240px;
-	margin: 0 auto;
-	padding: 15vh 24px 4vh;
-}
-
-.lp-chapters-head p {
-	margin-top: 20px;
-	max-width: 56ch;
-	font-size: 17px;
-	line-height: 1.6;
-	color: var(--lp-dim);
-}
-
-.lp-chapters-grid {
-	max-width: 1240px;
-	margin: 0 auto;
-	padding: 0 24px 10vh;
-}
-
-.lp-chapter {
-	display: grid;
-	grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
-	gap: 52px;
-	align-items: center;
-	padding: 8vh 0;
-	border-top: 1px solid var(--lp-line);
-}
-
-.lp-chapter:first-child {
-	border-top: 0;
-}
-
-.lp-chapter-inner {
-	max-width: 42ch;
-}
-
-.lp-chapter-inner h3 {
-	font-family: Boldonse, Inter, system-ui, sans-serif;
-	font-weight: 400;
-	font-size: clamp(26px, 2.5vw, 36px);
-	line-height: 1.55;
-	letter-spacing: -0.01em;
-	margin-bottom: 18px;
-	text-wrap: balance;
-}
-
-.lp-chapter-inner p {
-	color: var(--lp-dim);
-	font-size: 17px;
-	line-height: 1.65;
-}
-
-.lp-stage {
-	position: relative;
-	width: 100%;
-	aspect-ratio: 1250 / 640;
-	background: #070b16;
-	border: 1px solid var(--lp-line);
-	border-radius: 16px;
-	overflow: hidden;
-}
-
-.lp-evo {
-	display: block;
-	width: 100%;
-	height: 100%;
-}
-
-/* A live canvas is the app's own React Flow surface, framed into the stage well.
-   It keeps the app's mono face, which the marketing surface sets in DM Mono. */
-.lp-stage-canvas {
-	position: absolute;
-	inset: 0;
-	--app-font-mono: "DM Mono";
-}
-
-/* How a stage is laid out. The split view halves the well — one live view either
-   side of a hairline — and the share stage centres its card in the empty well.
-
-   The split well is squarer than the diagram stages': a token chain three ranks
-   deep and a palette seventeen rows deep need the height, and a split view has
-   two views to fit rather than one. */
-.lp-stage-split {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        grid-template-rows: minmax(0, 1fr) auto;
-        aspect-ratio: 1250 / 985;
-}
-
-.lp-stage-half {
-	position: relative;
-	min-width: 0;
-	min-height: 0;
-}
-
-.lp-stage-split .lp-stage-half + .lp-stage-half {
-	border-left: 1px solid var(--lp-line);
-}
-
-.lp-stage-palette {
-	display: grid;
-	place-items: center;
-	padding: 8px;
-	opacity: 0;
-	transition: opacity 0.7s ease 0.15s;
-}
-
-.lp-stage.is-revealed .lp-stage-palette {
-	opacity: 1;
-}
-
-.lp-stage-share {
-	display: grid;
-	place-items: center;
-	padding: 24px;
-}
-
-/* Nothing draws before its stage is revealed: a diagram assembles as it rises
-   into view rather than sitting finished and then snapping back to the start. */
-.lp-stage:not(.is-revealed) .lp-stage-canvas,
-.lp-stage:not(.is-revealed) .lp-evo {
-	opacity: 0;
-}
-
-/* The share card holds the one focusable thing in a stage, so it is taken out of
-   the tab order until it is actually drawn. */
-.lp-stage:not(.is-revealed) .lp-share {
-	visibility: hidden;
-}
-
 /* ---------- assembly ---------- */
 
-/* Both live canvases — the hero's and every stage's — assemble the same way: each
-   card pops in on the product's spring, then the edge that grows its child draws
-   itself in. The delays ride in from the document (see revealPlan): one per card
-   as --stagger-delay, one per edge inline. Nothing runs until its canvas is
-   revealed. */
-.lp-stage.is-revealed .react-flow__node > div:not(.react-flow__handle),
+/* The canvas assembles card by card: each card pops in on the product's spring,
+   then the edge that grows its child draws itself in. The delays ride in from the
+   document (see revealPlan): one per card as --stagger-delay, one per edge inline.
+   Nothing runs until the canvas is revealed. */
 .lp-hero-canvas.is-revealed .react-flow__node > div:not(.react-flow__handle) {
 	animation: lp-node-pop 0.55s var(--lp-spring) var(--stagger-delay, 0ms) both;
 }
@@ -532,7 +254,6 @@
    the line is painted from ordinary style. A held end frame (fill-mode: both)
    leaves the browser painting the animation's last frame instead, and in WebKit
    that frame is the dash's gap — the connector draws in, then disappears. */
-.lp-stage.is-revealed .lp-edge-base,
 .lp-hero-canvas.is-revealed .lp-edge-base {
 	stroke-dasharray: 1;
 	animation: lp-draw 0.7s var(--lp-out) backwards;
@@ -550,436 +271,8 @@
 	opacity: 0;
 }
 
-.lp-stage.is-revealed .lp-edge-pulse,
 .lp-hero-canvas.is-revealed .lp-edge-pulse {
 	animation: lp-hero-pulse 3s linear infinite;
-}
-
-/* Diagram vocabulary, mirroring the in-app node language. The chips are the
-   structured map's own anatomy; the live stages draw the app's cards instead. */
-
-.lp-ncard {
-	fill: #1e293b;
-	stroke: #2a3750;
-	stroke-width: 2;
-}
-
-.lp-mono-name {
-	font-family: "DM Mono", ui-monospace, monospace;
-}
-
-.lp-cname {
-	font-family: Inter, system-ui, sans-serif;
-	font-weight: 500;
-	font-size: 13px;
-	fill: #f2f6fc;
-}
-
-.lp-cprefix {
-	fill: #8b97ab;
-	font-weight: 400;
-}
-
-.lp-grip circle {
-	fill: #55648a;
-	opacity: 0.55;
-}
-
-.lp-colhead {
-	font-family: Inter, system-ui, sans-serif;
-	font-weight: 500;
-	font-size: 12px;
-	letter-spacing: 0.02em;
-	fill: #f2f6fc;
-}
-
-.lp-colpill {
-	fill: #232b42;
-}
-
-.lp-colpill-t {
-	font-family: Inter, system-ui, sans-serif;
-	font-weight: 500;
-	font-size: 10px;
-	fill: #8b97ab;
-}
-
-.lp-colrule {
-	stroke: #1d2540;
-	stroke-width: 1;
-}
-
-.lp-ede {
-	fill: none;
-	stroke-width: 2;
-	stroke-dasharray: 1;
-	stroke-dashoffset: 0;
-	/* Drawn by its stage's assembly, so it is not already on the map before it. */
-	opacity: 0;
-}
-
-.lp-ede-violet {
-	stroke: #8d5cff;
-}
-.lp-ede-gold {
-	stroke: #f5b800;
-}
-.lp-ede-grey {
-	stroke: #9ba7bd;
-	opacity: 0;
-}
-.lp-ede-grey.lp-ede {
-	stroke-opacity: 0.5;
-}
-
-/* The drawn stage assembles row by row: the column rules fade up, the chips pop
-   in reading order (their delays are inline), then the connectors draw between
-   them.
-
-   Chips are placed by a transform attribute, so their entrance scales the CSS
-   `scale` property rather than `transform`: animating `transform` here would
-   replace the placement and stack every chip on the origin. */
-.lp-stage.is-revealed .lp-starter-rules {
-	animation: lp-fade 0.6s var(--lp-out) both;
-}
-
-.lp-stage.is-revealed .lp-chip {
-	transform-box: fill-box;
-	transform-origin: center;
-	animation: lp-chip-pop 0.6s var(--lp-spring) both;
-}
-
-@keyframes lp-chip-pop {
-	from {
-		opacity: 0;
-		scale: 0.94;
-	}
-	to {
-		opacity: 1;
-		scale: 1;
-	}
-}
-
-.lp-stage.is-revealed .lp-ede {
-	animation: lp-draw 0.9s var(--lp-out) backwards;
-	opacity: 1;
-}
-
-@keyframes lp-fade {
-	from {
-		opacity: 0;
-	}
-	to {
-		opacity: 1;
-	}
-}
-
-/* ---------- palette crop ---------- */
-
-/* Half a stage's worth of the palette view: hue rows, shade columns, and a ring
-   on the cells the plan's token leaves resolve to. Drawn from the palette's own
-   swatches, so a value cannot drift from the document. The SVG's own ratio comes
-   from the viewBox, so the crop keeps it at any width. */
-.lp-palette {
-	display: block;
-	width: 100%;
-	height: auto;
-	max-height: 100%;
-}
-
-.lp-pal-title {
-	font-family: Inter, system-ui, sans-serif;
-	font-weight: 600;
-	font-size: 13px;
-	fill: #f2f6fc;
-}
-
-.lp-pal-meta {
-	font-family: "DM Mono", ui-monospace, monospace;
-	font-size: 8.5px;
-	letter-spacing: 0.1em;
-	text-transform: uppercase;
-	fill: #7c86a0;
-}
-
-.lp-pal-hue {
-	font-family: Inter, system-ui, sans-serif;
-	font-weight: 500;
-	font-size: 9.5px;
-	fill: #9aa4b8;
-}
-
-.lp-pal-shade {
-	font-family: "DM Mono", ui-monospace, monospace;
-	font-size: 8px;
-	letter-spacing: 0.04em;
-	fill: #7c86a0;
-}
-
-.lp-pal-caption {
-	font-family: Inter, system-ui, sans-serif;
-	font-size: 10px;
-	fill: #9aa4b8;
-}
-
-.lp-pal-rule {
-	stroke: #1d2540;
-	stroke-width: 1;
-}
-
-.lp-stage-wrap {
-	position: relative;
-	display: flex;
-	flex-direction: column;
-	min-width: 0;
-}
-
-.lp-stage-label {
-	align-self: flex-end;
-	margin: 0 2px 10px;
-	padding: 7px 12px;
-	border-radius: 999px;
-	border: 1px solid #232b42;
-	background: #0c1120;
-	color: var(--lp-dim);
-}
-
-/* The share card, alone in its stage: the one thing a teammate opens the plan
-   through, with no map behind it to compete with it. */
-.lp-share {
-	width: min(360px, 100%);
-	background: #0c1120;
-	border: 1px solid #2a3454;
-	border-radius: 14px;
-	padding: 20px;
-	opacity: 0;
-	transform: translateY(20px);
-	transition:
-		opacity 0.6s ease 0.1s,
-		transform 0.8s var(--lp-spring) 0.1s;
-}
-
-.lp-stage.is-revealed .lp-share {
-	opacity: 1;
-	transform: none;
-}
-
-.lp-share-kind {
-	color: var(--lp-cyan);
-	margin-bottom: 10px;
-}
-
-.lp-share-link {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 10px;
-	background: #070b16;
-	border: 1px solid var(--lp-line);
-	border-radius: 9px;
-	padding: 11px 14px;
-	font-size: 13.5px;
-	color: var(--lp-ink);
-	overflow: hidden;
-}
-
-.lp-share-link span {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.lp-share-meta {
-	margin-top: 12px;
-	color: var(--lp-faint);
-	font-size: 12.5px;
-	line-height: 1.5;
-}
-
-.lp-copy {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 44px;
-	height: 44px;
-	flex: none;
-	border: 0;
-	border-radius: 7px;
-	background: transparent;
-	color: #7c86a0;
-	cursor: pointer;
-	-webkit-tap-highlight-color: transparent;
-	transition:
-		color 0.25s ease,
-		background-color 0.25s ease;
-}
-
-.lp-copy:hover {
-	color: var(--lp-ink);
-	background: #131a2e;
-}
-
-.lp-hero-note {
-	position: absolute;
-	left: 40px;
-	bottom: 108px;
-	z-index: 2;
-	color: var(--lp-faint);
-}
-
-@media (max-width: 1150px) {
-	.lp-hero-note {
-		position: static;
-		text-align: center;
-		padding: 4px 22px 0;
-	}
-}
-
-/* ---------- benefits ledger ---------- */
-
-.lp-ledger {
-	border-top: 1px solid var(--lp-line);
-	padding: 15vh 24px 13vh;
-}
-
-.lp-ledger-inner {
-	max-width: 1160px;
-	margin: 0 auto;
-}
-
-.lp-ledger-head {
-	max-width: 640px;
-	margin-bottom: 9vh;
-}
-
-.lp-ledger-head p {
-	margin-top: 20px;
-	font-size: 17px;
-	line-height: 1.6;
-	color: var(--lp-dim);
-}
-
-.lp-row {
-	display: grid;
-	grid-template-columns: minmax(0, 4.5fr) minmax(0, 5fr) 230px;
-	gap: 40px;
-	align-items: center;
-	padding: 42px 0;
-	border-top: 1px solid var(--lp-line);
-}
-
-.lp-row:last-child {
-	border-bottom: 1px solid var(--lp-line);
-}
-
-.lp-row h3 {
-	font-family: Boldonse, Inter, system-ui, sans-serif;
-	font-weight: 400;
-	font-size: clamp(21px, 2vw, 28px);
-	line-height: 1.55;
-	letter-spacing: -0.01em;
-}
-
-.lp-row p {
-	color: var(--lp-dim);
-	font-size: 16px;
-	line-height: 1.6;
-	max-width: 48ch;
-}
-
-.lp-glyph {
-	justify-self: end;
-	width: 230px;
-	height: 140px;
-}
-
-.lp-glyph .g-edge {
-	fill: none;
-	stroke: #3a4666;
-	stroke-width: 1.5;
-	stroke-dasharray: 1;
-	stroke-dashoffset: 0;
-}
-
-.lp-glyph[data-on="true"] .g-edge {
-	animation: lp-draw 1.1s var(--lp-out) backwards;
-}
-
-.lp-glyph[data-on="true"] .g-node {
-	transform-box: fill-box;
-	transform-origin: center;
-	animation: lp-pop 0.7s var(--lp-spring) both;
-}
-
-.lp-glyph .g-warn {
-	opacity: 0;
-}
-
-.lp-glyph[data-on="true"] .g-warn {
-	animation: lp-warn 2.4s ease-in-out 0.9s infinite;
-}
-
-@keyframes lp-warn {
-	0%,
-	100% {
-		opacity: 0.25;
-	}
-	50% {
-		opacity: 1;
-	}
-}
-
-.lp-glyph[data-on="true"] .g-scan {
-	animation: lp-scan 2.8s var(--lp-out) 0.4s infinite;
-}
-
-@keyframes lp-scan {
-	from {
-		transform: translateX(-70px);
-		opacity: 0;
-	}
-	15% {
-		opacity: 1;
-	}
-	70% {
-		opacity: 1;
-	}
-	to {
-		transform: translateX(240px);
-		opacity: 0;
-	}
-}
-
-.lp-glyph[data-on="true"] .g-spark {
-	transform-box: fill-box;
-	transform-origin: center;
-	animation: lp-pop 0.6s var(--lp-spring) 1s both;
-}
-
-/* ---------- closing ---------- */
-
-.lp-close {
-	z-index: 4;
-	background: var(--lp-bg);
-	border-top: 1px solid var(--lp-line);
-	padding: 19vh 24px 13vh;
-	text-align: center;
-	position: relative;
-	overflow: hidden;
-}
-
-.lp-close h2 {
-	font-family: Boldonse, Inter, system-ui, sans-serif;
-	font-weight: 400;
-	font-size: clamp(34px, 4.4vw, 60px);
-	line-height: 1.55;
-	letter-spacing: -0.01em;
-	text-wrap: balance;
-}
-
-.lp-close .lp-sub {
-	margin-left: auto;
-	margin-right: auto;
 }
 
 .lp-form {
@@ -990,20 +283,6 @@
 	flex-wrap: wrap;
 }
 
-.lp-email {
-	width: min(340px, 100%);
-	background: #0a0f1e;
-	border: 1px solid #2a3454;
-	color: var(--lp-ink);
-	caret-color: var(--lp-cyan);
-	border-radius: 999px;
-	min-height: 44px;
-	padding: 14px 22px;
-	font-size: 16px;
-	font-family: inherit;
-	transition: border-color 0.25s ease;
-}
-
 @media (max-width: 560px) {
 	/* Phones: the email field takes the full row and the button sits under it,
 	   both thumb-reachable, instead of a cramped two-up row. Placed after the base
@@ -1012,32 +291,10 @@
 		flex-direction: column;
 		align-items: stretch;
 	}
-	.lp-email {
-		width: 100%;
-	}
 	.lp-form .lp-btn {
 		flex: 1 1 100%;
 		min-height: 48px;
 	}
-}
-
-.lp-email::placeholder {
-	color: #7c86a0;
-}
-
-.lp-email:focus {
-	border-color: var(--lp-cyan);
-}
-
-.lp-smallprint {
-	margin-top: 20px;
-	color: var(--lp-faint);
-	font-size: 13px;
-	line-height: 1.6;
-}
-
-.lp-smallprint a {
-	color: var(--lp-dim);
 }
 
 /* ---------- footer ---------- */
@@ -1074,126 +331,9 @@
 	margin: 0 -6px;
 }
 
-/* ---------- checks: import, audit, advisor ----------
-   The ledger's drawing language, mirrored: the glyph holds the left column and
-   the copy sits in one measure, so three capability rows read as a spec strip
-   rather than a second list of benefits. */
-
-.lp-checks {
-	border-top: 1px solid var(--lp-line);
-	padding: 15vh 24px 13vh;
-}
-
-.lp-checks-inner {
-	max-width: 1160px;
-	margin: 0 auto;
-}
-
-.lp-checks-head {
-	max-width: 640px;
-	margin-bottom: 9vh;
-}
-
-.lp-checks-head p {
-	margin-top: 20px;
-	font-size: 17px;
-	line-height: 1.6;
-	color: var(--lp-dim);
-}
-
-.lp-check {
-	display: grid;
-	grid-template-columns: 230px minmax(0, 1fr);
-	gap: 40px;
-	align-items: center;
-	padding: 42px 0;
-	border-top: 1px solid var(--lp-line);
-}
-
-.lp-check:last-child {
-	border-bottom: 1px solid var(--lp-line);
-}
-
-.lp-check .lp-glyph {
-	justify-self: start;
-}
-
-.lp-check-index {
-	display: block;
-	margin-bottom: 12px;
-	color: var(--lp-dim);
-}
-
-.lp-check h3 {
-	font-family: Boldonse, Inter, system-ui, sans-serif;
-	font-weight: 400;
-	font-size: clamp(21px, 2vw, 28px);
-	line-height: 1.55;
-	letter-spacing: -0.01em;
-}
-
-.lp-check p {
-	margin-top: 14px;
-	max-width: 54ch;
-	font-size: 16px;
-	line-height: 1.6;
-	color: var(--lp-dim);
-}
-
 /* ---------- responsive ---------- */
 
-@media (max-width: 1180px) {
-	.lp-hero-copy {
-		left: 48px;
-	}
-	.lp-row {
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 200px;
-		gap: 28px;
-	}
-	.lp-glyph {
-		width: 200px;
-	}
-	.lp-check {
-		grid-template-columns: 200px minmax(0, 1fr);
-		gap: 28px;
-	}
-}
-
-@media (max-width: 1023px) {
-	.lp-chapter {
-		grid-template-columns: 1fr;
-		gap: 30px;
-		padding: 10vh 0 4vh;
-	}
-	.lp-row {
-		grid-template-columns: 1fr;
-		gap: 22px;
-	}
-	.lp-glyph {
-		justify-self: start;
-	}
-	.lp-check {
-		grid-template-columns: 1fr;
-		gap: 26px;
-	}
-	/* Stacked, the drawing follows the copy — the same reading order as the
-	   ledger above it. */
-	.lp-check .lp-glyph {
-		order: 2;
-	}
-}
-
 @media (max-width: 1150px) {
-	.lp-hero {
-		display: flex;
-		flex-direction: column;
-		gap: 3rem;
-	}
-	.lp-hero-content {
-		display: flex;
-		flex-direction: column;
-		min-height: auto;
-	}
 	/* Portrait has no room to sit the canvas behind the copy, so the plane becomes
 	   an in-flow block after it. It is framed at a readable zoom, which leaves the
 	   plan running off its right side; that edge fades, so the block reads as a
@@ -1223,324 +363,22 @@
 			linear-gradient(180deg, transparent 0, #000 var(--lp-hero-margin), #000 calc(100% - var(--lp-hero-margin)), transparent 100%);
 		mask-composite: intersect;
 	}
-	.lp-hero-copy {
-		position: unset;
-		transform: none !important;
-		max-width: none;
-		padding: 76px 40px 0;
-		margin-bottom: 2rem;
-	}
-	.lp-dock {
-		position: static;
-		translate: none;
-		margin: auto 24px calc(18px + env(safe-area-inset-bottom, 0px));
-		align-self: center;
-		justify-content: center;
-		flex-wrap: wrap;
-		white-space: normal;
-		row-gap: 8px;
-		border-radius: 22px;
-		padding: 12px 16px;
-	}
-	.lp-dock-sep {
-		display: none;
-	}
 }
 
 @media (max-width: 720px) {
-	.lp-top {
-		padding: calc(20px + env(safe-area-inset-top, 0px)) 22px 20px;
-	}
-	.lp-hero-copy {
-		padding: 56px 22px 0;
-	}
-	.lp-h1 {
-		font-size: clamp(34px, 9.4vw, 42px);
-	}
 	.lp-sub {
 		margin-top: 16px;
 		font-size: 16px;
 	}
-	.lp-dock {
-		padding: 10px 14px;
-		row-gap: 6px;
-		column-gap: 8px;
-	}
-	/* On phones the two CTAs grow to fill the dock row (stacking only when they
-	   genuinely cannot fit), each a clear thumb-reachable target; the hints stay
-	   centred above and below them. */
-	.lp-dock .lp-btn {
-		flex: 1 1 auto;
-		min-height: 48px;
-	}
-	.lp-ledger,
-	.lp-checks,
-	.lp-statement,
-	.lp-close {
-		padding-left: 22px;
-		padding-right: 22px;
-	}
 	.lp-footer {
 		padding: 28px 22px calc(36px + env(safe-area-inset-bottom, 0px));
 	}
-
-	/* A chapter stage keeps a window rather than a band: at phone width the
-	   diagram's own aspect would flatten it to a strip. The drawn map pans inside
-	   a fixed-width frame; a live canvas crops at a readable zoom instead, so its
-	   right edge fades where the map runs on. */
-	.lp-stage {
-		aspect-ratio: auto;
-		height: 340px;
-	}
-	.lp-stage-drawn {
-		overflow-x: auto;
-		overflow-y: hidden;
-	}
-	.lp-stage-drawn .lp-evo {
-		width: 640px;
-		max-width: none;
-	}
-	.lp-stage-drawn::after {
-		content: "";
-		position: absolute;
-		top: 0;
-		right: 0;
-		bottom: 0;
-		width: 42px;
-		background: linear-gradient(90deg, rgba(7, 11, 22, 0), #070b16);
-		pointer-events: none;
-	}
-	.lp-stage-canvas {
-		-webkit-mask-image: linear-gradient(90deg, #000 0%, #000 86%, transparent 100%);
-		mask-image: linear-gradient(90deg, #000 0%, #000 86%, transparent 100%);
-	}
-	        /* The split view stacks: the token chain over the palette, then the trace. */
-	        .lp-stage-split {
-	                grid-template-columns: minmax(0, 1fr);
-	                grid-template-rows: 300px minmax(0, 1fr) auto;
-	                aspect-ratio: auto;
-	                height: auto;
-	        }
-	.lp-stage-split .lp-stage-half + .lp-stage-half {
-		border-left: 0;
-		border-top: 1px solid var(--lp-line);
-	}
-	.lp-stage-palette {
-		padding: 12px 16px 16px;
-	}
 }
 
-/* ---------- scroll choreography ---------- */
-
-/* Editorial heads rise as they enter the viewport — scroll-linked, where the
-   timeline API exists. Where it doesn't, the class is inert and the head sits
-   quiet, exactly as it did before. */
-@supports (animation-timeline: view()) {
-	@media (prefers-reduced-motion: no-preference) {
-		.lp-rise-scroll {
-			animation: lp-scroll-rise linear both;
-			animation-timeline: view();
-			animation-range: entry 0% cover 55%;
-		}
-	}
-}
-
-@keyframes lp-scroll-rise {
-	from {
-		opacity: 0;
-		transform: translateY(24px);
-	}
-	to {
-		opacity: 1;
-		transform: none;
-	}
-}
-
-/* The plan narrated down the page edge: one dot per quarter, in the type it
-   stands for, lit as the walk passes. Wide screens only — the hairline takes over. */
-.lp-rail {
-	position: fixed;
-	right: 22px;
-	top: 50%;
-	translate: 0 -50%;
-	z-index: 2;
-	pointer-events: none;
-}
-
-.lp-rail-track {
-	position: relative;
-	width: 2px;
-	height: 44vh;
-	background: #141b30;
-	border-radius: 2px;
-}
-
-.lp-rail-fill {
-	position: absolute;
-	inset: 0;
-	background: var(--lp-cyan);
-	border-radius: 2px;
-	transform: scaleY(0);
-	transform-origin: top;
-}
-
-.lp-rail-dot {
-	position: absolute;
-	left: 50%;
-	translate: -50% -50%;
-	width: 9px;
-	height: 9px;
-	border-radius: 50%;
-	opacity: 0.28;
-	transition: opacity 0.35s ease, scale 0.35s var(--lp-spring);
-}
-
-.lp-rail-dot.is-lit {
-	opacity: 1;
-	scale: 1.35;
-}
-
-.lp-hairline {
-	display: none;
-	position: fixed;
-	top: 0;
-	left: 0;
-	right: 0;
-	height: 2px;
-	background: #131a2e;
-	z-index: 4;
-	pointer-events: none;
-}
-
-.lp-hairline-fill {
-	height: 100%;
-	background: var(--lp-cyan);
-	transform: scaleX(0);
-	transform-origin: left;
-}
-
-/* The hero dissolves as it scrolls away — opacity only (see Hero). */
+/* The canvas's inner fill: React Flow measures this box, so it takes the height
+   of the band the page gives it. */
 .lp-hero-canvas-fade {
-	height: 100%;
-	opacity: var(--lp-hero-fade, 1);
-}
-
-/* ---------- the token trace ---------- */
-
-/* The trace rail: the alias chain made explicit, lit in the order the value
-   flows. It is gated on the stage's assembly exactly like the drawings — nothing
-   shows before the walk can run. */
-.lp-trace {
-	grid-column: 1 / -1;
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 8px 9px;
-	padding: 10px 14px;
-	border-top: 1px solid var(--lp-line);
-	background: #080d19;
-	opacity: 0;
-	transition: opacity 0.7s ease 0.2s;
-}
-
-.lp-stage.is-revealed .lp-trace {
-	opacity: 1;
-}
-
-.lp-trace-chip {
-	font-family: "DM Mono", ui-monospace, monospace;
-	font-size: 10.5px;
-	letter-spacing: 0.07em;
-	color: var(--lp-ink);
-	background: #0d1326;
-	border: 1px solid #26304e;
-	border-radius: 7px;
-	padding: 6px 10px;
-	cursor: pointer;
-	display: inline-flex;
-	align-items: center;
-	opacity: calc(0.42 + 0.58 * var(--lit, 1));
-	transition: border-color 0.25s ease;
-	-webkit-tap-highlight-color: transparent;
-}
-
-.lp-trace-chip:hover {
-	border-color: #3a4666;
-}
-
-.lp-trace-chip:focus-visible {
-	outline: 2px solid var(--lp-cyan);
-	outline-offset: 2px;
-}
-
-.lp-trace-leaf {
-	gap: 8px;
-}
-
-.lp-trace-swatches {
-	display: inline-flex;
-	gap: 3px;
-}
-
-.lp-trace-swatches i {
-	display: block;
-	width: 12px;
-	height: 12px;
-	border-radius: 3px;
-	border: 1px solid rgba(255, 255, 255, 0.22);
-}
-
-.lp-trace-link {
-	width: 20px;
-	height: 1.5px;
-	background: #2a3750;
-	opacity: calc(0.25 + 0.75 * var(--lit, 1));
-	flex: none;
-}
-
-.lp-trace-fork {
-	flex: none;
-	width: 26px;
-	height: 44px;
-}
-
-.lp-trace-fork-line {
-	fill: none;
-	stroke: #2a3750;
-	stroke-width: 1.5;
-	stroke-linecap: round;
-	stroke-linejoin: round;
-	opacity: calc(0.25 + 0.75 * var(--lit, 1));
-}
-
-.lp-trace-leaves {
-	display: grid;
-	grid-template-rows: 1fr 1fr;
-	gap: 5px;
-}
-
-/* The traced swatch rings in the palette: cyan is the trace's hot color, not a
-   type color — the cells keep their own hues. */
-.lp-pal-ring {
-	stroke: var(--lp-cyan);
-	stroke-width: 1.5;
-	opacity: calc(0.3 + 0.7 * var(--lit, 1));
-	transform-box: fill-box;
-	transform-origin: center;
-	scale: calc(0.9 + 0.1 * var(--lit, 1));
-}
-
-.lp-pal-hit {
-	cursor: pointer;
-}
-
-@media (max-width: 1150px) {
-	.lp-rail {
-		display: none;
-	}
-	.lp-hairline {
-		display: block;
-	}
+        height: 100%;
 }
 
 /* ---------- reduced motion ---------- */

@@ -16,7 +16,7 @@ import {
 import '@xyflow/react/dist/style.css';
 
 import { ComponentNode } from '@/components/nodes/ComponentNode';
-import { useInViewOnce } from '@/components/landing/useInViewOnce';
+import { useInViewOnce } from './useInViewOnce';
 import { createStarterDocument } from '@/lib/initial-elements';
 import { getAssemblyOrder, getRevealDelays, withRevealDelays } from '@/lib/revealPlan';
 import type { ComponentNodeData } from '@/types/component';

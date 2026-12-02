@@ -60,7 +60,7 @@ const PILLARS = [
   { n: '03', title: 'Map tokens to components', body: 'Bind each variant’s color roles to the tokens that define them. The map shows exactly which component lights up when a token changes.', art: <VariantCard /> },
 ];
 
-export function PillarsV3() {
+export function Pillars() {
   return (
     <RevealSection className="unt-section unt-plan" label="What you can plan">
       <div className="unt-wrap">

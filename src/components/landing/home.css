@@ -1,15 +1,15 @@
-/* Component Canvas — v3 homepage. Scoped under .unt.
+/* Component Canvas — the homepage. Scoped under .unt.
    Narrative first: the page's single clearest takeaway is that the product
    untangles the relationships in a design system — color ramps, token
-   structures, and how they map back to components. Same surface and type as the
-   other marketing pages. */
+   structures, and how they map back to components. It shares the marketing
+   surface's ground and type with the legal and roadmap pages (landing.css). */
 @import "tailwindcss";
 
 .unt {
   --unt-bg: #05070f;
   /* Shared title styling (see .lp-page-title in landing.css) knocks the display
-     type out of the page's own background; v3 is not inside .lp, so it supplies
-     that variable here. */
+     type out of the page's own background; the homepage is not inside .lp, so it
+     supplies that variable here. */
   --lp-bg: var(--unt-bg);
   --unt-ink: #edf1f8;
   --unt-dim: #9aa4b8;

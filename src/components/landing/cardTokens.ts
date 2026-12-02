@@ -1,4 +1,4 @@
-/** Shared colours and swatches for the v3 marketing diagrams. */
+/** Shared colours and swatches for the homepage diagrams. */
 export type NodeKind = 'main' | 'variant' | 'sub' | 'token';
 
 export const COLORS: Record<NodeKind, { fill: string; ink: string }> = {

@@ -10,7 +10,7 @@ const SEAMS = [
   'The hierarchy three teams remember three ways',
 ];
 
-export function SeamsV3() {
+export function Seams() {
   return (
     <RevealSection className="unt-section unt-seams" label="Why it matters">
       <div className="unt-wrap">

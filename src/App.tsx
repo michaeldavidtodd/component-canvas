@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { HashRouter, Routes, Route } from "react-router-dom";
+import { HashRouter, Routes, Route, Navigate } from "react-router-dom";
 import { lazy, Suspense } from "react";
 import { AuthProvider } from "@/hooks/auth-provider";
 import { ProjectProvider } from "@/hooks/project-provider";
@@ -18,8 +18,6 @@ const Auth = lazy(() => import("./pages/Auth"));
 const SharedProject = lazy(() => import("./pages/SharedProject"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Roadmap = lazy(() => import("./pages/Roadmap"));
-const LandingV2 = lazy(() => import("./pages/LandingV2"));
-const LandingV3 = lazy(() => import("./pages/LandingV3"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const queryClient = new QueryClient();
@@ -51,8 +49,10 @@ const App = () => (
                   <Route path="/share/:shareToken" element={<SharedProject />} />
                   <Route path="/privacy" element={<Privacy />} />
                   <Route path="/roadmap" element={<Roadmap />} />
-                  <Route path="/v2" element={<LandingV2 />} />
-                  <Route path="/v3" element={<LandingV3 />} />
+                  {/* The two earlier marketing pages are gone; their addresses
+                      still reach the site rather than a 404. */}
+                  <Route path="/v2" element={<Navigate to="/" replace />} />
+                  <Route path="/v3" element={<Navigate to="/" replace />} />
                   {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                   <Route path="*" element={<NotFound />} />
                 </Routes>
