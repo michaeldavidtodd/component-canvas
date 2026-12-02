@@ -300,11 +300,14 @@
 }
 
 /* The ramp column, in the node card's language. */
-.unt-ramp { width: 170px; background: hsl(var(--workspace)); border: 2px solid hsl(var(--border)); border-radius: 10px; padding: 10px 12px 12px; }
+.unt-ramp { width: 190px; background: hsl(var(--workspace)); border: 2px solid hsl(var(--border)); border-radius: 10px; padding: 10px 12px 12px; }
 .unt-ramp-head { display: block; font-size: 9px; letter-spacing: .12em; color: var(--unt-faint); margin-bottom: 8px; }
 .unt-ramp-row { display: flex; align-items: center; gap: 8px; padding: 2px 4px; border-radius: 6px; }
 .unt-ramp-row b { font-size: 10px; font-weight: 500; color: var(--unt-dim); }
-.unt-ramp-row em { font-style: normal; font-size: 9px; color: var(--unt-cyan); margin-left: auto; }
+/* The ringed rows name the role their shade feeds, so the arrow and the label read
+   as one annotation and never break onto a second line — the card is wide enough
+   for the longest of them. */
+.unt-ramp-row em { font-style: normal; font-size: 9px; color: var(--unt-cyan); margin-left: auto; white-space: nowrap; flex: none; }
 .unt-ramp-swatch { width: 26px; height: 13px; border-radius: 3px; border: 1px solid rgba(255,255,255,.14); flex: none; }
 .unt-ramp-row.is-ring { outline: 1.5px solid var(--unt-cyan); outline-offset: 1px; }
 .unt-ramp-row.is-ring b { color: var(--unt-ink); }
