@@ -25,6 +25,7 @@ export function Closing({ signedIn, onGuest }: { signedIn: boolean; onGuest: () 
             <Link to="/roadmap">Roadmap</Link>
             <Link to="/privacy">Privacy</Link>
           </nav>
+          <a className="unt-mono" href="https://michaeldtodd.com" target="_blank" rel="noopener noreferrer">Created by Pixel Uiz, aka Michael David Todd</a>
         </footer>
       </div>
     </RevealSection>

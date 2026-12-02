@@ -329,7 +329,7 @@
 .unt-h3 .unt-accent { color: var(--unt-accent, var(--unt-cyan)); }
 .unt-close-sub { color: var(--unt-dim); font-size: clamp(16px, 1.3vw, 20px); line-height: 1.6; max-width: 48ch; margin: 0 auto 30px; }
 .unt-close-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
-.unt-foot { position: relative; z-index: 2; max-width: 1240px; margin: clamp(44px, 7vh, 72px) auto 0; padding-top: 24px; border-top: 1px solid var(--unt-line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; color: var(--unt-faint); }
+.unt-foot { position: relative; z-index: 2; max-width: 1240px; margin: clamp(44px, 7vh, 72px) auto 0; padding-top: 24px; border-top: 1px solid var(--unt-line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 16px; color: var(--unt-faint); }
 .unt-foot a { color: var(--unt-dim); transition: color .25s; }
 .unt-foot a:hover { color: var(--unt-ink); }
 .unt-foot-links { display: inline-flex; gap: 22px; }
