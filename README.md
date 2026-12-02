@@ -40,9 +40,17 @@ pnpm desktop:build
 
 The dev server starts on port 8080 and automatically falls back to the next free port if it's taken.
 
-Set `VITE_WEB_ORIGIN` in `.env` (see `.env.example`) so share links and Supabase email redirects point at the hosted web app instead of `tauri://localhost`.
+Set `VITE_WEB_ORIGIN` in `.env` (see `.env.example`) so share links, Supabase email redirects, and the link-preview tags point at the hosted web app instead of `tauri://localhost`.
 
 The Tauri shell lives in `src-tauri/`. macOS is the primary target; Windows/Linux support is tracked separately.
+
+## Link previews
+
+Shared links get their title, description, and 1200 × 630 card from `index.html`. Every route serves the same card, because previews are scraped from the static HTML before the app boots.
+
+- `public/og.png` is the card. It is drawn by `scripts/og-card.html`: run `pnpm dev`, open `/scripts/og-card.html`, and save the PNG it renders (right-click → **Save image as…**) over `public/og.png`. Editing that page is how the card changes.
+- `og:image`, `twitter:image`, `og:url`, and `<link rel="canonical">` are written as `%SITE_ORIGIN%/…` and filled in at build time from `VITE_WEB_ORIGIN` (see `vite.config.ts`), so they are absolute in the deployed HTML and root-relative when the origin is unset.
+- Preview caches are sticky: after a deploy, re-scrape through the platform's debugger (e.g. Facebook Sharing Debugger, LinkedIn Post Inspector) or the old card can persist for days.
 
 ## Views
 

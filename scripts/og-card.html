@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Social share image — generator</title>
+    <!--
+      Draws public/og.png: the 1200x630 card that link previews show.
+
+      Serve it with `pnpm dev` and open /scripts/og-card.html. The page draws the
+      card on a canvas with the site's own fonts and colours, shows it, and writes
+      the PNG under the canvas: right-click → "Save image as…" to
+      public/og.png. Nothing here ships to the browser at runtime — it is a
+      source-side tool, which is why it lives outside src/.
+    -->
+    <style>
+      body { margin: 0; padding: 32px; background: #0b0f1a; color: #9aa4b8;
+             font: 13px/1.6 ui-monospace, monospace; }
+      h1 { color: #edf1f8; font: 400 16px/1.4 ui-monospace, monospace; letter-spacing: .08em;
+           text-transform: uppercase; margin: 0 0 16px; }
+      canvas { display: block; border-radius: 8px; box-shadow: 0 20px 60px #0008; }
+      a { color: #66ffff; }
+      p { max-width: 1200px; }
+    </style>
+  </head>
+  <body>
+    <h1>Social share image · 1200 × 630</h1>
+    <canvas id="card" width="1200" height="630"></canvas>
+    <p id="status">Drawing…</p>
+    <script type="module">
+      // The same faces the site sets (see src/main.tsx).
+      import '@fontsource/inter/latin-400.css'
+      import '@fontsource/inter/latin-500.css'
+      import '@fontsource/inter/latin-600.css'
+      import '@fontsource/boldonse/latin-400.css'
+      import '@fontsource/dm-mono/latin-400.css'
+
+      const INK = '#edf1f8'
+      const DIM = '#9aa4b8'
+      const BG = '#05070f'
+      const MAIN = '#8d5cff'
+      const VARIANT = '#29c2ff'
+      const TOKEN = '#f5b800'
+
+      const W = 1200
+      const H = 630
+      const canvas = document.getElementById('card')
+      const ctx = canvas.getContext('2d')
+
+      const roundRect = (x, y, w, h, r) => {
+        ctx.beginPath()
+        ctx.moveTo(x + r, y)
+        ctx.arcTo(x + w, y, x + w, y + h, r)
+        ctx.arcTo(x + w, y + h, x, y + h, r)
+        ctx.arcTo(x, y + h, x, y, r)
+        ctx.arcTo(x, y, x + w, y, r)
+        ctx.closePath()
+      }
+
+      async function draw() {
+        await document.fonts.load('400 120px Boldonse')
+        await document.fonts.load('400 30px Inter')
+        await document.fonts.load('500 26px "DM Mono"')
+        await document.fonts.ready
+
+        /* One idea at thumbnail size: the name, the promise, one line of
+           support. Anything set smaller than the sub-line below disappears once
+           a platform scales this to a feed, so the card carries nothing else. */
+        ctx.fillStyle = BG
+        ctx.fillRect(0, 0, W, H)
+        ctx.fillStyle = 'rgba(38, 48, 78, 0.5)'
+        for (let y = 10; y < H; y += 16) {
+          for (let x = 10; x < W; x += 16) {
+            ctx.beginPath()
+            ctx.arc(x, y, 1.1, 0, Math.PI * 2)
+            ctx.fill()
+          }
+        }
+
+        const glow = (x, y, r, colour) => {
+          const g = ctx.createRadialGradient(x, y, 0, x, y, r)
+          g.addColorStop(0, colour)
+          g.addColorStop(1, 'rgba(5, 7, 15, 0)')
+          ctx.fillStyle = g
+          ctx.fillRect(0, 0, W, H)
+        }
+        glow(980, 300, 640, 'rgba(141, 92, 255, 0.26)')
+        glow(240, 600, 460, 'rgba(102, 255, 255, 0.1)')
+
+        // Brand row
+        const markX = 96
+        const markY = 116
+        ;[MAIN, VARIANT, TOKEN, '#00e67a'].forEach((colour, i) => {
+          ctx.fillStyle = colour
+          roundRect(markX + (i % 2) * 20, markY + Math.floor(i / 2) * 20, 15, 15, 3)
+          ctx.fill()
+        })
+        ctx.fillStyle = INK
+        ctx.font = '500 26px "DM Mono", monospace'
+        ctx.letterSpacing = '3.4px'
+        ctx.fillText('COMPONENT CANVAS', markX + 58, markY + 29)
+        ctx.letterSpacing = '0px'
+
+        // Headline: as large as the frame allows, the last line in the accent.
+        const lines = ['Untangle your', 'design system.']
+        const maxWidth = W - markX * 2
+        let size = 132
+        const widths = () => lines.map((line) => {
+          ctx.font = `400 ${size}px Boldonse, sans-serif`
+          return ctx.measureText(line).width
+        })
+        let measured = widths()
+        while (Math.max(...measured) > maxWidth && size > 60) {
+          size -= 2
+          measured = widths()
+        }
+        const lead = Math.round(size * 1.34)
+        lines.forEach((line, i) => {
+          ctx.fillStyle = i === 1 ? MAIN : INK
+          ctx.font = `400 ${size}px Boldonse, sans-serif`
+          ctx.fillText(line, markX, 330 + i * lead)
+        })
+
+        ctx.fillStyle = DIM
+        ctx.font = '400 30px Inter, sans-serif'
+        ctx.fillText('Colors, tokens, and components — one connected map.', markX, 330 + lead + 84)
+
+        document.getElementById('status').innerHTML =
+          'Done · <a id="png" download="og.png">download og.png</a>'
+        document.getElementById('png').href = canvas.toDataURL('image/png')
+        window.__png = canvas.toDataURL('image/png')
+      }
+
+      draw()
+    </script>
+  </body>
+</html>
