@@ -1,0 +1,290 @@
+/* Component Canvas — "signal" homepage. Scoped under .sig.
+   Same surface as the marketing landing: night canvas, Boldonse display, DM Mono,
+   Inter body, and the five node-type colours. The drama lives in choreography:
+   the network assembles, a signal flows through it, then the copy arrives. */
+@import "tailwindcss";
+
+.sig {
+  --sig-bg: #05070f;
+  --sig-ink: #edf1f8;
+  --sig-dim: #9aa4b8;
+  --sig-faint: #6f7994;
+  --sig-line: #1d2540;
+  --sig-chip: #0d1326;
+  --sig-chip-line: #26304e;
+  --sig-cyan: #66ffff;
+  --sig-main: #8d5cff;
+  --sig-variant: #29c2ff;
+  --sig-sub: #00e67a;
+  --sig-token: #f5b800;
+  --sig-instance: #ff955c;
+  --sig-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --sig-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --sig-display: Boldonse, Inter, system-ui, sans-serif;
+  --sig-mono: "DM Mono", ui-monospace, monospace;
+
+  position: relative;
+  background: var(--sig-bg);
+  color: var(--sig-ink);
+  font-family: Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
+  scrollbar-color: #26304e #05070f;
+}
+
+.sig ::selection {
+  background: var(--sig-cyan);
+  color: #05070f;
+}
+.sig :focus-visible {
+  outline: 2px solid var(--sig-cyan);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.sig a { color: inherit; text-decoration: none; }
+
+.sig-mono {
+  font-family: var(--sig-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* progress hairline pinned to the top */
+.sig-progress {
+  position: fixed; top: 0; left: 0; height: 2px; width: 100%;
+  z-index: 60; pointer-events: none;
+  background: transparent;
+}
+.sig-progress i {
+  display: block; height: 100%; width: calc(var(--p, 0) * 100%);
+  background: linear-gradient(90deg, var(--sig-main), var(--sig-variant), var(--sig-cyan));
+  box-shadow: 0 0 12px var(--sig-variant);
+  transition: width 0.08s linear;
+}
+
+/* ============================================================ top bar */
+.sig-top {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 22px clamp(20px, 4vw, 48px);
+}
+.sig-brand { display: inline-flex; align-items: center; gap: 12px; }
+.sig-mark {
+  display: grid; grid-template-columns: repeat(2, 7px); grid-template-rows: repeat(2, 7px); gap: 2px;
+}
+.sig-mark i { border-radius: 2px; }
+.sig-mark i:nth-child(1) { background: var(--sig-main); }
+.sig-mark i:nth-child(2) { background: var(--sig-variant); }
+.sig-mark i:nth-child(3) { background: var(--sig-token); }
+.sig-mark i:nth-child(4) { background: var(--sig-sub); }
+.sig-brand b { font-family: var(--sig-mono); font-weight: 500; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sig-ink); }
+.sig-top-links { display: inline-flex; align-items: center; gap: 20px; }
+.sig-top-links a, .sig-top-links button { font-family: var(--sig-mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--sig-dim); background: none; border: 0; cursor: pointer; padding: 8px 0; transition: color .25s; }
+.sig-top-links a:hover, .sig-top-links button:hover { color: var(--sig-ink); }
+.sig-top-cta { border: 1px solid var(--sig-chip-line) !important; border-radius: 999px !important; padding: 9px 18px !important; color: var(--sig-ink) !important; background: rgba(13,19,38,.6) !important; }
+.sig-top-cta:hover { border-color: var(--sig-cyan) !important; color: var(--sig-cyan) !important; }
+
+/* ============================================================ hero */
+.sig-hero {
+  position: relative; min-height: min(100dvh, 900px); display: flex; align-items: center;
+  padding: clamp(80px, 10vh, 108px) clamp(20px, 5vw, 64px) clamp(48px, 6vh, 68px);
+  overflow: hidden; isolation: isolate;
+}
+.sig-hero-grid {
+  position: absolute; inset: 0; z-index: -3;
+  background-image:
+    radial-gradient(120% 90% at 76% 22%, rgba(139,92,255,.20), transparent 55%),
+    radial-gradient(90% 70% at 12% 92%, rgba(41,194,255,.10), transparent 55%),
+    linear-gradient(rgba(29,37,64,.45) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(29,37,64,.45) 1px, transparent 1px);
+  background-size: auto, auto, 46px 46px, 46px 46px;
+  mask-image: radial-gradient(125% 105% at 62% 42%, #000 58%, transparent 100%);
+}
+.sig-hero-glow { position: absolute; z-index: -2; border-radius: 50%; filter: blur(90px); opacity: .5; pointer-events: none; }
+.sig-hero-glow.a { width: 38vw; height: 38vw; top: -10%; right: -4%; background: rgba(139,92,255,.30); }
+.sig-hero-glow.b { width: 30vw; height: 30vw; bottom: -14%; left: -8%; background: rgba(102,255,255,.13); }
+
+.sig-hero-inner {
+  position: relative; z-index: 3; width: 100%; max-width: 1560px; margin: 0 auto;
+  display: grid; grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.32fr);
+  gap: clamp(20px, 2.6vw, 44px); align-items: center;
+}
+.sig-hero-copy { position: relative; max-width: 31rem; }
+.sig-eyebrow {
+  display: inline-flex; align-items: center; gap: 10px; margin-bottom: 24px;
+  color: var(--sig-cyan); animation: sig-fade .9s var(--sig-out) both; animation-delay: 1.15s;
+}
+.sig-eyebrow .sig-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sig-cyan); box-shadow: 0 0 12px var(--sig-cyan); animation: sig-blink 2.2s ease-in-out infinite; }
+.sig-h1 {
+  font-family: var(--sig-display); font-weight: 400; line-height: 0.96; letter-spacing: -0.01em;
+  font-size: clamp(40px, 3.9vw, 64px); line-height: 1.44; margin: 0 0 22px; text-wrap: balance;
+}
+.sig-h1-line { display: block; }
+.sig-h1-line .sig-word { display: inline-block; }
+.sig-h1-line .sig-word-in { display: inline-block; opacity: 0; transform: translateY(0.4em); filter: blur(8px); animation: sig-word 1.05s var(--sig-out) both; }
+.sig-h1 .sig-accent { color: var(--sig-variant); }
+.sig-hero-sub {
+  font-size: clamp(16px, 1.2vw, 18px); line-height: 1.6; color: var(--sig-dim); max-width: 34ch;
+  margin: 0 0 30px; animation: sig-rise .9s var(--sig-out) both; animation-delay: 2.15s;
+}
+.sig-hero-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; animation: sig-rise .9s var(--sig-out) both; animation-delay: 2.45s; }
+.sig-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  font-weight: 600; font-size: 15px; line-height: 1; min-height: 50px; padding: 16px 28px;
+  border-radius: 999px; border: 1px solid transparent; cursor: pointer; white-space: nowrap;
+  transition: transform .5s var(--sig-out), background-color .25s, border-color .25s, color .25s, box-shadow .5s var(--sig-out);
+}
+.sig-btn:hover { transform: translateY(-2px); }
+.sig-btn:active { transform: translateY(0); }
+.sig-btn-fill { background: var(--sig-cyan); color: #05070f; box-shadow: 0 0 0 0 rgba(102,255,255,0); }
+.sig-btn-fill:hover { background: #8fffff; box-shadow: 0 12px 40px -8px rgba(102,255,255,.45); }
+.sig-btn-ghost { border-color: var(--sig-chip-line); color: #c6cedf; background: rgba(13,19,38,.4); }
+.sig-btn-ghost:hover { border-color: var(--sig-variant); color: var(--sig-ink); }
+.sig-hero-note { margin-top: 22px; color: var(--sig-faint); animation: sig-rise .9s var(--sig-out) both; animation-delay: 2.7s; }
+
+/* network column */
+.sig-network { position: relative; z-index: 2; width: 100%; height: auto; }
+.sig-network svg { width: 100%; height: auto; display: block; overflow: visible; }
+.sig-net-bg { opacity: 0; animation: sig-fade 1.8s ease both; animation-delay: .1s; }
+
+/* nodes — position lives on the outer <g>, the entrance on the inner one */
+.sig-node { opacity: 0; transform: scale(.35); transform-box: fill-box; transform-origin: center; }
+.sig-hero.is-revealed .sig-node { animation: sig-pop .78s var(--sig-spring) both; }
+.sig-node-card { filter: drop-shadow(0 6px 22px rgba(0,0,0,.5)); }
+.sig-node-label { font-family: Inter, system-ui, sans-serif; font-weight: 600; font-size: 15px; fill: #edf1f8; }
+.sig-node-tag { font-family: var(--sig-mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; fill: #7c86a0; }
+.sig-node-dot { filter: drop-shadow(0 0 6px currentColor); }
+
+/* edges */
+.sig-edge { fill: none; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: .92; }
+.sig-hero.is-revealed .sig-edge { animation: sig-draw .72s var(--sig-out) both; }
+
+/* travelling signal — rides the SVG path via animateMotion */
+.sig-signal-dot { opacity: 0; filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 10px var(--sig-cyan)) drop-shadow(0 0 20px var(--sig-cyan)); }
+
+/* scroll cue */
+.sig-scroll {
+  position: absolute; left: clamp(20px, 5vw, 64px); bottom: 26px; z-index: 4;
+  display: inline-flex; align-items: center; gap: 12px; color: var(--sig-faint);
+  animation: sig-fade .9s ease both; animation-delay: 2.9s;
+}
+.sig-scroll-line { width: 52px; height: 1px; background: linear-gradient(90deg, var(--sig-cyan), transparent); position: relative; overflow: hidden; }
+.sig-scroll-line::after { content: ""; position: absolute; inset: 0; background: var(--sig-cyan); transform: translateX(-100%); animation: sig-sweep 1.8s var(--sig-out) infinite; }
+
+/* ============================================================ thesis */
+.sig-thesis { position: relative; padding: clamp(52px, 8vh, 104px) clamp(20px, 4vw, 48px); display: flex; justify-content: center; }
+.sig-thesis-inner { max-width: 1080px; text-align: center; }
+.sig-thesis .sig-h2 { font-size: clamp(28px, 3.5vw, 50px); }
+.sig-h2 {
+  font-family: var(--sig-display); font-weight: 400; letter-spacing: -0.01em;
+  font-size: clamp(30px, 4.2vw, 56px); line-height: 1.5; text-wrap: balance; margin: 0 0 26px;
+}
+.sig-h2 em { font-style: normal; color: var(--sig-variant); }
+.sig-thesis-sub { font-size: clamp(16px, 1.3vw, 20px); line-height: 1.65; color: var(--sig-dim); max-width: 52ch; margin: 0 auto; }
+.sig-thesis-sub strong { color: var(--sig-ink); font-weight: 600; }
+
+/* ============================================================ seams (sticky network narrative) */
+.sig-seams { position: relative; padding: clamp(60px, 10vh, 120px) clamp(20px, 4vw, 48px); border-top: 1px solid var(--sig-line); }
+.sig-seams-head { max-width: 760px; margin: 0 auto clamp(40px, 6vh, 64px); text-align: center; }
+.sig-seams-grid { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(28px, 4vw, 64px); align-items: start; }
+.sig-seam-steps { display: flex; flex-direction: column; gap: 8px; }
+.sig-seam-step { padding: 22px 0; border-bottom: 1px solid var(--sig-line); opacity: .38; transform: translateY(6px); transition: opacity .45s var(--sig-out), transform .45s var(--sig-out); }
+.sig-seam-step:last-child { border-bottom: 0; }
+.sig-seam-step.is-active { opacity: 1; transform: none; }
+.sig-seam-step .sig-step-n { font-family: var(--sig-mono); font-size: 11px; letter-spacing: .16em; color: var(--sig-faint); display: block; margin-bottom: 10px; }
+.sig-seam-step.is-active .sig-step-n { color: var(--sig-cyan); }
+.sig-seam-step h3 { font-family: var(--sig-display); font-weight: 400; font-size: clamp(20px, 1.8vw, 27px); line-height: 1.15; margin: 0 0 10px; letter-spacing: -0.01em; }
+.sig-seam-step p { margin: 0; color: var(--sig-dim); font-size: 16px; line-height: 1.6; max-width: 46ch; }
+.sig-seam-network { position: sticky; top: clamp(24px, 8vh, 72px); background: linear-gradient(180deg, #0a1022, #070b18); border: 1px solid var(--sig-line); border-radius: 20px; padding: clamp(18px, 2.4vw, 30px); box-shadow: 0 30px 80px -30px rgba(0,0,0,.6); }
+.sig-seam-network .sig-net-cap { font-family: var(--sig-mono); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--sig-faint); margin-bottom: 16px; }
+.sig-seam-network svg { width: 100%; height: auto; display: block; overflow: visible; }
+.sig-seam-network .sig-node { opacity: .5; transform: scale(.94); filter: saturate(.4); transition: opacity .5s var(--sig-out), transform .5s var(--sig-spring), filter .5s; }
+.sig-seam-network .sig-node.is-lit { opacity: 1; transform: scale(1); filter: saturate(1.1) drop-shadow(0 0 14px rgba(139,92,255,.35)); }
+.sig-seam-network .sig-edge { opacity: .16; stroke-dashoffset: 0; transition: opacity .5s, stroke-width .5s; }
+.sig-seam-network .sig-edge.is-lit { opacity: 1; stroke-width: 2.6; filter: drop-shadow(0 0 8px currentColor); }
+
+/* ============================================================ trace (centerpiece) */
+.sig-trace { position: relative; padding: clamp(64px, 9vh, 108px) clamp(20px, 4vw, 48px) clamp(48px, 6vh, 72px); border-top: 1px solid var(--sig-line); background: radial-gradient(120% 80% at 50% 0%, rgba(139,92,255,.10), transparent 60%); }
+.sig-trace-head { max-width: 920px; margin: 0 auto clamp(36px, 5vh, 56px); text-align: center; }
+.sig-trace-stage { max-width: 1240px; margin: 0 auto; background: linear-gradient(180deg, #0a1022, #070b18); border: 1px solid var(--sig-line); border-radius: 22px; padding: clamp(22px, 3vw, 40px); box-shadow: 0 40px 110px -40px rgba(0,0,0,.7); position: relative; overflow: hidden; }
+.sig-trace-stage::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--sig-variant), transparent); opacity: .8; }
+.sig-trace-svg-wrap { position: relative; }
+.sig-trace-svg-wrap svg { width: 100%; height: auto; display: block; overflow: visible; }
+
+/* chain segments light by --lit */
+.sig-seg { opacity: .22; transition: opacity .35s; }
+.sig-seg[data-step] { opacity: calc(.22 + var(--lit, 0) * .78); }
+.sig-seg-line { fill: none; stroke-linecap: round; transition: stroke-width .4s; }
+.sig-seg[data-step] .sig-seg-line { stroke-width: calc(2 + var(--lit, 0) * 2.4); filter: drop-shadow(0 0 calc(var(--lit, 0) * 9px) currentColor); }
+.sig-trace-node { opacity: calc(.55 + var(--lit, 0) * .45); transform: scale(calc(.94 + var(--lit, 0) * .06)); transform-box: fill-box; transform-origin: center; transition: opacity .35s, transform .4s var(--sig-spring); }
+.sig-trace-node-card { filter: drop-shadow(0 8px 24px rgba(0,0,0,.55)); }
+.sig-trace-node-dot { filter: drop-shadow(0 0 7px currentColor); }
+.sig-trace-signal { opacity: 0; pointer-events: none; transition: opacity .25s ease; filter: drop-shadow(0 0 5px #fff) drop-shadow(0 0 10px var(--sig-cyan)) drop-shadow(0 0 20px var(--sig-cyan)); }
+.sig-trace-signal.is-on { opacity: 1; }
+
+/* leaves with swatches */
+.sig-leaf-swatch { filter: drop-shadow(0 2px 6px rgba(0,0,0,.4)); }
+
+/* trace caption rail */
+.sig-trace-rail { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 18px; }
+.sig-trace-cell { padding: 12px 14px; border: 1px solid var(--sig-line); border-radius: 12px; background: rgba(10,16,34,.5); opacity: calc(.35 + var(--lit, 0) * .65); transition: opacity .35s, border-color .35s; }
+.sig-trace-cell[data-step] { border-color: color-mix(in srgb, var(--sig-cyan) calc(var(--lit, 0) * 60%), var(--sig-line)); }
+.sig-trace-cell b { display: block; font-family: var(--sig-mono); font-weight: 500; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--sig-ink); margin-bottom: 4px; }
+.sig-trace-cell span { font-size: 12px; color: var(--sig-faint); line-height: 1.4; display: block; }
+.sig-trace-swatches { display: inline-flex; gap: 5px; margin-top: 6px; }
+.sig-trace-swatches i { width: 18px; height: 18px; border-radius: 5px; border: 1px solid rgba(255,255,255,.18); display: block; }
+
+/* ============================================================ closing */
+.sig-closing { position: relative; padding: clamp(64px, 9vh, 110px) clamp(20px, 4vw, 48px) clamp(60px, 8vh, 96px); text-align: center; overflow: hidden; border-top: 1px solid var(--sig-line); }
+.sig-closing::before { content: ""; position: absolute; inset: 0; background: radial-gradient(70% 60% at 50% 40%, rgba(102,255,255,.12), transparent 65%); pointer-events: none; }
+.sig-closing-inner { position: relative; z-index: 2; max-width: 900px; margin: 0 auto; }
+.sig-h3 { font-family: var(--sig-display); font-weight: 400; font-size: clamp(32px, 4.6vw, 62px); line-height: 1.6; letter-spacing: -0.01em; text-wrap: balance; margin: 0 0 22px; }
+.sig-h3 .sig-accent { color: var(--sig-cyan); }
+.sig-closing-sub { color: var(--sig-dim); font-size: clamp(16px, 1.3vw, 20px); line-height: 1.6; max-width: 46ch; margin: 0 auto 32px; }
+.sig-closing-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+.sig-foot { position: relative; z-index: 2; max-width: 1240px; margin: clamp(50px, 8vh, 80px) auto 0; padding-top: 26px; border-top: 1px solid var(--sig-line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; color: var(--sig-faint); }
+.sig-foot a { color: var(--sig-dim); transition: color .25s; }
+.sig-foot a:hover { color: var(--sig-ink); }
+.sig-foot-links { display: inline-flex; gap: 22px; }
+
+/* ============================================================ keyframes */
+@keyframes sig-pop { 0% { opacity: 0; transform: scale(.35); } 60% { opacity: 1; transform: scale(1.06); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes sig-draw { from { stroke-dashoffset: 1; opacity: .0; } 30% { opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes sig-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sig-rise { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+@keyframes sig-word { from { opacity: 0; transform: translateY(0.4em); filter: blur(8px); } to { opacity: 1; transform: translateY(0); filter: blur(0); } }
+@keyframes sig-blink { 0%, 100% { opacity: 1; box-shadow: 0 0 12px var(--sig-cyan); } 50% { opacity: .4; box-shadow: 0 0 4px var(--sig-cyan); } }
+@keyframes sig-sweep { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(100%); } }
+@keyframes sig-signal {
+  0% { offset-distance: 0%; opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { offset-distance: 100%; opacity: 0; }
+}
+
+/* ============================================================ motion guards */
+@media (prefers-reduced-motion: reduce) {
+  .sig *, .sig *::before, .sig *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0ms !important; scroll-behavior: auto !important; }
+  .sig-signal, .sig-trace-signal { display: none !important; }
+  .sig-hero.is-revealed .sig-node { opacity: 1; transform: none; animation: none; }
+  .sig-hero.is-revealed .sig-edge { stroke-dashoffset: 0; animation: none; }
+  .sig-h1-line .sig-word-in { opacity: 1; transform: none; filter: none; animation: none; }
+  .sig-hero-sub, .sig-hero-cta, .sig-hero-note, .sig-eyebrow, .sig-scroll { opacity: 1; transform: none; animation: none; }
+}
+
+/* ============================================================ responsive */
+@media (max-width: 1023px) {
+  .sig-hero-inner { grid-template-columns: 1fr; gap: 28px; }
+  .sig-network { order: -1; }
+  .sig-seams-grid { grid-template-columns: 1fr; }
+  .sig-seam-network { position: relative; top: 0; order: 2; }
+  .sig-seam-steps { order: 1; }
+  .sig-trace-rail { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 560px) {
+  .sig-h1 { font-size: clamp(40px, 13vw, 58px); }
+  .sig-trace-rail { grid-template-columns: 1fr; }
+  .sig-top-links a:not(.sig-top-cta) { display: none; }
+}

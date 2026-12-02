@@ -18,6 +18,8 @@ const Auth = lazy(() => import("./pages/Auth"));
 const SharedProject = lazy(() => import("./pages/SharedProject"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Roadmap = lazy(() => import("./pages/Roadmap"));
+const LandingV2 = lazy(() => import("./pages/LandingV2"));
+const LandingV3 = lazy(() => import("./pages/LandingV3"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const queryClient = new QueryClient();
@@ -49,6 +51,8 @@ const App = () => (
                   <Route path="/share/:shareToken" element={<SharedProject />} />
                   <Route path="/privacy" element={<Privacy />} />
                   <Route path="/roadmap" element={<Roadmap />} />
+                  <Route path="/v2" element={<LandingV2 />} />
+                  <Route path="/v3" element={<LandingV3 />} />
                   {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                   <Route path="*" element={<NotFound />} />
                 </Routes>
