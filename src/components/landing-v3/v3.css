@@ -150,8 +150,12 @@
 .unt-untangle-head { max-width: 820px; margin: 0 auto clamp(30px, 4vh, 48px); text-align: center; }
 .unt-untangle-caption { margin-top: 16px; color: var(--unt-faint); text-align: center; }
 
-/* End-to-end stage: the real canvas, arranged into the story's columns. */
-.unt-untangle-canvas { position: relative; height: clamp(430px, 48vw, 580px); pointer-events: none; }
+/* End-to-end stage: the real canvas, arranged into the story's columns. The height
+   is the box the canvas measures itself in on its first pass; it then sets the
+   height the diagram actually needs (see StoryFlow), which is why the floor is a
+   min-height — the wide composition keeps its stage, a narrow window shrinks it
+   with the map instead of leaving the map small in a tall empty box. */
+.unt-untangle-canvas { position: relative; height: clamp(430px, 48vw, 580px); min-height: clamp(430px, 48vw, 580px); pointer-events: none; }
 .unt-untangle-canvas .react-flow { background: transparent; }
 
 /* The leaf's long alias line wants to push the card past the measured node
@@ -216,9 +220,21 @@
 .unt-foot-links { display: inline-flex; gap: 22px; }
 
 /* responsive */
-@media (max-width: 1023px) {
-  .unt-hero-inner { grid-template-columns: 1fr; gap: 30px; }
-  .unt-rel { order: -1; }
+/* Below the width the wide hero composes at (see WIDE_AREA_MIN_WIDTH in
+   src/lib/heroFit.ts, which the fit reads), the copy has the page to itself and
+   the map becomes an in-flow block under it — the shape the untangle section
+   already uses — instead of sitting behind the headline. */
+@media (max-width: 1150px) {
+  .unt-hero { flex-direction: column; align-items: stretch; justify-content: flex-start; min-height: auto; gap: 0; padding: clamp(92px, 13vh, 116px) clamp(20px, 5vw, 64px) clamp(28px, 5vh, 48px); }
+  .unt-hero-inner { order: 1; }
+  /* In-flow under the copy. The canvas block inside carries the portrait fit and
+     the edge fade, so the plan reads as a view of a larger canvas — the same
+     composition the landing hero keeps at this width. */
+  .unt-hero-canvas { position: relative; inset: auto; order: 2; width: 100%; height: auto; }
+  /* The block fades its own bottom; the section's fade would darken it twice. */
+  .unt-hero::after { display: none; }
+  /* The stage shrinks with the map; the floor is for the wide composition. */
+  .unt-untangle-canvas { min-height: 0; }
   .unt-pillars { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {

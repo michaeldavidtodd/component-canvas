@@ -6,8 +6,8 @@ import {
   ReactFlow,
   ReactFlowProvider,
   getBezierPath,
-  useNodes,
   useReactFlow,
+  useStore,
   type Edge,
   type EdgeProps,
   type Node,
@@ -67,7 +67,21 @@ const STORY_VARIANT_COLORS = [
 
 /* Button and Button Icon stay in the document but hidden: the variant reads its
    "Button /" breadcrumb from the parent node, and the leaves resolve their
-   swatches through the hidden palette — the same trick the hero's canvas uses. */
+   swatches through the hidden palette — the same trick the hero's canvas uses.
+
+   Each card's cap is set wide enough for its own content. A card whose content is
+   wider than its cap still lays out at its content width, but React Flow sizes the
+   node wrapper from the capped contribution — so the wrapper would be narrower
+   than the card, and the fit (which measures the wrappers) would compose a diagram
+   narrower than it draws. The variant's Colors rows, with their token paths, are
+   the widest card, so they set the number. */
+const STORY_CARD_WIDTH = 340;
+const STORY_CARD_DATA: Record<string, Partial<ComponentNodeData>> = {
+  '2': { variantColors: STORY_VARIANT_COLORS, maxWidth: STORY_CARD_WIDTH },
+  '22': { maxWidth: STORY_CARD_WIDTH },
+  '23': { maxWidth: STORY_CARD_WIDTH },
+};
+
 const DOCUMENT_NODES: Node<ComponentNodeData>[] = [
   ...STARTER.palette.nodes.map((node) => ({ ...node, hidden: true })),
   ...STARTER.plan.nodes.map((node) => ({
@@ -75,7 +89,7 @@ const DOCUMENT_NODES: Node<ComponentNodeData>[] = [
     hidden: node.id === '1' || node.id === '3',
     position: POSITIONS[node.id] ?? node.position,
     type: STORY_NODE_TYPES[node.id] ?? node.type,
-    data: node.id === '2' ? { ...node.data, variantColors: STORY_VARIANT_COLORS } : node.id === '22' || node.id === '23' ? { ...node.data, maxWidth: 240 } : node.data,
+    data: STORY_CARD_DATA[node.id] ? { ...node.data, ...STORY_CARD_DATA[node.id] } : node.data,
   })),
   { id: 'ramp', type: 'ramp', position: { x: 0, y: 30 }, data: { label: 'Indigo ramp', componentType: 'token', description: '' } },
   { id: 'lab-tokens', type: 'label', position: { x: 250, y: 0 }, data: { label: 'SEMANTIC TOKENS', componentType: 'token', description: '' } },
@@ -202,51 +216,75 @@ export function UntangleCanvas() {
   );
 }
 
+/** Room inside the pane, so no card edge sits on the clip line. */
+const FIT_MARGIN = 12;
+
+/** The diagram's extent in flow coordinates, read off the rendered cards. */
+const measure = (el: HTMLElement, box: DOMRect, vp: { x: number; y: number; zoom: number }) => {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  el.querySelectorAll<HTMLElement>('.react-flow__node').forEach((nodeEl) => {
+    const r = nodeEl.getBoundingClientRect();
+    if (!(r.width > 0) || !(r.height > 0)) return;
+    const x0 = (r.left - box.left - vp.x) / vp.zoom;
+    const y0 = (r.top - box.top - vp.y) / vp.zoom;
+    minX = Math.min(minX, x0);
+    minY = Math.min(minY, y0);
+    maxX = Math.max(maxX, x0 + r.width / vp.zoom);
+    maxY = Math.max(maxY, y0 + r.height / vp.zoom);
+  });
+  if (!(maxX > minX) || !(maxY > minY)) return null;
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+};
+
 /**
  * The canvas, sized to its pane instead of fitView'd inside it. fitView re-runs
  * only once and recentres the content, so its translate pushes the diagram past
  * the pane edges (the wrapper clips overflow) whenever the pane isn't the size
- * it measured. This fit is pane-aligned: the diagram's top-left sits at the
- * pane's top-left — identity transform when it fits, scaled down when the pane
- * is smaller, and re-run on every resize so nothing is ever cut off. Bounds
- * come from the rendered node cards: hidden plan/palette cards take no space
- * and this version of React Flow keeps measured sizes out of the public nodes.
+ * it measured. This fit is pane-aligned instead: the diagram's top-left sits at
+ * the pane's top-left, and it scales down to the pane's width whenever the pane
+ * is narrower than the diagram — re-run on every resize, so nothing is cut off.
+ *
+ * The stage then takes the diagram's own height at that scale (CSS keeps a floor
+ * for the wide composition), so a narrow window shows the whole map in a box its
+ * size rather than a shrinking map in a tall empty one. Bounds come from the
+ * rendered cards: hidden plan/palette cards take no space, and this version of
+ * React Flow keeps measured sizes out of the public nodes.
  */
 function StoryFlow({ containerRef }: { containerRef: RefObject<HTMLDivElement | null> }) {
   const instance = useReactFlow();
-  const nodes = useNodes();
+  // Flips once React Flow has measured every card, which is when the bounds
+  // first become readable; the resize and font-load fits cover the rest.
+  const nodesInitialized = useStore((state) => state.nodesInitialized);
 
   useLayoutEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const fit = () => {
-      const box = el.getBoundingClientRect();
       const vp = instance.getViewport();
-      if (!(box.width > 0) || !(box.height > 0) || !(vp.zoom > 0)) return;
-      let minX = Infinity;
-      let minY = Infinity;
-      let maxX = -Infinity;
-      let maxY = -Infinity;
-      el.querySelectorAll<HTMLElement>('.react-flow__node').forEach((nodeEl) => {
-        const r = nodeEl.getBoundingClientRect();
-        if (!(r.width > 0) || !(r.height > 0)) return;
-        const x0 = (r.left - box.left - vp.x) / vp.zoom;
-        const y0 = (r.top - box.top - vp.y) / vp.zoom;
-        minX = Math.min(minX, x0);
-        minY = Math.min(minY, y0);
-        maxX = Math.max(maxX, x0 + r.width / vp.zoom);
-        maxY = Math.max(maxY, y0 + r.height / vp.zoom);
-      });
-      if (!(maxX > minX) || !(maxY > minY)) return;
-      const zoom = Math.min(box.width / (maxX - minX), box.height / (maxY - minY), 1);
-      instance.setViewport({ x: -minX * zoom, y: -minY * zoom, zoom });
+      if (!(vp.zoom > 0)) return;
+      const start = el.getBoundingClientRect();
+      if (!(start.width > 0)) return;
+      const bounds = measure(el, start, vp);
+      if (!bounds) return;
+
+      const widthZoom = (start.width - 2 * FIT_MARGIN) / bounds.width;
+      const height = bounds.height * widthZoom + 2 * FIT_MARGIN;
+      if (Math.abs(start.height - height) > 1) el.style.height = `${height}px`;
+
+      // Re-read the box: it is whichever of that height and the CSS floor wins.
+      const box = el.getBoundingClientRect();
+      const zoom = Math.min(widthZoom, (box.height - 2 * FIT_MARGIN) / bounds.height, 1);
+      instance.setViewport({ x: FIT_MARGIN - bounds.x * zoom, y: FIT_MARGIN - bounds.y * zoom, zoom });
     };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(el);
     document.fonts?.ready.then(fit).catch(() => undefined);
     return () => observer.disconnect();
-  }, [instance, nodes, containerRef]);
+  }, [instance, nodesInitialized, containerRef]);
 
   return (
     <ReactFlow
