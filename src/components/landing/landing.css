@@ -460,9 +460,10 @@
    deep and a palette seventeen rows deep need the height, and a split view has
    two views to fit rather than one. */
 .lp-stage-split {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-	aspect-ratio: 1250 / 900;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+        aspect-ratio: 1250 / 985;
 }
 
 .lp-stage-half {
@@ -1170,6 +1171,11 @@
 }
 
 @media (max-width: 1150px) {
+	.lp-hero {
+		display: flex;
+		flex-direction: column;
+		gap: 3rem;
+	}
 	.lp-hero-content {
 		display: flex;
 		flex-direction: column;
@@ -1205,8 +1211,8 @@
 		mask-composite: intersect;
 	}
 	.lp-hero-copy {
-		position: static;
-		transform: none;
+		position: unset;
+		transform: none !important;
 		max-width: none;
 		padding: 76px 40px 0;
 		margin-bottom: 2rem;
@@ -1295,18 +1301,232 @@
 		-webkit-mask-image: linear-gradient(90deg, #000 0%, #000 86%, transparent 100%);
 		mask-image: linear-gradient(90deg, #000 0%, #000 86%, transparent 100%);
 	}
-	/* The split view stacks: the token chain over the palette. */
-	.lp-stage-split {
-		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: 320px minmax(0, 1fr);
-		height: auto;
-	}
+	        /* The split view stacks: the token chain over the palette, then the trace. */
+	        .lp-stage-split {
+	                grid-template-columns: minmax(0, 1fr);
+	                grid-template-rows: 300px minmax(0, 1fr) auto;
+	                aspect-ratio: auto;
+	                height: auto;
+	        }
 	.lp-stage-split .lp-stage-half + .lp-stage-half {
 		border-left: 0;
 		border-top: 1px solid var(--lp-line);
 	}
 	.lp-stage-palette {
 		padding: 12px 16px 16px;
+	}
+}
+
+/* ---------- scroll choreography ---------- */
+
+/* Editorial heads rise as they enter the viewport — scroll-linked, where the
+   timeline API exists. Where it doesn't, the class is inert and the head sits
+   quiet, exactly as it did before. */
+@supports (animation-timeline: view()) {
+	@media (prefers-reduced-motion: no-preference) {
+		.lp-rise-scroll {
+			animation: lp-scroll-rise linear both;
+			animation-timeline: view();
+			animation-range: entry 0% cover 55%;
+		}
+	}
+}
+
+@keyframes lp-scroll-rise {
+	from {
+		opacity: 0;
+		transform: translateY(24px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+/* The plan narrated down the page edge: one dot per quarter, in the type it
+   stands for, lit as the walk passes. Wide screens only — the hairline takes over. */
+.lp-rail {
+	position: fixed;
+	right: 22px;
+	top: 50%;
+	translate: 0 -50%;
+	z-index: 2;
+	pointer-events: none;
+}
+
+.lp-rail-track {
+	position: relative;
+	width: 2px;
+	height: 44vh;
+	background: #141b30;
+	border-radius: 2px;
+}
+
+.lp-rail-fill {
+	position: absolute;
+	inset: 0;
+	background: var(--lp-cyan);
+	border-radius: 2px;
+	transform: scaleY(0);
+	transform-origin: top;
+}
+
+.lp-rail-dot {
+	position: absolute;
+	left: 50%;
+	translate: -50% -50%;
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	opacity: 0.28;
+	transition: opacity 0.35s ease, scale 0.35s var(--lp-spring);
+}
+
+.lp-rail-dot.is-lit {
+	opacity: 1;
+	scale: 1.35;
+}
+
+.lp-hairline {
+	display: none;
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 2px;
+	background: #131a2e;
+	z-index: 4;
+	pointer-events: none;
+}
+
+.lp-hairline-fill {
+	height: 100%;
+	background: var(--lp-cyan);
+	transform: scaleX(0);
+	transform-origin: left;
+}
+
+/* The hero dissolves as it scrolls away — opacity only (see Hero). */
+.lp-hero-canvas-fade {
+	height: 100%;
+	opacity: var(--lp-hero-fade, 1);
+}
+
+/* ---------- the token trace ---------- */
+
+/* The trace rail: the alias chain made explicit, lit in the order the value
+   flows. It is gated on the stage's assembly exactly like the drawings — nothing
+   shows before the walk can run. */
+.lp-trace {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 9px;
+	padding: 10px 14px;
+	border-top: 1px solid var(--lp-line);
+	background: #080d19;
+	opacity: 0;
+	transition: opacity 0.7s ease 0.2s;
+}
+
+.lp-stage.is-revealed .lp-trace {
+	opacity: 1;
+}
+
+.lp-trace-chip {
+	font-family: "DM Mono", ui-monospace, monospace;
+	font-size: 10.5px;
+	letter-spacing: 0.07em;
+	color: var(--lp-ink);
+	background: #0d1326;
+	border: 1px solid #26304e;
+	border-radius: 7px;
+	padding: 6px 10px;
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	opacity: calc(0.42 + 0.58 * var(--lit, 1));
+	transition: border-color 0.25s ease;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.lp-trace-chip:hover {
+	border-color: #3a4666;
+}
+
+.lp-trace-chip:focus-visible {
+	outline: 2px solid var(--lp-cyan);
+	outline-offset: 2px;
+}
+
+.lp-trace-leaf {
+	gap: 8px;
+}
+
+.lp-trace-swatches {
+	display: inline-flex;
+	gap: 3px;
+}
+
+.lp-trace-swatches i {
+	display: block;
+	width: 12px;
+	height: 12px;
+	border-radius: 3px;
+	border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.lp-trace-link {
+	width: 20px;
+	height: 1.5px;
+	background: #2a3750;
+	opacity: calc(0.25 + 0.75 * var(--lit, 1));
+	flex: none;
+}
+
+.lp-trace-fork {
+	flex: none;
+	width: 26px;
+	height: 44px;
+}
+
+.lp-trace-fork-line {
+	fill: none;
+	stroke: #2a3750;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	opacity: calc(0.25 + 0.75 * var(--lit, 1));
+}
+
+.lp-trace-leaves {
+	display: grid;
+	grid-template-rows: 1fr 1fr;
+	gap: 5px;
+}
+
+/* The traced swatch rings in the palette: cyan is the trace's hot color, not a
+   type color — the cells keep their own hues. */
+.lp-pal-ring {
+	stroke: var(--lp-cyan);
+	stroke-width: 1.5;
+	opacity: calc(0.3 + 0.7 * var(--lit, 1));
+	transform-box: fill-box;
+	transform-origin: center;
+	scale: calc(0.9 + 0.1 * var(--lit, 1));
+}
+
+.lp-pal-hit {
+	cursor: pointer;
+}
+
+@media (max-width: 1150px) {
+	.lp-rail {
+		display: none;
+	}
+	.lp-hairline {
+		display: block;
 	}
 }
 

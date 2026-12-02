@@ -107,6 +107,10 @@ export function HeroCanvas() {
 			aria-hidden="true"
 			style={{ visibility: arranged ? 'visible' : 'hidden' }}
 		>
+			{/* The settle animation lives on the outer wrapper; the scroll fade lives on this
+			    inner one, so the two never fight over opacity. A scale or translate here would
+			    also inflate the handle measurements React Flow takes — opacity only. */}
+			<div className="lp-hero-canvas-fade">
 			<ReactFlowProvider>
 				<ReactFlow
 					nodes={nodes}
@@ -132,6 +136,7 @@ export function HeroCanvas() {
 					<FitToPlan />
 				</ReactFlow>
 			</ReactFlowProvider>
+				</div>
 		</div>
-	);
-}
+		);
+	}

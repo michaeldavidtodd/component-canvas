@@ -112,8 +112,8 @@ export function Checks() {
 		<section className="lp-checks" aria-label="Import, token health, and the advisor">
 			<div className="lp-checks-inner">
 				<div className="lp-checks-head">
-					<h2 className="lp-h2">Checks, input, and a second opinion.</h2>
-					<p>The map is not only a drawing. It takes a stylesheet in, audits its own token layer, and can be reviewed by an advisor reading the same plan.</p>
+					<h2 className="lp-h2 lp-rise-scroll">Checks, input, and a second opinion.</h2>
+					<p className="lp-rise-scroll">The map is not only a drawing. It takes a stylesheet in, audits its own token layer, and can be reviewed by an advisor reading the same plan.</p>
 				</div>
 				{CHECKS.map((check) => (
 					<Check key={check.index} check={check} />

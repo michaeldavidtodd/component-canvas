@@ -13,8 +13,8 @@ export function Closing({ signedIn, onGuest }: { signedIn: boolean; onGuest: () 
 
 	return (
 		<section className="lp-close" aria-label="Sign up">
-			<h2>Start with the map.</h2>
-			<p className="lp-sub">
+			<h2 className="lp-rise-scroll">Start with the map.</h2>
+			<p className="lp-sub lp-rise-scroll">
 				Sign-up is open and free. Bring your next component, variant, or token —
 				leave with a plan your team can actually build.
 			</p>

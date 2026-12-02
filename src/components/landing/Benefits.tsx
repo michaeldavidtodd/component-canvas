@@ -118,8 +118,8 @@ export function Benefits() {
 		<section className="lp-ledger" aria-label="Why map first">
 			<div className="lp-ledger-inner">
 				<div className="lp-ledger-head">
-					<h2 className="lp-h2">Why teams map first</h2>
-					<p>The payoff is not a prettier diagram. It is fewer wrong structures surviving into the library.</p>
+					<h2 className="lp-h2 lp-rise-scroll">Why teams map first</h2>
+					<p className="lp-rise-scroll">The payoff is not a prettier diagram. It is fewer wrong structures surviving into the library.</p>
 				</div>
 				{ROWS.map((r) => (
 					<Row key={r.h} row={r} />

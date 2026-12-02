@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { Edge, Node } from '@xyflow/react';
 
 import { getEdgeColor } from '@/lib/connectionTypes';
@@ -11,6 +11,7 @@ import type { ComponentNodeData } from '@/types/component';
 
 import { StageCanvas } from './StageCanvas';
 import { useInViewOnce } from './useInViewOnce';
+import { useTrace, type TraceApi } from './useTrace';
 
 /* The chapters' four stage examples. Two mount the app's own canvas — the
    component tree, and the starter plan's token chain — because a product that
@@ -35,14 +36,18 @@ import { useInViewOnce } from './useInViewOnce';
  * chapter's box also holds the copy, so a chapter threshold would fire while the
  * well was still under the fold and play the assembly where nobody could see it.
  */
-function Stage({ label, description, className, children }: {
+function Stage({ label, description, wellLabel, className, wellRef, children }: {
 	label: string;
 	/** What the drawing shows, for readers who cannot see it. Omit if it has controls. */
 	description?: string;
+	/** Label for a drawing with controls — the well stays a group, not an image. */
+	wellLabel?: string;
 	className?: string;
+	/** Receives the well element, so a sibling (the trace) can watch it. */
+	wellRef?: { current: HTMLDivElement | null };
 	children: ReactNode;
 }) {
-	const { ref, on } = useInViewOnce<HTMLDivElement>(0.25);
+	const { ref, on } = useInViewOnce<HTMLDivElement>(0.25, wellRef);
 
 	return (
 		<div className="lp-stage-wrap">
@@ -50,8 +55,8 @@ function Stage({ label, description, className, children }: {
 			<div
 				ref={ref}
 				className={`lp-stage${className ? ` ${className}` : ''}${on ? ' is-revealed' : ''}`}
-				role={description ? 'img' : undefined}
-				aria-label={description}
+				role={description ? 'img' : wellLabel ? 'group' : undefined}
+				aria-label={description ?? wellLabel}
 			>
 				{children}
 			</div>
@@ -323,9 +328,29 @@ const TOKEN_FRAME: FramedViewportOptions = { ...STAGE_FRAME, margin: 14, minZoom
 const [PALETTE] = listColorPalettes(STARTER.palette.nodes, STARTER.palette.edges);
 if (!PALETTE) throw new Error('The starter palette did not come out as a grid.');
 
-/** Every swatch cell the plan's leaves resolve to, across every theme. */
-const USED_SWATCH_IDS = new Set(STARTER.plan.nodes.flatMap((node) => Object.values(node.data.tokenThemeLiterals ?? {})));
 const SWATCHES_BY_ID = new Map(STARTER.palette.nodes.filter((node) => isPaletteSwatch(node.data)).map((node) => [node.id, node]));
+
+/* The two leaves the alias chain bottoms out in, with the trace step each one
+   lights at. The trace is a walk along the chain, so each segment lights once,
+   in flow order — see useTrace. */
+const LEAF_CHIPS = [
+	{ leafId: '22', step: 2, name: 'foreground' },
+	{ leafId: '23', step: 3, name: 'background' },
+] as const;
+
+/** Each leaf's swatch colors, per theme, read straight from the document. */
+const LEAF_SWATCHES: Record<string, string[]> = {};
+/** Reverse map: swatch cell id → the trace step that lights it. */
+const SWATCH_STEP = new Map<string, number>();
+
+for (const { leafId, step } of LEAF_CHIPS) {
+	const leaf = STARTER.plan.nodes.find((node) => node.id === leafId);
+	const swatchIds = Object.values(leaf?.data.tokenThemeLiterals ?? {});
+	LEAF_SWATCHES[leafId] = swatchIds
+		.map((id) => SWATCHES_BY_ID.get(id)?.data.tokenValue)
+		.filter((v): v is string => Boolean(v));
+	for (const id of swatchIds) SWATCH_STEP.set(id, step);
+}
 
 /**
  * The hue rows the crop shows: Tailwind's palette is 26 hues, and a stage half
@@ -356,7 +381,7 @@ const PALETTE_VIEW = { width: 344, height: CAPTION_Y + 10 };
  * own cells, with a ring around the swatches the token leaves resolve to. It is
  * the app's palette grid, not a second colour scheme.
  */
-function PaletteCrop() {
+function PaletteCrop({ trace }: { trace: TraceApi }) {
 	return (
 		<svg
 			className="lp-palette"
@@ -379,18 +404,32 @@ function PaletteCrop() {
 			))}
 			{CROP_ROWS.map((row, rowIndex) => (
 				<text key={row} x={16} y={GRID_TOP + rowIndex * (CELL_H + CELL_GAP) + CELL_H / 2 + 3.5} className="lp-pal-hue">{row}</text>
-			))}
-			{CROP_ROWS.map((row, rowIndex) =>
-				PALETTE.columns.map((column, columnIndex) => {
+			                        ))}
+			                        {CROP_ROWS.map((row, rowIndex) =>
+			                                PALETTE.columns.map((column, columnIndex) => {
 					const cellId = PALETTE.cellByPosition.get(paletteCellKey(row, column));
 					const value = cellId ? SWATCHES_BY_ID.get(cellId)?.data.tokenValue : undefined;
+					const ringStep = cellId ? SWATCH_STEP.get(cellId) : undefined;
 					const x = GRID_LEFT + columnIndex * (CELL_W + CELL_GAP);
 					const y = GRID_TOP + rowIndex * (CELL_H + CELL_GAP);
 					return (
 						<g key={`${row}-${column}`}>
 							<rect x={x} y={y} width={CELL_W} height={CELL_H} rx={2} fill={value ?? 'transparent'} stroke="#2a3750" strokeWidth={1} />
-							{cellId && USED_SWATCH_IDS.has(cellId) && (
-								<rect x={x - 2} y={y - 2} width={CELL_W + 4} height={CELL_H + 4} rx={4} fill="none" stroke="#66ffff" strokeWidth={1.5} />
+							{ringStep !== undefined && (
+								<g data-step={ringStep}>
+									<rect x={x - 2} y={y - 2} width={CELL_W + 4} height={CELL_H + 4} rx={4} fill="none" className="lp-pal-ring" />
+									<rect
+										x={x - 2}
+										y={y - 2}
+										width={CELL_W + 4}
+										height={CELL_H + 4}
+										className="lp-pal-hit"
+										fill="transparent"
+										onMouseEnter={() => trace.hover(ringStep)}
+										onMouseLeave={() => trace.hover(null)}
+										onClick={() => trace.pin(ringStep)}
+									/>
+								</g>
 							)}
 						</g>
 					);
@@ -405,19 +444,86 @@ function PaletteCrop() {
 	);
 }
 
+/* ---------- the token trace rail  ---------- */
+
+/**
+ * The alias chain made explicit as a walk — brand → primary → foreground |
+ * background — with the leaf chips carrying the swatches they resolve to. It is
+ * the mechanism the chapter copy describes, drawn as a strip under the two halves:
+ * the same document, lit in the order the value flows. Every segment and traced
+ * swatch jumps the walk there on hover; clicking pins it.
+ */
+function TraceStrip({ trace }: { trace: TraceApi }) {
+	return (
+		<div className="lp-trace" role="group" aria-label="Trace the token alias chain">
+			<button
+				type="button"
+				className="lp-trace-chip"
+				data-step="0"
+				onMouseEnter={() => trace.hover(0)}
+				onMouseLeave={() => trace.hover(null)}
+				onClick={() => trace.pin(0)}
+			>
+				brand
+			</button>
+			<span className="lp-trace-link" data-step="1" aria-hidden="true" />
+			<button
+				type="button"
+				className="lp-trace-chip"
+				data-step="1"
+				onMouseEnter={() => trace.hover(1)}
+				onMouseLeave={() => trace.hover(null)}
+				onClick={() => trace.pin(1)}
+			>
+				primary
+			</button>
+			<svg className="lp-trace-fork" viewBox="0 0 26 44" aria-hidden="true">
+				<path className="lp-trace-fork-line" data-step="1" d="M1 22 H9" />
+				<path className="lp-trace-fork-line" data-step="2" d="M9 22 V10 H25" />
+				<path className="lp-trace-fork-line" data-step="3" d="M9 22 V34 H25" />
+			</svg>
+			<div className="lp-trace-leaves">
+				{LEAF_CHIPS.map(({ leafId, step, name }) => (
+					<button
+						key={leafId}
+						type="button"
+						className="lp-trace-chip lp-trace-leaf"
+						data-step={step}
+						onMouseEnter={() => trace.hover(step)}
+						onMouseLeave={() => trace.hover(null)}
+						onClick={() => trace.pin(step)}
+					>
+						{name}
+						<span className="lp-trace-swatches" aria-hidden="true">
+							{LEAF_SWATCHES[leafId].map((color, index) => (
+								<i key={index} style={{ background: color }} />
+							))}
+						</span>
+					</button>
+				))}
+			</div>
+		</div>
+	);
+}
+
 export function TokensStage() {
+	const wellRef = useRef<HTMLDivElement>(null);
+	const trace = useTrace(wellRef);
+
 	return (
 		<Stage
 			label="Token trace"
-			description="The alias chain on the canvas beside the palette view: one hue per row, one shade per column, one token per cell"
+			wellLabel="Token trace — the alias chain on the canvas beside the palette it resolves to"
 			className="lp-stage-split"
+			wellRef={wellRef}
 		>
-			<div className="lp-stage-half">
+			<div className="lp-stage-half lp-stage-chain" aria-hidden="true">
 				<StageCanvas nodes={TOKEN_CANVAS.nodes} edges={TOKEN_CANVAS.edges} frame={TOKEN_FRAME} />
 			</div>
 			<div className="lp-stage-half lp-stage-palette">
-				<PaletteCrop />
+				<PaletteCrop trace={trace} />
 			</div>
+			<TraceStrip trace={trace} />
 		</Stage>
 	);
 }

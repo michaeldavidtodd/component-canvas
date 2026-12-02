@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { HeroCanvas } from './HeroCanvas';
@@ -11,8 +12,42 @@ import { Button } from '../ui/button';
 
 export function Hero({ signedIn, loading, onGuest }: { signedIn: boolean; loading: boolean; onGuest: () => void }) {
 	const navigate = useNavigate();
+	const sectionRef = useRef<HTMLElement>(null);
+	const copyRef = useRef<HTMLDivElement>(null);
+
+	/* Scroll choreography for the hero: the copy recedes a beat slower than the page
+	   and fades, the canvas dissolves behind it — a depth cue, not a filter. Both are
+	   driven straight onto styles (never state), skipped for reduced motion, and the
+	   canvas moves opacity only: anything that rescales or shifts it would inflate the
+	   handle measurements React Flow takes and leave the edges drawn off their cards. */
+	useEffect(() => {
+		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		const section = sectionRef.current;
+		const copy = copyRef.current;
+		if (!section || !copy) return;
+
+		/* Synchronous, like the stage's own in-view check: correctness must not depend
+		   on requestAnimationFrame, which is frozen in occluded tabs. */
+		const apply = () => {
+			const y = window.scrollY;
+			const vh = window.innerHeight;
+			const p = Math.min(1, Math.max(0, y / (vh * 0.85)));
+			copy.style.transform = `translateY(calc(-50% + ${(y * 0.22).toFixed(1)}px))`;
+			copy.style.opacity = String(1 - p * 0.88);
+			section.style.setProperty('--lp-hero-fade', String(1 - p * 0.6));
+		};
+
+		apply();
+		window.addEventListener('scroll', apply, { passive: true });
+		window.addEventListener('resize', apply);
+		return () => {
+			window.removeEventListener('scroll', apply);
+			window.removeEventListener('resize', apply);
+		};
+	}, []);
+
 	return (
-		<section className="lp-hero" aria-label="Component Canvas — introduction">
+		<section ref={sectionRef} className="lp-hero" aria-label="Component Canvas — introduction">
 			<div className="lp-hero-content">
 				<header className="lp-top">
 					<span className="lp-brand">
@@ -23,7 +58,7 @@ export function Hero({ signedIn, loading, onGuest }: { signedIn: boolean; loadin
 						? <Link className="lp-mono" to="/app">Open app →</Link>
 						: <Link className="lp-mono" to="/auth">Sign in</Link>}
 				</header>
-				<div className="lp-hero-copy">
+				<div className="lp-hero-copy" ref={copyRef}>
 					<h1 className="lp-h1 lp-page-title">Your whole component system, on one map.</h1>
 					<p className="lp-sub">Scaffold a new design system from scratch or audit existing tokens with CSS import. Get help and fix issues with the AI advisor.</p>
 				</div>

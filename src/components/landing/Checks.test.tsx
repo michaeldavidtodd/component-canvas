@@ -6,6 +6,16 @@ import { Chapters } from "@/components/landing/Chapters";
 import { Checks } from "@/components/landing/Checks";
 
 describe("Chapters", () => {
+	it("renders the alias chain as a traceable rail", () => {
+		const html = renderToStaticMarkup(<Chapters />);
+
+		expect(html).toContain("Trace the token alias chain");
+		expect(html).toContain("brand");
+		expect(html).toContain("primary");
+		expect(html).toContain("foreground");
+		expect(html).toContain("background");
+	});
+
 	it("names the palette view rather than only drawing it", () => {
 		const html = renderToStaticMarkup(<Chapters />);
 

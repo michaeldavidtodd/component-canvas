@@ -44,8 +44,8 @@ export function Chapters() {
 	return (
 		<section className="lp-chapters" aria-label="How it works">
 			<div className="lp-chapters-head">
-				<h2 className="lp-h2">How the map works</h2>
-				<p>Every way into the same system. Scroll — each one assembles as it arrives.</p>
+				<h2 className="lp-h2 lp-rise-scroll">How the map works</h2>
+				<p className="lp-rise-scroll">Every way into the same system. Scroll — each one assembles as it arrives.</p>
 			</div>
 			<div className="lp-chapters-grid">
 				{CHAPTERS.map((c) => (
