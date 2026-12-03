@@ -129,7 +129,7 @@ export default function Docs() {
 			</header>
 
 			<main className="lp-docs-shell">
-				<nav className="lp-docs-toc" aria-label="On this page">
+				<nav className="lp-docs-toc max-lg:hidden!" aria-label="On this page">
 					<span className="lp-docs-toc-kicker">On this page</span>
 					{SECTIONS.map((section) => (
 						<TocLink key={section.id} id={section.id} label={section.label} active={activeId === section.id} />
