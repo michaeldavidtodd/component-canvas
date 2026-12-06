@@ -90,7 +90,7 @@ export const COMPONENT_TYPE_META: Record<ComponentType, ComponentTypeMeta> = {
 	  group: {
 	    type: "group",
 	    label: "Group",
-	    description: "A collection of related nodes, such as an imported stylesheet",
+	    description: "A collection of related nodes",
 	    icon: FolderTree,
 	    bgClass: "bg-component-group",
 	    borderClass: "border-component-group",

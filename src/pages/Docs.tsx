@@ -158,7 +158,7 @@ export default function Docs() {
 
 					<Section id="views" title="The three views">
 						<p className="lp-docs-p">
-							Switch views from the <strong>View</strong> menu in the dock. All three read and edit the same project, but focus on different segments.
+							Switch views from the <strong>Menu</strong> in the dock. All three read and edit the same project, but focus on different segments.
 						</p>
 						<h3 className="lp-docs-h3">Canvas</h3>
 						<p className="lp-docs-p">
@@ -174,7 +174,7 @@ export default function Docs() {
 						</p>
 						<h3 className="lp-docs-h3">Lock editing</h3>
 						<p className="lp-docs-p">
-							The View menu also holds <strong>Lock editing</strong>, which freezes changes by hand in all views.
+							The dock menu's <strong>Project</strong> column also holds <strong>Lock editing</strong>, which freezes changes by hand in all views.
 						</p>
 					</Section>
 

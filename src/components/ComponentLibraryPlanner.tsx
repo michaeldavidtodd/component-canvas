@@ -11,6 +11,7 @@ import { PaletteView } from "./PaletteView";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 import { CssImportDialog } from "./CssImportDialog";
 import { SettingsDialog } from "./SettingsDialog";
+import type { SettingsSection } from "@/lib/settingsSections";
 
 import { PropertiesPanel } from "./PropertiesPanel";
 import { TokenHealth } from "./TokenHealth";
@@ -315,6 +316,10 @@ export const ComponentLibraryPlanner = ({
 	const [showProjectBrowser, setShowProjectBrowser] = useState(false);
 	const [showCssImport, setShowCssImport] = useState(false);
 	const [showSettings, setShowSettings] = useState(false);
+	// Which settings section the dialog opens on. The dock's Settings menu deep
+	// links here; it resets to undefined so reopening lands on the dialog's own
+	// default rather than the last section this session asked for.
+	const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>(undefined);
 	const [isProjectInitialized, setIsProjectInitialized] = useState(false);
 	// A new file is seeded with the plan in the optimizer's order but without the
 	// cards' real sizes. The canvas arranges it once React Flow has measured them,
@@ -446,7 +451,7 @@ export const ComponentLibraryPlanner = ({
 		});
 	}, [nodes]);
 
-	        const { currentProject, versions, versionsLoading, autoSaveEnabled, setAutoSaveEnabled, saveVersion, autoSave, loadVersion, deleteVersion } = useProject();
+	        const { currentProject, versions, versionsLoading, autoSaveEnabled, setAutoSaveEnabled, saveVersion, autoSave, loadVersion, deleteVersion, updateProject } = useProject();
 	        const { toast } = useToast();
 
 	        // Account changes for Settings. Deletion drops the session itself, so this
@@ -1484,6 +1489,20 @@ export const ComponentLibraryPlanner = ({
 		setShowOnboarding(true);
 	};
 
+	// The header renames the open project in place; this is the save behind it.
+	const handleRenameProject = async (name: string) => {
+		if (!currentProject) return;
+		try {
+			await updateProject(currentProject.id, { name });
+		} catch {
+			toast({
+				title: "Couldn't rename the project",
+				description: "Try again.",
+				variant: "destructive",
+			});
+		}
+	};
+
 	return (
 		<ReactFlowProvider>
 			{!isSharedView && <ProjectManager onProjectLoaded={handleProjectLoaded} onInitialized={setIsProjectInitialized} />}
@@ -1505,10 +1524,6 @@ export const ComponentLibraryPlanner = ({
 						onUndo={undo}
 						onRedo={redo}
 						onShowHistory={handleToggleVersionHistory}
-						showTokenHealth={showTokenHealth}
-						onToggleTokenHealth={handleToggleTokenHealth}
-						onOpenAiReview={() => setShowAiReview(true)}
-						onOpenSettings={() => setShowSettings(true)}
 						readOnly={isSharedView || isMobile}
 						previewVersion={previewVersion}
 						previewMode={showVersionHistory}
@@ -1521,6 +1536,7 @@ export const ComponentLibraryPlanner = ({
 						onColorThemeChange={setColorThemeId}
 						paletteNodesVisible={showPaletteNodes}
 						onTogglePaletteNodes={() => setShowPaletteNodes((visible) => !visible)}
+						onRenameProject={handleRenameProject}
 					/>
 				)}
 
@@ -1698,9 +1714,43 @@ export const ComponentLibraryPlanner = ({
 									/>
 								)}
 
-								{/* Primary navigation: floating dock with add, layout, view, project, and account menus */}
+								{/* Primary navigation: the dock's menu holds the views, review, and settings; its bar holds the editing tools. */}
 								{!isSharedView && !isUIHidden && (
-									<NodeDock isMobile={isMobile} onAddNode={addNode} onStartDraft={handleStartDraft} onImportCss={() => setShowCssImport(true)} onSmartLayout={() => onLayout("TB")} onCleanupLayout={cleanupLayout} autoSmartLayout={autoSmartLayout} onToggleAutoSmartLayout={() => setAutoSmartLayout(!autoSmartLayout)} onToggleUI={() => setIsUIHidden(true)} viewMode={viewMode} onViewModeChange={setViewMode} isLocked={isCanvasLocked} onToggleLock={() => handleCanvasLockChange(!isCanvasLocked)} user={user} isAnonymous={isAnonymous} currentProject={currentProject} onSave={handleManualSave} onShowVersions={handleToggleVersionHistory} onShowProjects={() => setShowProjectBrowser(true)} autoSaveEnabled={autoSaveEnabled} onToggleAutoSave={() => setAutoSaveEnabled(!autoSaveEnabled)} onSignOut={handleSignOut} onNavigateToAuth={() => navigate("/auth")} onResetOnboarding={handleResetOnboarding} onOpenSettings={() => setShowSettings(true)} displayName={accountSettings.account?.name} />
+									<NodeDock
+										isMobile={isMobile}
+										onAddNode={addNode}
+										onStartDraft={handleStartDraft}
+										onImportCss={() => setShowCssImport(true)}
+										onSmartLayout={() => onLayout("TB")}
+										onCleanupLayout={cleanupLayout}
+										autoSmartLayout={autoSmartLayout}
+										onToggleAutoSmartLayout={() => setAutoSmartLayout(!autoSmartLayout)}
+										onToggleUI={() => setIsUIHidden(true)}
+										viewMode={viewMode}
+										onViewModeChange={setViewMode}
+										isLocked={isCanvasLocked}
+										onToggleLock={() => handleCanvasLockChange(!isCanvasLocked)}
+										showTokenHealth={showTokenHealth}
+										onToggleTokenHealth={handleToggleTokenHealth}
+										showAiReview={showAiReview}
+										onOpenAiReview={() => setShowAiReview(true)}
+										user={user}
+										isAnonymous={isAnonymous}
+										currentProject={currentProject}
+										onSave={handleManualSave}
+										onShowVersions={handleToggleVersionHistory}
+										onShowProjects={() => setShowProjectBrowser(true)}
+										autoSaveEnabled={autoSaveEnabled}
+										onToggleAutoSave={() => setAutoSaveEnabled(!autoSaveEnabled)}
+										onSignOut={handleSignOut}
+										onNavigateToAuth={() => navigate("/auth")}
+										onResetOnboarding={handleResetOnboarding}
+										onOpenSettings={(section) => {
+											setSettingsSection(section);
+											setShowSettings(true);
+										}}
+										displayName={accountSettings.account?.name}
+									/>
 								)}
 								{!isSharedView && isUIHidden && !isMobile && (
 									<button
@@ -1742,7 +1792,13 @@ export const ComponentLibraryPlanner = ({
 
 			<SettingsDialog
 				open={showSettings}
-				onOpenChange={setShowSettings}
+				onOpenChange={(open) => {
+					setShowSettings(open);
+					// Drop the deep link once the dialog closes, so the next open
+					// starts on the dialog's own default section.
+					if (!open) setSettingsSection(undefined);
+				}}
+				initialSection={settingsSection}
 				autoSmartLayout={autoSmartLayout}
 				onToggleAutoSmartLayout={() => setAutoSmartLayout(!autoSmartLayout)}
 				paletteNodesVisible={showPaletteNodes}

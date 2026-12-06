@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Node } from "@xyflow/react";
-import { Activity, Check, History, Info, Lock, Palette, Redo2, Settings, Sparkles, Undo2, Unlock } from "lucide-react";
+import { Check, History, Info, Lock, Palette, Pencil, Redo2, Undo2, Unlock } from "lucide-react";
 
 import type { ComponentNodeData, ComponentType } from "@/types/component";
 import type { ProjectVersion } from "@/types/project";
@@ -9,19 +9,13 @@ import { isPaletteNode } from "@/lib/colorPalettes";
 import { COMPONENT_TYPES } from "@/lib/componentTypes";
 import { formatVersionName } from "@/lib/versions";
 import type { ViewMode } from "@/types/view";
+import { VIEW_COPY } from "@/lib/viewCopy";
 import { cn } from "@/lib/utils";
 import { Badge, badgeVariants } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { chordLabel } from "@/lib/platform";
-
-const VIEW_COPY: Record<ViewMode, { title: string; description: string }> = {
-	canvas: { title: "Component Canvas", description: "Design and visualize your component structure" },
-	tokens: { title: "Structured Map", description: "Inspect and edit the selected node" },
-	palettes: { title: "Color Palettes", description: "Define literal colors by hue and shade" },
-};
 
 interface WorkspaceHeaderProps {
 	viewMode: ViewMode;
@@ -36,13 +30,6 @@ interface WorkspaceHeaderProps {
 	onUndo: () => void;
 	onRedo: () => void;
 	onShowHistory?: () => void;
-	/** Whether the token health review is open, so its toggle reads as pressed. */
-	showTokenHealth?: boolean;
-	onToggleTokenHealth?: () => void;
-	/** Opens the advisor command bar. Cmd+K is the primary shortcut. */
-	onOpenAiReview?: () => void;
-	/** Opens the app settings dialog. */
-	onOpenSettings?: () => void;
 	/** Shared projects are read-only, so the editing controls are hidden. */
 	readOnly?: boolean;
 	/** When set, the header shows the preview context and actions instead of the editor controls. */
@@ -61,6 +48,8 @@ interface WorkspaceHeaderProps {
 	restoringVersionId?: string | null;
 	onExitPreview?: () => void;
 	onRestoreVersion?: (versionId: string) => void;
+	/** Renames the open project; provided when the project is editable. */
+	onRenameProject?: (name: string) => void | Promise<void>;
 }
 
 /**
@@ -70,7 +59,7 @@ interface WorkspaceHeaderProps {
  * actions while a saved version is being previewed. Staying mounted in every
  * mode keeps its height stable, so the floating aside never shifts position.
  */
-export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, isLocked = false, onToggleLock, canUndo, canRedo, onUndo, onRedo, onShowHistory, showTokenHealth = false, onToggleTokenHealth, onOpenAiReview, onOpenSettings, readOnly = false, previewVersion = null, previewMode = false, projectName, colorThemes = [], colorThemeId, onColorThemeChange, paletteNodesVisible = false, onTogglePaletteNodes, restoringVersionId, onExitPreview, onRestoreVersion }: WorkspaceHeaderProps) => {
+export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, isLocked = false, onToggleLock, canUndo, canRedo, onUndo, onRedo, onShowHistory, readOnly = false, previewVersion = null, previewMode = false, projectName, colorThemes = [], colorThemeId, onColorThemeChange, paletteNodesVisible = false, onTogglePaletteNodes, restoringVersionId, onExitPreview, onRestoreVersion, onRenameProject }: WorkspaceHeaderProps) => {
 	const isPreviewing = previewMode || !!previewVersion;
 	const isMapView = viewMode === "tokens";
 	const isRestoring = !!previewVersion && restoringVersionId === previewVersion.id;
@@ -80,8 +69,40 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 	const hasPaletteNodes = useMemo(() => nodes.some((node) => isPaletteNode(node.data)), [nodes]);
 	const showsPaletteToggle = hasPaletteNodes && viewMode === "canvas";
 
-	const title = isPreviewing ? "Version Preview" : VIEW_COPY[viewMode].title;
+	// The header's title is the open project's name; with no project it falls back
+	// to the view's name, so the header always says what you are looking at.
+	const title = isPreviewing ? "Version Preview" : (projectName ?? VIEW_COPY[viewMode].label);
 	const description = previewVersion ? `${formatVersionName(previewVersion)}${projectName ? ` · ${projectName}` : ""}` : isPreviewing ? "Loading version…" : VIEW_COPY[viewMode].description;
+
+	// Renaming happens in place in the header: the project name is the title, and
+	// clicking it opens the editor. Enter or a click away saves; Escape cancels.
+	const canRename = !!projectName && !isPreviewing && !readOnly && !!onRenameProject;
+	const [renaming, setRenaming] = useState(false);
+	const [draftName, setDraftName] = useState("");
+	const renameDoneRef = useRef(false);
+
+	const startRename = () => {
+		if (!projectName) return;
+		renameDoneRef.current = false;
+		setDraftName(projectName);
+		setRenaming(true);
+	};
+
+	const commitRename = () => {
+		// Enter saves and unmounts the input, which can fire blur; the done-flag
+		// keeps that from saving twice.
+		if (renameDoneRef.current) return;
+		renameDoneRef.current = true;
+		const next = draftName.trim();
+		setRenaming(false);
+		if (!next || next === projectName || !onRenameProject) return;
+		void onRenameProject(next);
+	};
+
+	const cancelRename = () => {
+		renameDoneRef.current = true;
+		setRenaming(false);
+	};
 
 	// The theme filter only re-colors what the map shows. With no color-bearing
 	// node in the document the filter would change nothing, so it stays out.
@@ -117,8 +138,39 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 		<header className="shrink-0 border-b border-border bg-canvas/95 backdrop-blur">
 			<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-3">
 				<div className="min-w-0">
-					<h1 className="truncate font-display text-sm font-semibold leading-tight text-foreground">{title}</h1>
-					<p className="truncate text-xs text-muted-foreground">{description}</p>
+					<h1 className="min-w-0 font-display text-sm font-semibold leading-tight text-foreground">
+						{renaming ? (
+							<input
+								value={draftName}
+								onChange={(event) => setDraftName(event.target.value)}
+								onKeyDown={(event) => {
+									if (event.key === "Enter") {
+										event.preventDefault();
+										commitRename();
+									}
+									if (event.key === "Escape") {
+										event.preventDefault();
+										cancelRename();
+									}
+								}}
+								onBlur={commitRename}
+								onFocus={(event) => event.target.select()}
+								autoFocus
+								aria-label="Project name"
+								className="h-7 lg:w-120 rounded-md border border-border bg-background px-2 text-sm font-semibold text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+							/>
+						) : canRename ? (
+							<button type="button" onClick={startRename} aria-label={`Rename project, currently ${projectName}`} className="group inline-flex max-w-full items-center gap-1.5 rounded-md px-1 text-left transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+								<Pencil className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+								<span className="truncate">{title}</span>
+							</button>
+						) : (
+							<>
+								<span className="block truncate">{title}</span>
+								<p className="truncate text-xs text-muted-foreground">{description}</p>
+							</>
+						)}
+					</h1>
 				</div>
 				<div className="flex flex-wrap items-center gap-2">
 					{isPreviewing ? (
@@ -133,10 +185,12 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 					) : (
 						<>
 							{readOnly ? (
-								isLocked && <Badge className="gap-1">
-									<Lock className="size-3" strokeWidth={3} />
-									Editing locked
-								</Badge>
+								isLocked && (
+									<Badge className="gap-1">
+										<Lock className="size-3" strokeWidth={3} />
+										Editing locked
+									</Badge>
+								)
 							) : (
 								<Popover>
 									<PopoverTrigger asChild>
@@ -155,7 +209,7 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 										</div>
 										<p className="mt-3 flex items-start gap-1.5 border-t border-border pt-3 text-xs text-muted-foreground">
 											<Info className="mt-0.5 size-3.5 shrink-0" />
-											<span>You can also toggle editing with the lock icon in the bottom nav bar or the controls below the minimap.</span>
+											<span>You can also toggle editing from the dock's menu or the controls below the minimap.</span>
 										</p>
 									</PopoverContent>
 								</Popover>
@@ -163,17 +217,7 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 							{/* Palette nodes are hundreds of swatches, so the canvas hides them by
 							    default; this is the only place to bring them back. */}
 							{showsPaletteToggle && (
-								<Button
-									type="button"
-									variant={paletteNodesVisible ? "secondary" : "outline"}
-									size="xs"
-									radius="full"
-									aria-pressed={paletteNodesVisible}
-									aria-label={paletteNodesVisible ? "Hide palette nodes on the canvas" : "Show palette nodes on the canvas"}
-									title={paletteNodesVisible ? "Hide palette nodes on the canvas" : "Show palette nodes on the canvas"}
-									onClick={onTogglePaletteNodes}
-									className="gap-1.5"
-								>
+								<Button type="button" variant={paletteNodesVisible ? "secondary" : "outline"} size="xs" radius="full" aria-pressed={paletteNodesVisible} aria-label={paletteNodesVisible ? "Hide palette nodes on the canvas" : "Show palette nodes on the canvas"} title={paletteNodesVisible ? "Hide palette nodes on the canvas" : "Show palette nodes on the canvas"} onClick={onTogglePaletteNodes} className="gap-1.5">
 									<Palette className="size-4" />
 									Include color palette
 								</Button>
@@ -189,12 +233,6 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 									<Button variant="outline" size="icon" className="size-8" onClick={onShowHistory} aria-label="Version history">
 										<History className="size-3.5" />
 									</Button>
-									<Button variant="outline" size="icon" className="size-8" onClick={onToggleTokenHealth} aria-label="Review the plan" aria-pressed={showTokenHealth} title="Find structural problems in the plan" data-onboarding-target="token-health">
-										<Activity className="size-3.5" />
-									</Button>
-									<Button variant="outline" size="icon" className="size-8" onClick={onOpenAiReview} aria-label="Ask the advisor" title={`Ask the advisor (${chordLabel("K")})`} data-onboarding-target="advisor">
-										<Sparkles className="size-3.5" />
-									</Button>
 								</div>
 							)}
 						</>
@@ -209,16 +247,7 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 						const countLabel = `${count} ${label}${count === 1 ? "" : "s"}`;
 
 						return (
-							<Button
-								key={type}
-								type="button"
-								aria-pressed={isVisible}
-								title={`${isVisible ? "Hide" : "Show"} ${label}`}
-								onClick={() => onToggleType(type)}
-								radius="full"
-								size="sm"
-								className={`gap-2 border-2 ${isVisible ? `border-border bg-card shadow-xs ${textClass} hover:bg-muted/70` : "border-dashed border-border bg-transparent text-muted-foreground hover:bg-muted/40 hover:text-foreground"}`}
-							>
+							<Button key={type} type="button" aria-pressed={isVisible} title={`${isVisible ? "Hide" : "Show"} ${label}`} onClick={() => onToggleType(type)} radius="full" size="sm" className={`gap-2 border-2 ${isVisible ? `border-border bg-card shadow-xs ${textClass} hover:bg-muted/70` : "border-dashed border-border bg-transparent text-muted-foreground hover:bg-muted/40 hover:text-foreground"}`}>
 								<Icon className="size-3.5 shrink-0" />
 								<span className="text-foreground">{countLabel}</span>
 								<span className={`flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors ${isVisible ? `border-transparent ${bgClass}` : "border-current"}`} aria-hidden="true">
@@ -231,36 +260,32 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 					    theme filter: a chip has room for one swatch. */}
 					{colorThemes.length > 1 && hasColors && (
 						<div className="ml-auto flex items-center gap-1.5">
-						<ToggleGroup
-							type="single"
-							value={colorThemeId}
-							onValueChange={(value) => {
-								if (value) onColorThemeChange?.(value);
-							}}
-							aria-label="Theme filter"
-							className="h-7 gap-0 rounded-full border border-border bg-background p-0.5"
-						>
-							{colorThemes.map((theme) => (
-								<ToggleGroupItem key={theme.id} value={theme.id} size="sm" className="h-6 rounded-full px-2.5 text-xs">
-									{theme.label}
-								</ToggleGroupItem>
-							))}
-						</ToggleGroup>
-						<Popover>
-							<PopoverTrigger asChild>
-								<button
-									type="button"
-									aria-label="About the theme filter"
-									className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-								>
-									<Info className="size-3.5" />
-								</button>
-							</PopoverTrigger>
-							<PopoverContent side="top" align="end" className="w-64 p-3 text-xs">
-								The map shows one theme at a time so its color relationships stay easy to see. This filter does not change the app's UI theme.
-							</PopoverContent>
-						</Popover>
-					</div>
+							<ToggleGroup
+								type="single"
+								value={colorThemeId}
+								onValueChange={(value) => {
+									if (value) onColorThemeChange?.(value);
+								}}
+								aria-label="Theme filter"
+								className="h-7 gap-0 rounded-full border border-border bg-background p-0.5"
+							>
+								{colorThemes.map((theme) => (
+									<ToggleGroupItem key={theme.id} value={theme.id} size="sm" className="h-6 rounded-full px-2.5 text-xs">
+										{theme.label}
+									</ToggleGroupItem>
+								))}
+							</ToggleGroup>
+							<Popover>
+								<PopoverTrigger asChild>
+									<button type="button" aria-label="About the theme filter" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+										<Info className="size-3.5" />
+									</button>
+								</PopoverTrigger>
+								<PopoverContent side="top" align="end" className="w-64 p-3 text-xs">
+									The map shows one theme at a time so its color relationships stay easy to see. This filter does not change the app's UI theme.
+								</PopoverContent>
+							</Popover>
+						</div>
 					)}
 				</div>
 			)}

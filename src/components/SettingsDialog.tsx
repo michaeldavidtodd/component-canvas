@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, HelpCircle, Keyboard, LayoutGrid, Moon, Monitor, Palette, Save, Sun, UserRound, X } from "lucide-react";
+import { Check, Moon, Monitor, Sun, X } from "lucide-react";
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -8,15 +8,19 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { buildShortcutCatalog } from "@/lib/shortcutCatalog";
+import { SETTINGS_SECTIONS, type SettingsSection } from "@/lib/settingsSections";
 import { useTheme, type Theme } from "@/hooks/useTheme";
 import { AccountSettingsSection } from "@/components/AccountSettingsSection";
 import type { AccountSettingsProps } from "@/lib/account";
 
-type SettingsSection = "shortcuts" | "layout" | "auto-save" | "tutorial" | "color-theme" | "account";
-
 interface SettingsDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
+	/**
+	 * The section to show when the dialog opens. The dock's Settings menu deep
+	 * links here, so each of its rows lands on the setting it names.
+	 */
+	initialSection?: SettingsSection;
 	/** Layout options */
 	autoSmartLayout: boolean;
 	onToggleAutoSmartLayout: () => void;
@@ -32,15 +36,6 @@ interface SettingsDialogProps {
 	/** Account: name, email, password, and deletion. */
 	account: AccountSettingsProps;
 }
-
-const SECTIONS: { id: SettingsSection; label: string; description: string; icon: typeof Keyboard }[] = [
-	{ id: "shortcuts", label: "Keyboard shortcuts", description: "Every chord the canvas listens for.", icon: Keyboard },
-	{ id: "layout", label: "Layout options", description: "How the canvas arranges and frames the plan.", icon: LayoutGrid },
-	{ id: "auto-save", label: "Auto-save", description: "When changes are written to the project.", icon: Save },
-	{ id: "tutorial", label: "Tutorial", description: "Take the onboarding tour again.", icon: HelpCircle },
-	{ id: "color-theme", label: "Color theme", description: "How the app looks.", icon: Palette },
-	{ id: "account", label: "Account", description: "Your name, sign-in details, and account access.", icon: UserRound },
-];
 
 const THEME_OPTIONS: { value: Theme; label: string; hint: string; icon: typeof Sun }[] = [
 	{ value: "light", label: "Light", hint: "Always light", icon: Sun },
@@ -80,10 +75,11 @@ export const SettingsBody = ({
 	onSaveNow,
 	onReplayTutorial,
 	account,
+	initialSection,
 }: Omit<SettingsDialogProps, "open" | "onOpenChange"> & { onClose: () => void }) => {
 	const { theme, setTheme } = useTheme();
-	const [active, setActive] = useState<SettingsSection>("shortcuts");
-	const activeSection = SECTIONS.find((section) => section.id === active) ?? SECTIONS[0];
+	const [active, setActive] = useState<SettingsSection>(initialSection ?? "shortcuts");
+	const activeSection = SETTINGS_SECTIONS.find((section) => section.id === active) ?? SETTINGS_SECTIONS[0];
 
 	const handleReplayTutorial = () => {
 		onClose();
@@ -94,7 +90,7 @@ export const SettingsBody = ({
 		<div className="flex min-h-0 flex-1">
 			{/* Section nav */}
 			<nav aria-label="Settings sections" className="flex w-56 shrink-0 flex-col gap-1 overflow-y-auto border-r border-border p-3">
-				{SECTIONS.map(({ id, label, icon: Icon }) => (
+				{SETTINGS_SECTIONS.map(({ id, label, icon: Icon }) => (
 					<button
 						key={id}
 						type="button"
@@ -246,7 +242,9 @@ export const SettingsDialog = ({ open, onOpenChange, ...bodyProps }: SettingsDia
 					<X className="size-4" />
 				</Button>
 			</DialogHeader>
-			<SettingsBody {...bodyProps} onClose={() => onOpenChange(false)} />
+			{/* Keyed on the requested section, so a deep link from the dock lands on
+			    that section even when the dialog was already mounted elsewhere. */}
+			<SettingsBody key={bodyProps.initialSection ?? "shortcuts"} {...bodyProps} onClose={() => onOpenChange(false)} />
 		</DialogContent>
 	</Dialog>
 );

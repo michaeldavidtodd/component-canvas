@@ -445,11 +445,12 @@ type colour, in the app and in every diagram.
 ## Layout
 
 **App shell.** A full-viewport React Flow canvas with a bottom-centred floating
-dock (24px from the bottom edge, `rounded-3xl`, `p-3`, 36px round controls in a
-row with `h-6` hairline separators). Panels, dialogs, and the Structured Map sit
-on `--card` above the `--canvas` field. Spacing follows Tailwind's 4px base;
-density is tool-like, not airy. One review surface, one canvas: the map is never
-nested in a card inside another card.
+dock (24px from the bottom edge, `rounded-3xl`, `p-2`, 48px round controls with
+28px glyphs, grouped by `foreground/20` hairlines) and the dock's menu card
+sized to the panel it shows, 8px above it. Panels, dialogs, and the
+Structured Map sit on `--card` above the `--canvas` field. Spacing follows
+Tailwind's 4px base; density is tool-like, not airy. One review surface, one
+canvas: the map is never nested in a card inside another card.
 
 **Marketing surface.** Full-bleed sections in a vertical rhythm measured in
 viewport, not pixels: 19vh/15vh openings, 15vh/13vh closings, 8–10vh between
@@ -546,7 +547,7 @@ dividers) is flat with a border only.
 
 ### Motion
 
-- **`--ease-spring` = `cubic-bezier(0.34, 1.4, 0.64, 1)`** — the product's native motion. It gives a slight overshoot as a surface grows and settles: the dock's padding transition (300ms), glyph pop-in, each card's pop in a live canvas (0.55s), a drawn chip's pop (0.6s), and the share card's rise (800ms).
+- **`--ease-spring` = `cubic-bezier(0.34, 1.4, 0.64, 1)`** — the product's native motion. It gives a slight overshoot as a surface grows and settles: the dock menu's width and height (300ms, so the card springs from one panel's size to the next as the pointer crosses the bar), glyph pop-in, each card's pop in a live canvas (0.55s), a drawn chip's pop (0.6s), and the share card's rise (800ms).
 - **Exponential ease-out `cubic-bezier(0.16, 1, 0.3, 1)`** — entrances that are not settling a surface: hero copy rise (0.8s, from `opacity 0.35 / translateY 16px`, 80ms stagger per child), the hero canvas settling down out of a hair of scale (1.2s at 50ms, so it arrives composed instead of snapping into place once it has measured its cards) and then growing its tree card by card — root, edge, child, edge — on a 150ms stagger (each card pops on the spring — 0.84→1 with a soft overshoot, 0.55s — `lp-draw` on each edge via `pathLength=1`), edge draw-on (1s via `stroke-dashoffset` with `pathLength=1`), dock entrance (0.8s at 200ms delay, layered over a `translate`-based centre so the `both` fill cannot overwrite it).
 - **Linear** — only for continuous pulses that must read as constant: the travelling light along each live canvas' connections (3s, starting once the stage has assembled, normalized by `pathLength=1`).
 - **Assembly** — a stage draws nothing until it first crosses 25% visibility, then assembles in the order the document reads: a card, the edge that grows its child, then the child (see `revealPlan`). Delays start at 350ms and step 150ms, so a three-card plan lands in under a second and a four-card chain in about 1.4s. The live canvases pop each card on the spring and draw each edge in (`lp-draw`, `pathLength=1`), then send a light along every connection; a travelling light starts 700ms after its own edge lands. The drawn Structured Map keeps the same idea at its own scale: the column rules fade up (0.6s), the chips pop in reading order (90ms apart), and the connectors draw in after them (0.9s). The share card rises into place (0.8s) instead of animating a map that is no longer behind it.
@@ -572,7 +573,7 @@ radius scale is relative to one token: `--radius: 0.375rem` (6px), with `md` at
 radius − 2px (4px) and `sm` at radius − 4px (2px); `rounded-lg` is therefore 6px
 and is the default for buttons, node cards and grid chips, and icon tiles
 (`rounded-md`, 4px).
-The dock's pill controls are fully round (36px circles in a 24px-radius card).
+The dock's pill controls are fully round (48px circles in a 24px-radius card).
 
 Marketing shapes form a second dialect: the grid chip is `rx: 8` at 40 units and
 never stretched, with a 20-unit icon tile at `rx: 5` inside it; a live stage's
@@ -655,7 +656,38 @@ stage 16px). Never pill a card, and never square off a dock button.
 - **App inputs:** `--input` fill, `1px --input-border`, `rounded-lg`; focus uses the standard `ring-3 ring-ring/50`.
 
 ### Docks
-- **App dock:** bottom-centred floating card, `rounded-3xl`, `1px --border`, `background/90` + `backdrop-blur-md`, `shadow-lg`, `p-3`; 36px round controls that are `bg-primary text-primary-foreground` when selected, `border-border bg-secondary` when their panel is open, and `text-muted-foreground` at rest; growth is a 300ms padding transition on `--ease-spring`, and the dock's bottom offset compensates so the row never jumps.
+- **App dock:** two bottom-centred cards, 8px apart. The bar is `rounded-3xl`,
+  `1px --border`, `background/90` + `backdrop-blur-md`, `shadow-lg`, `p-2`,
+  holding 48px round controls whose glyphs are 28px at `stroke-width: 2.5` —
+  one size and one weight across the whole dock, a step above the app's 16px
+  icons — `border-border bg-secondary` while their menu is open and
+  `text-muted-foreground` at rest, with 1px `foreground/20` rules between
+  groups. The menu above it is the same card in opaque `bg-background` with
+  `p-3` (it holds text, so the plan must not show through the labels), sized to
+  the panel it shows: switching panels morphs its width and height over 300ms
+  on `--ease-spring`, so the card springs between one menu's size and the next
+  instead of snapping. Both cards read as one dock; neither ever moves.
+- **Menu rows:** one bordered pill per destination — `rounded-full`,
+  `1px --border`, `px-4 py-2.5`, a 28px glyph, a 14px/500 label over a 12px
+  description, and one trailing mark: a check for the current view or open
+  panel, a chevron for a level deeper, an `On`/`Off` badge for a switch. Below
+  768px the description drops out and the row stands on its label alone.
+- **The dock's IA:** the bar holds the menu and the tools that edit the
+  document (Add, Import, Layout); the menu button wears the current view's
+  name, so the dock always says where you are. The menu is one launcher: a
+  pinned search field over three equal-width columns — the views and review
+  surfaces (Canvas, Structured Map, Palettes, Review, the AI advisor); the
+  project's rows (lock, auto-save, save, history, share), or the account's when
+  no project is open (your name, or guest mode and sign in); and the workspace's
+  (all projects, and Settings one level deeper, each of its rows opening the
+  settings dialog on the section it names). The card holds the shown page's
+  size while the menu is open, so filtering never resizes it under the pointer.
+  Search filters every column by label and description, and says so when nothing
+  matches. The open project's name is the app header's title, renamed in place.
+- **The current row:** the view you are in and any open panel carry a filled
+  `--primary` circle around the check, with the row's label in `--primary` on a
+  `--primary/5` fill inside a `--primary/40` border. The state reads from the
+  colour before the label is parsed.
 - **Marketing dock:** one pill at the hero's bottom centre — `#0c1120` fill, `1px #232b42`, `10px 12px 10px 24px`, `gap: 16px`, holding a mono hint ("Free · open sign-up"), the cyan primary action, the ghost guest action, a 1×20px separator, and the "macOS — coming soon" hint. It centres with `translate: -50% 0` rather than `transform`, because its `lp-rise` entrance animates `transform`. Below 1150px it becomes a static centred wrapped block (`12px 16px` padding, 22px radius, 8px row gap) with the separator hidden.
 
 ### Navigation

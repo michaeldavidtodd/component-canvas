@@ -46,6 +46,7 @@ export interface OnboardingContext {
 const NODES = '[data-component-type]';
 const TOKEN_NODES = '[data-component-type="token"]';
 const DOCK = '[data-onboarding-target="dock"]';
+const MENU = '[data-onboarding-target="dock-menu"]';
 const PLAN_PAD = { top: 24, right: 24, bottom: 24, left: 24 };
 
 const planStep: OnboardingStep = {
@@ -71,7 +72,8 @@ const viewsStep: OnboardingStep = {
   title: 'One plan, three views',
   description:
     'Canvas is for building. The Structured Map reads the same plan as a hierarchy grid: columns are levels, and each row is one chain down to its end node.',
-  target: { ring: '[data-onboarding-target="view-toggles"]' },
+  hint: 'Menu → Canvas, Structured Map',
+  target: { ring: MENU },
 };
 
 const palettesStep: OnboardingStep = {
@@ -79,8 +81,8 @@ const palettesStep: OnboardingStep = {
   title: 'Every shade is a token',
   description:
     "One hue per row, one shade per column, one color token per cell. Tailwind's 26 hues at 11 shades (50–950) are already there in a new project. A swatch edits like any other token, and removing a hue or a shade takes its tokens with it.",
-  hint: 'Palettes view',
-  target: { ring: '[data-onboarding-target="view-palettes"]' },
+  hint: 'Menu → Palettes',
+  target: { ring: MENU },
 };
 
 const healthStep: OnboardingStep = {
@@ -88,8 +90,8 @@ const healthStep: OnboardingStep = {
   title: 'The review runs itself',
   description:
     'The review lists invalid values, dangling theme entries, aliases sitting on a branch segment, and color roles bound straight to a literal. Pick a finding and the canvas points at the node it came from.',
-  hint: 'Review',
-  target: { ring: '[data-onboarding-target="token-health"]' },
+  hint: 'Menu → Review',
+  target: { ring: MENU },
 };
 
 /** The advisor needs an account, so a guest is told that instead of being walked to a locked door. */
@@ -98,8 +100,8 @@ const advisorStep = (isAnonymous: boolean): OnboardingStep => ({
   title: 'A second opinion, on request',
   description:
     'The advisor reads a whitelisted projection of the plan and proposes fixes, each one checked against the live document before it can be applied.',
-  hint: isAnonymous ? `Advisor ${chordLabel("K")} · sign in to use` : `Advisor ${chordLabel("K")}`,
-  target: { ring: '[data-onboarding-target="advisor"]' },
+  hint: isAnonymous ? `Menu → Advisor ${chordLabel("K")} · sign in to use` : `Menu → Advisor ${chordLabel("K")}`,
+  target: { ring: MENU },
 });
 
 const importStep: OnboardingStep = {
@@ -125,8 +127,8 @@ const projectStep: OnboardingStep = {
   title: 'Saved automatically, shareable in one click',
   description:
     'Every change is versioned. History browses and restores any version; Share gives you a read-only share link for review.',
-  hint: 'Project → History, Share',
-  target: { ring: '[data-onboarding-target="dock-group-project"]', mask: DOCK },
+  hint: 'Menu → Project → History, Share',
+  target: { ring: MENU, mask: DOCK },
 };
 
 /** Guests start on an unsaved demo project, so they learn that before they invest in it. */
@@ -134,8 +136,9 @@ const guestStep: OnboardingStep = {
   id: 'guest',
   title: 'This is guest mode',
   description:
-    "You're not signed in, so nothing here is saved; reloading resets the plan. Sign in from the Account menu to keep your work, share it, and see the features below.",
-  target: { ring: '[data-onboarding-target="dock-group-account"]', mask: DOCK },
+    "You're not signed in, so nothing here is saved; reloading resets the plan. Sign in from the menu to keep your work, share it, and see the features below.",
+  hint: 'Menu → Settings → Sign in',
+  target: { ring: MENU, mask: DOCK },
 };
 
 const readOnlyStep: OnboardingStep = {

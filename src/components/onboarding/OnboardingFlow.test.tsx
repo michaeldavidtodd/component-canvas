@@ -75,17 +75,19 @@ describe("buildOnboardingSteps", () => {
 		const advisorHint = (isAnonymous: boolean) =>
 			buildOnboardingSteps({ isAnonymous, isMobile: false }).find((step) => step.id === "advisor")?.hint;
 
-		expect(advisorHint(false)).toBe("Advisor ⌘K");
+		expect(advisorHint(false)).toBe("Menu → Advisor ⌘K");
 		expect(advisorHint(true)).toContain("sign in");
 	});
 
-	it("points the audit, the import, and the advisor at their own controls", () => {
+	it("points the view steps at the dock menu, and the tools at their own controls", () => {
 		const steps = buildOnboardingSteps({ isAnonymous: false, isMobile: false });
 		const ring = (id: string) => steps.find((step) => step.id === id)?.target?.ring;
 
-		expect(ring("health")).toBe('[data-onboarding-target="token-health"]');
-		expect(ring("advisor")).toBe('[data-onboarding-target="advisor"]');
-		expect(ring("palettes")).toBe('[data-onboarding-target="view-palettes"]');
+		// The views, the review, and the advisor are rows inside the menu, which
+		// opens on hover: the tour points at the button that holds them.
+		expect(ring("health")).toBe('[data-onboarding-target="dock-menu"]');
+		expect(ring("advisor")).toBe('[data-onboarding-target="dock-menu"]');
+		expect(ring("palettes")).toBe('[data-onboarding-target="dock-menu"]');
 		expect(ring("import")).toBe('[data-onboarding-target="dock-group-import"]');
 	});
 
@@ -95,9 +97,9 @@ describe("buildOnboardingSteps", () => {
 		expect(ids(mobile)).toEqual(["plan", "tokens", "views", "palettes", "project", "read-only"]);
 		const ring = (id: string) => mobile.find((step) => step.id === id)?.target?.ring;
 
-		expect(ring("views")).toBe('[data-onboarding-target="view-toggles"]');
-		expect(ring("palettes")).toBe('[data-onboarding-target="view-palettes"]');
-		expect(ring("project")).toBe('[data-onboarding-target="dock-group-project"]');
+		expect(ring("views")).toBe('[data-onboarding-target="dock-menu"]');
+		expect(ring("palettes")).toBe('[data-onboarding-target="dock-menu"]');
+		expect(ring("project")).toBe('[data-onboarding-target="dock-menu"]');
 		// Edit-only steps and targets stay out of the phone tour.
 		expect(JSON.stringify(mobile)).not.toContain("dock-group-import");
 		expect(JSON.stringify(mobile)).not.toContain("dock-group-layout");
