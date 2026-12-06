@@ -52,6 +52,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return { error };
   };
 
+  // Sends the reset-link email. GoTrue does not say whether the address exists, so
+  // success only means the request was accepted.
+  const resetPassword = async (email: string) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${WEB_ORIGIN}/`,
+    });
+    return { error };
+  };
+
+  // Sets the new password while the recovery session from the reset link is open.
+  const updatePassword = async (password: string) => {
+    const { error } = await supabase.auth.updateUser({ password });
+    return { error };
+  };
+
   const signIn = async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({
       email,
@@ -79,6 +94,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       loading,
       signUp,
       confirmEmail,
+      resetPassword,
+      updatePassword,
       signIn,
       signOut,
       switchToAnonymous

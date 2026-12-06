@@ -167,6 +167,72 @@
 	border-color: var(--lp-cyan);
 }
 
+/* The slot under a field carries guidance or a refusal: the hint is quiet, a refusal
+   wears the surface's warning coral. */
+.lp-auth-hint,
+.lp-auth-msg {
+	margin: 8px 0 0;
+	font-size: 12.5px;
+	line-height: 1.5;
+}
+
+.lp-auth-hint {
+	color: var(--lp-faint);
+}
+
+.lp-auth-msg {
+	color: #ff9a9a;
+}
+
+.lp-auth-input[aria-invalid="true"] {
+	border-color: rgba(255, 122, 122, 0.5);
+}
+
+.lp-auth-input[aria-invalid="true"]:focus {
+	border-color: rgba(255, 122, 122, 0.7);
+}
+
+/* A label row holds an auxiliary action beside the label — the reset link sits with
+   "Password" so it reads as part of that field. */
+.lp-auth-label-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 12px;
+	margin-bottom: 8px;
+}
+
+.lp-auth-label-row .lp-auth-label {
+	margin-bottom: 0;
+}
+
+/* Quiet text actions: the forgot-password link and the reset view's way back. They
+   hover like the top bar's links — an underline, no colour shout. */
+.lp-auth-link,
+.lp-auth-backlink {
+	appearance: none;
+	border: 0;
+	background: transparent;
+	padding: 0;
+	font: 400 13px/1.4 Inter, system-ui, sans-serif;
+	color: var(--lp-dim);
+	cursor: pointer;
+	transition: color 0.2s ease;
+}
+
+.lp-auth-link:hover,
+.lp-auth-backlink:hover {
+	color: var(--lp-ink);
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+
+/* The recovery well holds a lone field, so the fields' top margin — meant for the
+   gap under the mode switch — would crowd it. */
+.lp-auth-fields-flush {
+	margin-top: 0;
+}
+
 /* The pill shapes keep their radius under the focus ring; the shared .lp rule would
    otherwise square them to 4px while focused. */
 .lp .lp-auth-input:focus-visible,
@@ -302,6 +368,34 @@
 	to {
 		transform: rotate(360deg);
 	}
+}
+
+/* ---------- recovering ---------- */
+
+/* The new-password step is its own focused screen: the statement and the form share
+   one narrow column, centred, so the task is the only thing on the page. */
+.lp-auth-recover {
+	margin: auto;
+	width: 100%;
+	max-width: 460px;
+}
+
+.lp-auth-recover-title {
+	font-family: Boldonse, Inter, system-ui, sans-serif;
+	font-weight: 400;
+	font-size: clamp(26px, 3vw, 34px);
+	line-height: 1.2;
+	margin: 0;
+	color: var(--lp-ink);
+	text-align: center;
+}
+
+.lp-auth-recover-sub {
+	margin: 14px 0 28px;
+	font-size: 15px;
+	line-height: 1.6;
+	color: var(--lp-dim);
+	text-align: center;
 }
 
 /* ---------- responsive ---------- */

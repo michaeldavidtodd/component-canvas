@@ -47,6 +47,8 @@ const wrapperFor = (user: FakeUser | null, isAnonymous = false) =>
 					signUp: async () => ({ error: null }),
 					signIn: async () => ({ error: null }),
 					confirmEmail: async () => ({ error: null }),
+					resetPassword: async () => ({ error: null }),
+					updatePassword: async () => ({ error: null }),
 					signOut: async () => {},
 					switchToAnonymous: () => {},
 				}}

@@ -55,6 +55,10 @@ sender_name = "Component Canvas"
 subject = "Confirm your Component Canvas account"
 content_path = "./supabase/templates/confirmation.html"
 
+[auth.email.template.recovery]
+subject = "Reset your Component Canvas password"
+content_path = "./supabase/templates/recovery.html"
+
 [auth.sms]
 enable_confirmations = true
 
