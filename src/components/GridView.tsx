@@ -145,7 +145,7 @@ const TokenChip = memo(({ item, selected, dimmed, isLocked, isDragging, swatchBy
 	const issueSummary = issues.map((issue) => `${issue.field}: ${issue.message}`).join("; ");
 	const typeLabel = isToken ? getNodeTypeLabel(data.componentType, data.tokenKind) : meta.label;
 	// A token shows the color it resolves to. A variant shows its leading color role
-	// (background when it sets one) in the theme the map is previewing.
+	// (background when it sets one) in the theme the map is showing.
 	const chipSwatch = isToken ? (swatchByNodeId.get(item.node.id) ?? null) : (variantSwatch ?? null);
 	// Every child type this node could produce, and whether the rules allow it.
 	const childOptions = getChildTypeOptions(item.node);

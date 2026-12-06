@@ -55,6 +55,7 @@ The product's objects have one name each. Everything else is a bug.
 | A chained token | `semantic token` | alias token, variable, reference | The chain reads `brand.primary.foreground`; call the chain an *alias*. |
 | A variant's color slot | `color role` | property, slot, token name | Background, foreground, border are the built-in roles; a custom role is still a role. |
 | Light/dark | `theme` | mode, scheme, appearance | |
+| The Structured Map's theme control | `theme filter` | preview, theme switch, theme toggle | A chip has room for one swatch, so the map filters its swatches to one theme at a time and color relationships stay readable. Renamed from "Preview theme" 2026-12-06 (nothing previews; the control filters). |
 | A hue's row set | `palette` | color system, ramp set | "A hue has shades 50–950." |
 | The built-in checks | `review` (the feature), `finding` (one result) | Token health, lint, audit report, errors | A finding is what the review reports; it is not an error the user made. The panel label is `Review`; renamed from "Token health" 2026-12-02 (the old name goes stale as the checks widen past tokens). Code keeps `TokenHealth` / `tokenAudit` as identifiers. |
 | The assistant | `AI advisor` | copilot, assistant, bot, chat | Requires sign-in; 20 questions a day. |

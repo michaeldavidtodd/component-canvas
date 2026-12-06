@@ -47,7 +47,7 @@ describe("Docs", () => {
 		].forEach((title) => expect(html).toContain(title));
 
 		// Mechanisms the guide explains, in the guide's own words.
-		["Structured Map", "Preview theme", "semantic", "one undoable step", "read-only share link"].forEach(
+		["Structured Map", "theme filter", "semantic", "one undoable step", "read-only share link"].forEach(
 			(term) => expect(html).toContain(term),
 		);
 	});

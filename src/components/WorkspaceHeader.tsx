@@ -83,8 +83,8 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 	const title = isPreviewing ? "Version Preview" : VIEW_COPY[viewMode].title;
 	const description = previewVersion ? `${formatVersionName(previewVersion)}${projectName ? ` · ${projectName}` : ""}` : isPreviewing ? "Loading version…" : VIEW_COPY[viewMode].description;
 
-	// The preview theme only re-colors what the map shows. With no color-bearing
-	// node in the document the toggle would change nothing, so it stays out.
+	// The theme filter only re-colors what the map shows. With no color-bearing
+	// node in the document the filter would change nothing, so it stays out.
 	const hasColors = useMemo(
 		() =>
 			nodes.some((node) => {
@@ -228,7 +228,7 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 						);
 					})}
 					{/* The canvas draws every theme at once, so only the map needs a
-					    preview theme: a chip has room for one swatch. */}
+					    theme filter: a chip has room for one swatch. */}
 					{colorThemes.length > 1 && hasColors && (
 						<div className="ml-auto flex items-center gap-1.5">
 						<ToggleGroup
@@ -237,7 +237,7 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 							onValueChange={(value) => {
 								if (value) onColorThemeChange?.(value);
 							}}
-							aria-label="Preview theme"
+							aria-label="Theme filter"
 							className="h-7 gap-0 rounded-full border border-border bg-background p-0.5"
 						>
 							{colorThemes.map((theme) => (
@@ -250,14 +250,14 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 							<PopoverTrigger asChild>
 								<button
 									type="button"
-									aria-label="About the preview theme"
+									aria-label="About the theme filter"
 									className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
 								>
 									<Info className="size-3.5" />
 								</button>
 							</PopoverTrigger>
 							<PopoverContent side="top" align="end" className="w-64 p-3 text-xs">
-								Preview the map by color theme used by your tokens (not the UI theme for the app).
+								The map shows one theme at a time so its color relationships stay easy to see. This filter does not change the app's UI theme.
 							</PopoverContent>
 						</Popover>
 					</div>

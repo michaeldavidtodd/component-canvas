@@ -166,7 +166,7 @@ export default function Docs() {
 						</p>
 						<h3 className="lp-docs-h3">Structured Map</h3>
 						<p className="lp-docs-p">
-							A table-like grid where <strong>columns are hierarchy levels</strong>: main component →{' '} variant, or <code>brand</code> → <code>primary</code> → <code>foreground</code>. Each row is one chain, from the root down to its end node. The header toggles filter which node types are visible. Drag the divider between column headers to resize a column (double-click the divider to reset it), and drag the grip at the end of a chip to re-order rows within its sibling group, or focus the handle and use the arrow keys. Because one chip has room for one swatch, this view previews a single theme, chosen with the <strong>theme switch</strong> that appears in the Structured Map's header. Toggling this swaps the color theme used within the structured map; not the color theme for the app itself.
+							A table-like grid where <strong>columns are hierarchy levels</strong>: main component →{' '} variant, or <code>brand</code> → <code>primary</code> → <code>foreground</code>. Each row is one chain, from the root down to its end node. The header toggles filter which node types are visible. Drag the divider between column headers to resize a column (double-click the divider to reset it), and drag the grip at the end of a chip to re-order rows within its sibling group, or focus the handle and use the arrow keys. Because one chip has room for one swatch, the <strong>theme filter</strong> in the header limits the map to one theme's swatches, so their color relationships stay easy to see. The filter changes the color theme used within the map, not the app's own interface.
 						</p>
 						<h3 className="lp-docs-h3">Palettes</h3>
 						<p className="lp-docs-p">
@@ -214,7 +214,7 @@ export default function Docs() {
 							Color is planned <strong>per theme</strong>. Light and dark are built in with additional custom themes coming later. A theme without its own literal follows the default theme; a variant's roles are grouped by theme, and a theme keeps following the default theme's token until it sets its own.
 						</p>
 						<p className="lp-docs-p">
-							The canvas draws every theme at once; the Structured Map previews one at a time with its theme switch. A theme value that dangles, or sits on a branch segment instead of an end node, is flagged; see <Ref id="advisor">Review &amp; the advisor</Ref> below.
+							The canvas draws every theme at once; the Structured Map shows one at a time with its theme filter. A theme value that dangles, or sits on a branch segment instead of an end node, is flagged; see <Ref id="advisor">Review &amp; the advisor</Ref> below.
 						</p>
 						<p className="lp-docs-p">
 							These are themes of your <em>project</em>. The theme of the <em>app's own interface</em> (light, dark, or system) is separate and lives in Settings → Color theme.

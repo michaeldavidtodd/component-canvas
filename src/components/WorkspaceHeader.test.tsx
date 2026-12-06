@@ -60,26 +60,26 @@ const render = (options: { nodes?: Node<ComponentNodeData>[]; viewMode?: ViewMod
 		/>,
 	);
 
-describe("WorkspaceHeader theme switch", () => {
+describe("WorkspaceHeader theme filter", () => {
 	it("stays out of the canvas, which draws every theme at once", () => {
 		const html = render({ viewMode: "canvas" });
 
-		expect(html).not.toContain("Preview theme");
+		expect(html).not.toContain("Theme filter");
 	});
 
-	it("previews a theme in the Structured Map", () => {
+	it("offers the theme filter in the Structured Map", () => {
 		const html = render({ viewMode: "tokens", nodes: [colorToken] });
 
-		expect(html).toContain("Preview theme");
+		expect(html).toContain("Theme filter");
 		expect(html).toContain("Dark");
 	});
 });
 
-describe("WorkspaceHeader theme switch", () => {
+describe("WorkspaceHeader theme filter", () => {
 	it("stays out when no color is defined yet", () => {
 		const html = render({ viewMode: "tokens", nodes: [plainNode] });
 
-		expect(html).not.toContain("Preview theme");
+		expect(html).not.toContain("Theme filter");
 	});
 });
 
