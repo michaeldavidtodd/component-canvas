@@ -1,0 +1,330 @@
+/* The auth surface, scoped under .lp-auth. It shares the marketing surface's
+   committed ground and tokens (see marketingSurface.css and landing.css) and adds
+   the page's own pieces: the split layout, the form controls, and the confirming
+   state. The product's node colours live in the brand mark; the form is the one
+   raised surface, and everything else stays quiet. */
+
+.lp-auth {
+	min-height: 100svh;
+	display: flex;
+	flex-direction: column;
+}
+
+/* Top bar: brand on the left, back link on the right — the roadmap's, so the
+   gateway reads as part of the same surface. */
+.lp-auth-top {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 16px;
+	padding:
+		calc(22px + env(safe-area-inset-top, 0px))
+		calc(40px + env(safe-area-inset-right, 0px))
+		22px
+		calc(40px + env(safe-area-inset-left, 0px));
+	border-bottom: 1px solid var(--lp-line);
+}
+
+.lp-auth-top .lp-mono {
+	color: var(--lp-faint);
+}
+
+.lp-auth-top a:hover {
+	color: var(--lp-ink);
+}
+
+/* The grid is centred in what's left of the viewport, and margin:auto keeps that
+   centring overflow-safe on short windows. */
+.lp-auth-main {
+	flex: 1;
+	display: flex;
+	padding: 56px 40px 80px;
+}
+
+.lp-auth-grid {
+	margin: auto;
+	width: 100%;
+	max-width: 1160px;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(360px, 480px);
+	grid-template-areas: "intro form";
+	column-gap: 56px;
+	align-items: center;
+}
+
+.lp-auth-intro {
+	grid-area: intro;
+}
+
+.lp-auth-statement {
+	font-family: Boldonse, Inter, system-ui, sans-serif;
+	font-weight: 400;
+	font-size: clamp(32px, 3.8vw, 46px);
+	line-height: 1.18;
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+	margin: 0;
+	color: var(--lp-ink);
+}
+
+/* The heading's highlighted phrase wears the page accent, the same .unt-accent
+   span the home page uses — on this surface the accent is the cyan. */
+.lp-auth-statement .unt-accent {
+	color: var(--lp-cyan);
+}
+
+.lp-auth-sub {
+	margin: 20px 0 0;
+	max-width: 40ch;
+	font-size: 17px;
+	line-height: 1.6;
+	color: var(--lp-dim);
+}
+
+/* ---------- form ---------- */
+
+/* The form sits in the one raised surface on the page — a well a hair lifted off
+   the ground — so the task reads as the focus. */
+.lp-auth-form {
+	grid-area: form;
+	background: var(--lp-chip);
+	border: 1px solid var(--lp-line);
+	border-radius: 16px;
+	padding: 28px;
+}
+
+/* Mode switch: a recessed pill holding two segments; the selected one rises to the
+   well's own surface. Sentence case, and the accent stays with the submit button. */
+.lp-auth-switch {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 4px;
+	padding: 4px;
+	background: var(--lp-bg);
+	border: 1px solid var(--lp-line);
+	border-radius: 999px;
+}
+
+.lp-auth-switch-btn {
+	appearance: none;
+	border: 0;
+	background: transparent;
+	color: var(--lp-dim);
+	font: 600 14px/1 Inter, system-ui, sans-serif;
+	padding: 12px 16px;
+	border-radius: 999px;
+	cursor: pointer;
+	transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.lp-auth-switch-btn:hover {
+	color: var(--lp-ink);
+}
+
+.lp-auth-switch-btn[aria-pressed="true"] {
+	background: var(--lp-chip);
+	color: var(--lp-ink);
+}
+
+/* Fields, the inline notice, and the submit share one rhythm. */
+.lp-auth-fields {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	margin-top: 22px;
+}
+
+.lp-auth-label {
+	display: block;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--lp-dim);
+	margin-bottom: 8px;
+}
+
+.lp-auth-optional {
+	color: var(--lp-faint);
+	font-weight: 400;
+}
+
+.lp-auth-input {
+	width: 100%;
+	background: var(--lp-bg);
+	border: 1px solid var(--lp-chip-line);
+	border-radius: 999px;
+	padding: 13px 20px;
+	font: 400 15px/1.4 Inter, system-ui, sans-serif;
+	color: var(--lp-ink);
+	caret-color: var(--lp-cyan);
+	transition: border-color 0.2s ease;
+}
+
+.lp-auth-input::placeholder {
+	color: var(--lp-faint);
+}
+
+.lp-auth-input:focus {
+	border-color: var(--lp-cyan);
+}
+
+/* The pill shapes keep their radius under the focus ring; the shared .lp rule would
+   otherwise square them to 4px while focused. */
+.lp .lp-auth-input:focus-visible,
+.lp .lp-auth-switch-btn:focus-visible,
+.lp .lp-auth-submit:focus-visible,
+.lp .lp-auth-guest-btn:focus-visible {
+	border-radius: 999px;
+}
+
+/* Inline notice: the outcome in its own line, the reason or next step beneath. An
+   error carries the surface's warning coral; a confirmation stays calm. */
+.lp-auth-notice {
+	border-radius: 12px;
+	padding: 14px 16px;
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+.lp-auth-notice strong {
+	display: block;
+	font-weight: 600;
+	margin-bottom: 3px;
+}
+
+.lp-auth-notice p {
+	margin: 0;
+	color: var(--lp-dim);
+}
+
+.lp-auth-notice[data-kind="error"] {
+	border: 1px solid rgba(255, 122, 122, 0.4);
+	background: rgba(255, 122, 122, 0.07);
+}
+
+.lp-auth-notice[data-kind="error"] strong {
+	color: #ff9a9a;
+}
+
+.lp-auth-notice[data-kind="success"] {
+	border: 1px solid var(--lp-chip-line);
+	background: var(--lp-bg);
+}
+
+.lp-auth-notice[data-kind="success"] strong {
+	color: var(--lp-ink);
+}
+
+.lp-auth-submit {
+	width: 100%;
+}
+
+.lp-auth-submit:disabled {
+	opacity: 0.6;
+	cursor: default;
+	transform: none;
+}
+
+.lp-auth-btn-spinner {
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	border: 2px solid rgba(5, 7, 15, 0.25);
+	border-top-color: var(--lp-bg);
+	animation: lp-auth-spin 0.7s linear infinite;
+}
+
+/* Guest entry: the sanctioned action ("See it live"), and the one place that says
+   guest work is not saved. */
+.lp-auth-guest {
+	margin-top: 24px;
+	padding-top: 22px;
+}
+
+.lp-auth-guest-btn {
+	width: 100%;
+	background: transparent;
+	border-color: var(--lp-chip-line);
+	color: var(--lp-dim);
+}
+
+.lp-auth-guest-btn:hover {
+	color: var(--lp-ink);
+	border-color: var(--lp-dim);
+}
+
+.lp-auth-guest-note {
+	margin: 12px 0 0;
+	font-size: 12.5px;
+	line-height: 1.5;
+	color: var(--lp-faint);
+	text-align: center;
+}
+
+/* ---------- confirming ---------- */
+
+.lp-auth-confirm {
+	margin: auto;
+	max-width: 420px;
+	padding: 40px 24px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+}
+
+.lp-auth-spinner {
+	width: 28px;
+	height: 28px;
+	border-radius: 50%;
+	border: 2px solid var(--lp-chip-line);
+	border-top-color: var(--lp-cyan);
+	animation: lp-auth-spin 0.8s linear infinite;
+	margin-bottom: 22px;
+}
+
+.lp-auth-confirm-title {
+	font-family: Boldonse, Inter, system-ui, sans-serif;
+	font-weight: 400;
+	font-size: clamp(26px, 3vw, 34px);
+	line-height: 1.2;
+	margin: 0;
+	color: var(--lp-ink);
+}
+
+.lp-auth-confirm-body {
+	margin: 14px 0 0;
+	font-size: 15px;
+	line-height: 1.6;
+	color: var(--lp-dim);
+}
+
+@keyframes lp-auth-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+/* ---------- responsive ---------- */
+
+@media (max-width: 900px) {
+	.lp-auth-top {
+		padding-left: calc(22px + env(safe-area-inset-left, 0px));
+		padding-right: calc(22px + env(safe-area-inset-right, 0px));
+	}
+
+	.lp-auth-main {
+		padding: 40px 22px 64px;
+	}
+
+	/* On a phone the statement stacks above the form: the brand line first, the
+	   task beneath. */
+	.lp-auth-grid {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas: "intro" "form";
+		row-gap: 36px;
+	}
+
+	.lp-auth-form {
+		padding: 24px 20px;
+	}
+}

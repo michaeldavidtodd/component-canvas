@@ -24,6 +24,7 @@ const MARKETING_SHEETS = [
 	"../components/landing/roadmap.css",
 	"../components/landing/docs.css",
 	"../components/landing/privacy.css",
+	"../components/landing/auth.css",
 	"../components/landing/home.css",
 ];
 
@@ -38,6 +39,7 @@ const MARKETING_ROOTS: Record<string, RegExp> = {
 	"../pages/Roadmap.tsx": /className="lp lp-roadmap dark"/,
 	"../pages/Docs.tsx": /className="lp-docs dark"/,
 	"../pages/Privacy.tsx": /className="lp-legal dark"/,
+	"../pages/Auth.tsx": /className="lp lp-auth dark"/,
 };
 
 describe("component color palette", () => {
