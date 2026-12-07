@@ -7,9 +7,11 @@ import {
   type EdgeProps,
 } from '@xyflow/react';
 import { X } from 'lucide-react';
+import { useCanvasDetailLevel } from '@/hooks/canvas-simplification-context';
 
 export default function SimpleDeleteEdge(props: EdgeProps) {
   const { setEdges } = useReactFlow();
+  const detailLevel = useCanvasDetailLevel();
   const [isHovered, setIsHovered] = useState(false);
   const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
   const [edgePath, labelX, labelY] = getBezierPath(props);
@@ -43,6 +45,13 @@ export default function SimpleDeleteEdge(props: EdgeProps) {
   // kept so the relationship type stays readable.
   const { style } = props;
   const edgeStyle = props.selected ? { ...style, strokeWidth: 3 } : style;
+
+  // A simplified connection is the stroke alone: at a distance the delete
+  // button is too small to hit, and the wide invisible hit area is DOM cost the
+  // zoom doesn't pay back.
+  if (detailLevel !== 'full') {
+    return <BaseEdge path={edgePath} style={edgeStyle} />;
+  }
 
   return (
     <>

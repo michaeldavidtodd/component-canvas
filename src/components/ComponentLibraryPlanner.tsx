@@ -49,6 +49,7 @@ import { useUndoRedo } from "@/hooks/useUndoRedo";
 import { useKeyboardShortcuts, isEditableTarget, isModalOpen } from "@/hooks/useKeyboardShortcuts";
 import { useToast } from "@/hooks/use-toast";
 import { ColorThemesContext } from "@/hooks/color-theme-context";
+import { CanvasSimplificationContext } from "@/hooks/canvas-simplification-context";
 import { useNavigate } from "react-router-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
@@ -1645,7 +1646,9 @@ export const ComponentLibraryPlanner = ({
 										/>
 									) : (
 										<ColorThemesContext.Provider value={colorThemes}>
-											<VersionPreview version={previewDocument} nodeTypes={nodeTypes} />
+											<CanvasSimplificationContext.Provider value={true}>
+												<VersionPreview version={previewDocument} nodeTypes={nodeTypes} />
+											</CanvasSimplificationContext.Provider>
 										</ColorThemesContext.Provider>
 									)}
 									{!isSharedView && !isUIHidden && (
@@ -1681,6 +1684,7 @@ export const ComponentLibraryPlanner = ({
 									/* The canvas draws every theme at once, so nodes read the plan's theme
 									   list through context rather than one selected theme. */
 									<ColorThemesContext.Provider value={colorThemes}>
+									<CanvasSimplificationContext.Provider value={true}>
 									<ReactFlow
 										nodes={canvasNodes}
 										edges={canvasEdges}
@@ -1728,6 +1732,7 @@ export const ComponentLibraryPlanner = ({
 										{/* Keyboard shortcuts */}
 										<KeyboardShortcuts enabled={!isSharedView && !isMobile && !isCanvasLocked && !showOnboarding && !pendingFirstLayout} uiToggleEnabled={!isSharedView && !isMobile && !showOnboarding} fitViewEnabled={!isSharedView && !isMobile && !showOnboarding && !pendingFirstLayout} dockVisible={!isSharedView} onAddNode={addNode} onSave={handleManualSave} onOptimizeLayout={() => onLayout("TB")} onShowHistory={handleToggleVersionHistory} onUndo={undo} onRedo={redo} onToggleUI={() => setIsUIHidden((hidden) => !hidden)} />
 									</ReactFlow>
+									</CanvasSimplificationContext.Provider>
 									</ColorThemesContext.Provider>
 								) : viewMode === "tokens" ? (
 									<GridView nodes={nodes as Node<ComponentNodeData>[]} edges={edges} selectedNodeId={selectedNode?.id ?? null} onNodeSelect={handleNodeSelect} onSwitchToCanvas={() => setViewMode("canvas")} isLocked={isCanvasLocked || isMobile} onUndo={undo} onRedo={redo} onReorder={reorderNode} onDeleteEdge={deleteEdge} onReconnectEdge={reconnectEdge} onAddChild={handleStartChildDraft} visibleTypes={visibleTypes} revealNodeId={revealNodeId ?? undefined} onRevealComplete={handleRevealComplete} colorThemeId={colorThemeId} />

@@ -11,6 +11,29 @@ export const FIT_VIEW_OPTIONS = {
 	maxZoom: 2,
 };
 
+/**
+ * How much detail a node or connection draws, derived from the current zoom.
+ *
+ * Scaled down, a card's 12px labels and detail rows stop being legible, so the
+ * canvas swaps them for lighter variants instead of drawing detail nobody can
+ * read: `compact` keeps the title, the color bar, and the type icon, and
+ * `icon` keeps only the icon. Fewer elements per node also means less DOM and
+ * less per-frame work while panning a dense plan.
+ */
+export type CanvasDetailLevel = "full" | "compact" | "icon";
+
+/** Zoom at or above which the full card content stays legible. */
+const FULL_DETAIL_MIN_ZOOM = 0.8;
+/** Zoom at or above which the card title still reads on its own. */
+const COMPACT_DETAIL_MIN_ZOOM = 0.4;
+
+/** The detail level the canvas draws at for a given zoom. */
+export const getCanvasDetailLevel = (zoom: number): CanvasDetailLevel => {
+	if (zoom >= FULL_DETAIL_MIN_ZOOM) return "full";
+	if (zoom >= COMPACT_DETAIL_MIN_ZOOM) return "compact";
+	return "icon";
+};
+
 /** Vertical gap between the bottom of the tree and a new row of nodes. */
 export const BELOW_TREE_GAP = 80;
 

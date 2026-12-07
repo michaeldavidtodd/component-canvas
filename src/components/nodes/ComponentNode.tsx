@@ -12,6 +12,7 @@ import { getTokenNames, getTokenPathFromEdges } from "@/lib/semanticTokens";
 import { resolveTokenColor } from "@/lib/tokenColors";
 import { canAssignParent, getChildDraft, type ParentNode } from "@/lib/parentRules";
 import { useColorThemes } from "@/hooks/color-theme-context";
+import { useCanvasDetailLevel } from "@/hooks/canvas-simplification-context";
 import { openExternal } from "@/lib/openExternal";
 
 /** Widest an untouched card grows before its content wraps. */
@@ -85,10 +86,15 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 	const cardRef = useRef<HTMLDivElement>(null);
 	const { setNodes, setEdges, getNodes, getEdges } = useReactFlow();
 
+	// Simplified at a distance: below full zoom the card drops the detail the
+	// zoom has made illegible, along with the per-frame store work feeding it.
+	const detailLevel = useCanvasDetailLevel();
+	const isFullDetail = detailLevel === "full";
+
 	// A handle's ring takes the colour of the edge it carries, so a token's gold
 	// connection reads at the handle instead of the neutral border. A side with no
 	// edge keeps the default border.
-	const handleColors = useStore((s) => selectHandleColors(s.edges, id), handleColorsEqual);
+	const handleColors = useStore((s) => (isFullDetail ? selectHandleColors(s.edges, id) : EMPTY_HANDLE_COLORS), handleColorsEqual);
 
 	// The canvas lock (Controls) clears `selectable`, so treat that as read-only.
 	const isLocked = !selectable;
@@ -138,7 +144,7 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 
 	// Variants and sub-components show their structural ancestors as a breadcrumb title.
 	const showsAncestorChain = data.componentType === "variant" || data.componentType === "sub-component";
-	const ancestorChain = useStore((s) => (showsAncestorChain ? getAncestorChain(id, s.nodeLookup, s.edges) : EMPTY_TITLE_LAYERS), titleLayersEqual);
+	const ancestorChain = useStore((s) => (showsAncestorChain && isFullDetail ? getAncestorChain(id, s.nodeLookup, s.edges) : EMPTY_TITLE_LAYERS), titleLayersEqual);
 	const titleLayers: TitleLayer[] | null =
 		showsAncestorChain && ancestorChain.length > 0 ? [...ancestorChain, { id, label: data.label, componentType: data.componentType }] : null;
 
@@ -153,13 +159,14 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 	const NodeIcon = getComponentIcon(data.componentType);
 	// Adding below is only offered where the parent rules allow a child, so a
 	// literal token (which nothing can hang beneath) has no add button.
-	const canAddChild = getChildDraft({ id, data }).allowed;
+	const canAddChild = isFullDetail && getChildDraft({ id, data }).allowed;
 
 	// Adding above creates a parent node, so the button is hidden unless the edge it
 	// would create is allowed: a node already in a group, or one whose reference slot
 	// is full, stays closed. Above a literal, the new token maps to it without an
 	// edge, which is always offered.
 	const canAddParent = useStore((s) => {
+		if (!isFullDetail) return false;
 		const isToken = data.componentType === "token";
 		if (isToken && !isSemanticToken(data.tokenKind)) return true;
 		// A main component or group only allows a group parent, so that is what the
@@ -185,14 +192,14 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 	const colorThemes = useColorThemes();
 	// The full alias: every segment above this token joined onto its own. Read
 	// through the store so a card follows a parent segment being renamed.
-	const tokenPath = useStore((s) => (data.componentType === "token" && tokenIsSemantic ? getTokenPathFromEdges(id, s.nodeLookup, s.edges) : data.label));
+	const tokenPath = useStore((s) => (data.componentType === "token" && tokenIsSemantic && isFullDetail ? getTokenPathFromEdges(id, s.nodeLookup, s.edges) : data.label));
 	// The card titles a token by the one segment it adds and sets the full alias
 	// beneath it only when the chain makes that name longer than the segment.
 	const tokenNames = getTokenNames(data, tokenPath);
 	// What the alias resolves to in each theme, so the node shows both values
 	// instead of one and a switch.
 	const tokenThemeValues = useStore((s) => {
-		if (data.componentType !== "token" || !tokenIsSemantic) return EMPTY_THEME_VALUES;
+		if (data.componentType !== "token" || !tokenIsSemantic || !isFullDetail) return EMPTY_THEME_VALUES;
 		return colorThemes.map((theme) => {
 			const resolution = resolveTokenColor(id, s.nodeLookup, theme.id);
 			return { id: theme.id, label: theme.label, swatch: resolution?.swatch ?? null, swatchLabel: resolution?.swatchLabel };
@@ -200,7 +207,7 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 	}, tokenThemeValuesEqual);
 	// A semantic token declares no type of its own, so the footer reads the one its
 	// mapping resolves to; an unmapped one simply has no footer yet.
-	const tokenResolvedType = useStore((s) => (data.componentType === "token" && tokenIsSemantic ? resolveTokenColor(id, s.nodeLookup)?.tokenType : undefined));
+	const tokenResolvedType = useStore((s) => (data.componentType === "token" && tokenIsSemantic && isFullDetail ? resolveTokenColor(id, s.nodeLookup)?.tokenType : undefined));
 	const tokenTypeLabel = data.tokenType ?? tokenResolvedType;
 	const tokenSwatchColor = isColorToken(data.tokenType) ? toCssColor(data.tokenValue, tokenFormat) : null;
 	// Only literal tokens carry a value; a semantic token shows what its alias
@@ -210,7 +217,7 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 	// row carries one swatch per theme. Reading them through the store keeps the
 	// node current when a token is renamed or a theme value changes.
 	const variantColorRowsByTheme = useStore(
-		(s) => (data.componentType === "variant" && data.variantColors?.length ? colorThemes.map((theme) => resolveVariantColorRows(data.variantColors, s.nodeLookup, s.edges, theme.id)) : EMPTY_ROWS_BY_THEME),
+		(s) => (data.componentType === "variant" && data.variantColors?.length && isFullDetail ? colorThemes.map((theme) => resolveVariantColorRows(data.variantColors, s.nodeLookup, s.edges, theme.id)) : EMPTY_ROWS_BY_THEME),
 		rowsByThemeEqual,
 	);
 	// Every theme resolves the same roles, so the first theme's rows set the rows;
@@ -223,7 +230,7 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 	// value that can change what the card draws is a dependency; `data` keeps
 	// its identity while a node is dragged, so dragging no longer re-measures.
 	useLayoutEffect(() => {
-		if (!selected) return;
+		if (!isFullDetail || !selected) return;
 		const card = cardRef.current;
 		if (!card) return;
 		// Lay the card out at its intrinsic widths for two synchronous reads, then
@@ -239,7 +246,7 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 		card.style.maxWidth = previousMaxWidth;
 		setMinCardWidth((current) => (current === minContent ? current : minContent));
 		setMaxCardWidth((current) => (current === maxContent ? current : maxContent));
-	}, [selected, data, ancestorChain, tokenPath, tokenTypeLabel, tokenThemeValues, variantColorRows]);
+	}, [isFullDetail, selected, data, ancestorChain, tokenPath, tokenTypeLabel, tokenThemeValues, variantColorRows]);
 
 	const addNode = useCallback(
 		(side: "top" | "bottom") => {
@@ -333,6 +340,65 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 		[id, setNodes, setEdges, getNodes, getEdges],
 	);
 
+	const ariaLabel = `${getNodeTypeLabel(data.componentType, data.tokenKind).replace(/\b\w/g, (c) => c.toUpperCase())}: ${data.label}`;
+
+	// The smallest zoom has room for the icon alone: a type-coloured glyph that
+	// keeps each node readable as a mark on the map. The color bar and buttons
+	// go; the handles stay mounted but invisible, because React Flow drops a
+	// connection whose handle is missing — the stroke has to keep routing.
+	if (detailLevel === "icon") {
+		return (
+			<div
+				role="group"
+				aria-label={ariaLabel}
+				data-component-type={data.componentType}
+				data-highlighted={isChildOfSelectedMain || undefined}
+				className={`relative flex size-8 items-center justify-center rounded-lg border-2 bg-workspace shadow-sm transition-colors duration-200
+       			${selected ? getComponentBorderClass(data.componentType) : isChildOfSelectedMain ? "border-component-main ring-2 ring-component-main" : "border-border"}`}
+			>
+				<div className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 flex w-8 h-8 items-center justify-center">
+					<Handle type="target" position={Position.Top} isConnectable={false} className="w-3! h-3! opacity-0" />
+				</div>
+				<NodeIcon className={`size-4 ${getComponentTextClass(data.componentType)}`} aria-hidden="true" />
+				<div className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 flex w-8 h-8 items-center justify-center">
+					<Handle type="source" position={Position.Bottom} isConnectable={false} className="w-3! h-3! opacity-0" />
+				</div>
+			</div>
+		);
+	}
+
+	// Mid zoom keeps the card's identity — color bar, title, type icon — and drops
+	// the detail rows and buttons that no longer read or reach. As at icon zoom,
+	// the handles stay mounted but invisible so connections keep their route.
+	if (detailLevel === "compact") {
+		return (
+			<div
+				ref={cardRef}
+				role="group"
+				aria-label={ariaLabel}
+				data-component-type={data.componentType}
+				data-highlighted={isChildOfSelectedMain || undefined}
+				style={{ maxWidth: widthCap }}
+				className={`relative w-fit min-w-min bg-workspace border-2 rounded-lg shadow-md transition-colors duration-200
+       			${selected ? getComponentBorderClass(data.componentType) : isChildOfSelectedMain ? "border-component-main ring-2 ring-component-main" : "border-border"}`}
+			>
+				<div className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 flex w-8 h-8 items-center justify-center">
+					<Handle type="target" position={Position.Top} isConnectable={false} className="w-3! h-3! opacity-0" />
+				</div>
+				<div className={`w-full h-0.5 rounded-t-lg ${getComponentBgClass(data.componentType)}`}></div>
+				<div className="flex items-center justify-between gap-2 px-3 py-2 pb-3">
+					<h3 className={`min-w-0 font-medium text-sm text-foreground leading-tight break-words${tokenIsSemantic ? " font-mono" : ""}`}>{tokenNames.title}</h3>
+					<div className={`shrink-0 p-1 rounded-md flex items-center ${getComponentTextClass(data.componentType)}`}>
+						<NodeIcon className="size-3" aria-hidden="true" />
+					</div>
+				</div>
+				<div className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 flex w-8 h-8 items-center justify-center">
+					<Handle type="source" position={Position.Bottom} isConnectable={false} className="w-3! h-3! opacity-0" />
+				</div>
+			</div>
+		);
+	}
+
 	// The card is the element React Flow measures: it shrink-wraps its content
 	// (bounded by the width cap), so the minimap and selection geometry match
 	// what is on screen.
@@ -340,7 +406,7 @@ export const ComponentNode = memo(({ data, selected, id, selectable, isConnectab
 		<div
 			ref={cardRef}
 			role="group"
-			aria-label={`${getNodeTypeLabel(data.componentType, data.tokenKind).replace(/\b\w/g, (c) => c.toUpperCase())}: ${data.label}`}
+			aria-label={ariaLabel}
 			data-component-type={data.componentType}
 			data-highlighted={isChildOfSelectedMain || undefined}
 			style={{ maxWidth: widthCap }}
