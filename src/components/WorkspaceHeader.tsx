@@ -192,27 +192,10 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 									</Badge>
 								)
 							) : (
-								<Popover>
-									<PopoverTrigger asChild>
-										<button type="button" className={cn(badgeVariants({ variant: isLocked ? "default" : "outline" }), "cursor-pointer gap-1")}>
-											{isLocked ? <Lock className="size-3" strokeWidth={3} /> : <Unlock className="size-3" strokeWidth={3} />}
-											{isLocked ? "Editing locked" : "Editing enabled"}
-										</button>
-									</PopoverTrigger>
-									<PopoverContent align="end" className="w-64 p-3">
-										<div className="flex items-center justify-between gap-3">
-											<div className="min-w-0">
-												<p className="text-sm font-medium text-foreground">Editing locked</p>
-												<p className="text-xs text-muted-foreground">Pause changes across every view.</p>
-											</div>
-											<Switch checked={isLocked} onCheckedChange={onToggleLock} aria-label="Toggle editing lock" />
-										</div>
-										<p className="mt-3 flex items-start gap-1.5 border-t border-border pt-3 text-xs text-muted-foreground">
-											<Info className="mt-0.5 size-3.5 shrink-0" />
-											<span>You can also toggle editing from the dock's menu or the controls below the minimap.</span>
-										</p>
-									</PopoverContent>
-								</Popover>
+								<Button variant={isLocked ? "default" : "outline"} size="xs" radius="full" onClick={onToggleLock} aria-label="Toggle editing lock">
+									{isLocked ? <Lock className="size-3" strokeWidth={3} /> : <Unlock className="size-3" strokeWidth={3} />}
+									{isLocked ? "Editing locked" : "Editing enabled"}
+								</Button>
 							)}
 							{/* Palette nodes are hundreds of swatches, so the canvas hides them by
 							    default; this is the only place to bring them back. */}
