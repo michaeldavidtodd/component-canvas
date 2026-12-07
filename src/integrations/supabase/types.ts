@@ -19,6 +19,7 @@ export type Database = {
           avatar_url: string | null
           created_at: string
           id: string
+          onboarding_completed_at: string | null
           theme_preference: string | null
           updated_at: string
           user_id: string
@@ -28,6 +29,7 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           id?: string
+          onboarding_completed_at?: string | null
           theme_preference?: string | null
           updated_at?: string
           user_id: string
@@ -37,6 +39,7 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           id?: string
+          onboarding_completed_at?: string | null
           theme_preference?: string | null
           updated_at?: string
           user_id?: string

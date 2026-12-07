@@ -1,7 +1,14 @@
 /**
- * The first-run tour is tracked per access mode. A guest who later signs in
- * still needs the tour that covers the dock and sharing, so the two audiences
- * keep separate flags instead of sharing one key.
+ * The local half of the onboarding record.
+ *
+ * The guest flag lives here — a guest has no account to ask. The member flag
+ * moved server-side to `public.profiles.onboarding_completed_at` (see
+ * `onboardingAccount.ts`) so the once-per-account promise holds across devices;
+ * the local member and legacy keys below are kept only so "replay the tour"
+ * can clear what older versions of the app wrote.
+ *
+ * A guest who later signs in still needs the tour that covers the dock and
+ * sharing, so the two audiences keep separate flags instead of sharing one key.
  */
 export type OnboardingAudience = 'guest' | 'member';
 

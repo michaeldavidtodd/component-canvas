@@ -27,7 +27,8 @@ import { COMPONENT_TYPES, CONNECTION_TYPES, getComponentColor, getEdgeColor } fr
 import { FIT_VIEW_OPTIONS, MIN_ZOOM, getBelowTreePlacement } from "@/lib/canvas";
 import { getLayoutedDocument, areTreeNodesMeasured, type LayoutDirection } from "@/lib/graphLayout";
 import { normalizeEdges } from "@/lib/edges";
-import { forgetOnboarding, hasSeenOnboarding, markOnboardingSeen, onboardingAudience } from "@/lib/onboarding";
+import { forgetOnboarding, hasSeenOnboarding, markOnboardingSeen } from "@/lib/onboarding";
+import { clearOnboardingCompleted, hasCompletedOnboarding, markOnboardingCompleted } from "@/lib/onboardingAccount";
 import { normalizeDocument } from "@/lib/nodes";
 import { disposeCssImportWorker, runCssImport } from "@/lib/cssImportWorker";
 import type { NormalizedCssToken } from "@/lib/cssTokenNormalize";
@@ -320,6 +321,15 @@ export const ComponentLibraryPlanner = ({
 	const [loadedProjectId, setLoadedProjectId] = useState<string | null>(null);
 	const [autoSmartLayout, setAutoSmartLayout] = useState(false);
 	const [showOnboarding, setShowOnboarding] = useState(false);
+	// Whether the signed-in account's server record says it has seen the tour.
+	// Null means the record has not been resolved yet (or there is no account to
+	// ask), and the tour waits rather than guessing.
+	const [onboardingSeen, setOnboardingSeen] = useState<boolean | null>(null);
+	// The audience key — "guest" or the account id — whose tour was finished,
+	// skipped, or dismissed this session. Keeps a re-run of the resolve effect
+	// (a token refresh changes the user object) from reopening the tour after
+	// the person has dealt with it, while a different account still gets its own.
+	const onboardingHandledRef = useRef<string | null>(null);
 	// Whether the tour's current step wants the dock's menu panel open, so the
 	// spotlight can point at a row inside it.
 	const [onboardingMenuOpen, setOnboardingMenuOpen] = useState(false);
@@ -474,12 +484,38 @@ export const ComponentLibraryPlanner = ({
 	}, [isSharedView, sharedProjectData, setNodes, setEdges, resetHistory]);
 
 	// The tour is per audience: guests get the demo warning, signed-in users get
-	// the dock steps. Both see it on their first initialized project.
+	// the dock steps. A guest's flag is local — there is no account to ask — while
+	// a member's is the account's server record, so the once-per-account promise
+	// holds across devices. The record is resolved before the tour may appear,
+	// so a returning account is never interrupted and a first-time one is never
+	// skipped by a slow read.
 	useEffect(() => {
-		if (!isSharedView && isProjectInitialized && !hasSeenOnboarding(onboardingAudience(isAnonymous))) {
-			setShowOnboarding(true);
+		if (isSharedView) return;
+
+		if (isAnonymous || !user) {
+			setOnboardingSeen(hasSeenOnboarding("guest"));
+			return;
 		}
-	}, [isSharedView, isProjectInitialized, isAnonymous]);
+
+		let cancelled = false;
+		setOnboardingSeen(null);
+		hasCompletedOnboarding(user.id).then((seen) => {
+			if (!cancelled) setOnboardingSeen(seen);
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [isSharedView, isAnonymous, user]);
+
+	// Opens the tour once the record says this audience has not seen it and the
+	// project is initialized for the spotlight to point at. A tour already dealt
+	// with this session stays closed; a different account is a different key.
+	useEffect(() => {
+		if (isSharedView || !isProjectInitialized || onboardingSeen !== false) return;
+		const handledKey = isAnonymous ? "guest" : user?.id;
+		if (!handledKey || onboardingHandledRef.current === handledKey) return;
+		setShowOnboarding(true);
+	}, [isSharedView, isProjectInitialized, onboardingSeen, isAnonymous, user]);
 
 	// Normalize existing edges: default type (for delete button) and solid lines
 	useEffect(() => {
@@ -1445,24 +1481,45 @@ export const ComponentLibraryPlanner = ({
 		navigate("/auth");
 	};
 
+	// Both endings count as seen. A member's record is the account's server row;
+	// a guest's stays in localStorage, the only place a guest can be remembered.
+	const recordOnboardingSeen = () => {
+		const handledKey = isAnonymous ? "guest" : user?.id;
+		if (handledKey) onboardingHandledRef.current = handledKey;
+
+		if (isAnonymous || !user) {
+			markOnboardingSeen("guest");
+		} else {
+			void markOnboardingCompleted(user.id);
+		}
+	};
+
 	const handleOnboardingComplete = () => {
-		markOnboardingSeen(onboardingAudience(isAnonymous));
+		recordOnboardingSeen();
 		setShowOnboarding(false);
 	};
 
 	const handleOnboardingSkip = () => {
-		markOnboardingSeen(onboardingAudience(isAnonymous));
+		recordOnboardingSeen();
 		setShowOnboarding(false);
 	};
 
 	// Esc or the close button only closes it for this session: the tour comes back
-	// next visit instead of being silently retired by a stray keypress.
+	// next visit instead of being silently retired by a stray keypress. Nothing is
+	// recorded, so the handled key still blocks a re-run of the resolve effect.
 	const handleOnboardingDismiss = () => {
+		const handledKey = isAnonymous ? "guest" : user?.id;
+		if (handledKey) onboardingHandledRef.current = handledKey;
 		setShowOnboarding(false);
 	};
 
-	const handleResetOnboarding = () => {
+	// Replay clears the local flags and the account's server record, then opens
+	// the tour. The clear is awaited first so a quick completion cannot land
+	// before it and be undone by it.
+	const handleResetOnboarding = async () => {
 		forgetOnboarding();
+		onboardingHandledRef.current = null;
+		if (!isAnonymous && user) await clearOnboardingCompleted(user.id);
 		setShowOnboarding(true);
 	};
 
