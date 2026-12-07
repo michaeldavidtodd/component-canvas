@@ -32,7 +32,7 @@ describe("buildOnboardingSteps", () => {
 			"advisor",
 			"import",
 			"layout",
-			"project",
+			"explore",
 		]);
 	});
 
@@ -50,17 +50,17 @@ describe("buildOnboardingSteps", () => {
 		]);
 	});
 
-	it("leaves the Project menu out for a guest, who has none", () => {
+	it("leaves the explore close out for a guest, whose tour ends on the layout step", () => {
 		const guest = buildOnboardingSteps({ isAnonymous: true, isMobile: false });
 
-		expect(ids(guest)).not.toContain("project");
+		expect(ids(guest)).not.toContain("explore");
 		expect(guest.at(-1)?.id).toBe("layout");
 	});
 
 	it("ends on the product rather than on a feedback form", () => {
 		const last = buildOnboardingSteps({ isAnonymous: false, isMobile: false }).at(-1);
 
-		expect(last?.id).toBe("project");
+		expect(last?.id).toBe("explore");
 		expect(ids(buildOnboardingSteps({ isAnonymous: false, isMobile: false }))).not.toContain("feedback");
 	});
 
@@ -75,35 +75,75 @@ describe("buildOnboardingSteps", () => {
 		const advisorHint = (isAnonymous: boolean) =>
 			buildOnboardingSteps({ isAnonymous, isMobile: false }).find((step) => step.id === "advisor")?.hint;
 
-		expect(advisorHint(false)).toBe("Menu → Advisor ⌘K");
+		expect(advisorHint(false)).toBe("Menu → AI advisor");
 		expect(advisorHint(true)).toContain("sign in");
 	});
 
-	it("points the view steps at the dock menu, and the tools at their own controls", () => {
-		const steps = buildOnboardingSteps({ isAnonymous: false, isMobile: false });
-		const ring = (id: string) => steps.find((step) => step.id === id)?.target?.ring;
+	it("opens the menu and points the palettes step at its row inside it", () => {
+		const palettes = buildOnboardingSteps({ isAnonymous: false, isMobile: false }).find((step) => step.id === "palettes");
 
-		// The views, the review, and the advisor are rows inside the menu, which
-		// opens on hover: the tour points at the button that holds them.
-		expect(ring("health")).toBe('[data-onboarding-target="dock-menu"]');
-		expect(ring("advisor")).toBe('[data-onboarding-target="dock-menu"]');
-		expect(ring("palettes")).toBe('[data-onboarding-target="dock-menu"]');
-		expect(ring("import")).toBe('[data-onboarding-target="dock-group-import"]');
+		expect(palettes?.openMenu).toBe(true);
+		expect(palettes?.target?.ring).toBe('[data-onboarding-target="dock-menu-palettes"]');
+		expect(palettes?.target?.mask).toBe('[data-onboarding-target="dock"], [data-onboarding-target="dock-menu-panel"]');
 	});
 
-	it("points a phone at the dock it keeps: views, palettes, and the project menu", () => {
+	it("places the palettes step's panel beside the dock so the nav stays in view", () => {
+		const palettes = buildOnboardingSteps({ isAnonymous: false, isMobile: false }).find((step) => step.id === "palettes");
+
+		// The view rows sit on the left of the menu card, so the panel anchors to the
+		// left of the dock and only crosses right when that would cover the row.
+		expect(palettes?.panelSide).toBe("left");
+	});
+
+	it("opens the menu and points the system health step at its row inside it", () => {
+		const health = buildOnboardingSteps({ isAnonymous: false, isMobile: false }).find((step) => step.id === "health");
+
+		expect(health?.openMenu).toBe(true);
+		expect(health?.target?.ring).toBe('[data-onboarding-target="dock-menu-review"]');
+		expect(health?.target?.mask).toBe('[data-onboarding-target="dock"], [data-onboarding-target="dock-menu-panel"]');
+		expect(health?.panelSide).toBe("left");
+	});
+
+	it("opens the menu and points the advisor step at its row inside it", () => {
+		const advisor = buildOnboardingSteps({ isAnonymous: false, isMobile: false }).find((step) => step.id === "advisor");
+
+		expect(advisor?.openMenu).toBe(true);
+		expect(advisor?.target?.ring).toBe('[data-onboarding-target="dock-menu-advisor"]');
+		expect(advisor?.target?.mask).toBe('[data-onboarding-target="dock"], [data-onboarding-target="dock-menu-panel"]');
+		expect(advisor?.panelSide).toBe("left");
+	});
+
+	it("opens the menu and points the import step at its row inside it", () => {
+		const importStep = buildOnboardingSteps({ isAnonymous: false, isMobile: false }).find((step) => step.id === "import");
+
+		expect(importStep?.openMenu).toBe(true);
+		expect(importStep?.target?.ring).toBe('[data-onboarding-target="dock-menu-import"]');
+		expect(importStep?.target?.mask).toBe('[data-onboarding-target="dock"], [data-onboarding-target="dock-menu-panel"]');
+		expect(importStep?.panelSide).toBe("left");
+	});
+
+	it("centers the explore step over the canvas rather than pointing at a row", () => {
+		const explore = buildOnboardingSteps({ isAnonymous: false, isMobile: false }).find((step) => step.id === "explore");
+
+		expect(explore?.target).toBeNull();
+		expect(explore?.openMenu).toBeUndefined();
+	});
+
+	it("points a phone at the dock it keeps and centers the explore step", () => {
 		const mobile = buildOnboardingSteps({ isAnonymous: false, isMobile: true });
 
-		expect(ids(mobile)).toEqual(["plan", "tokens", "views", "palettes", "project", "read-only"]);
+		expect(ids(mobile)).toEqual(["plan", "tokens", "views", "palettes", "explore", "read-only"]);
 		const ring = (id: string) => mobile.find((step) => step.id === id)?.target?.ring;
 
 		expect(ring("views")).toBe('[data-onboarding-target="dock-menu"]');
-		expect(ring("palettes")).toBe('[data-onboarding-target="dock-menu"]');
-		expect(ring("project")).toBe('[data-onboarding-target="dock-menu"]');
-		// Edit-only steps and targets stay out of the phone tour.
-		expect(JSON.stringify(mobile)).not.toContain("dock-group-import");
+		expect(ring("palettes")).toBe('[data-onboarding-target="dock-menu-palettes"]');
+		expect(ring("explore")).toBeUndefined();
+		// A phone's dock spans the window: a side anchor would cover the row the
+		// step points at, so the phone keeps the default placement.
+		expect(mobile.find((step) => step.id === "palettes")?.panelSide).toBeUndefined();
+		// Edit-only targets stay out of the phone tour; the step list itself
+		// (asserted above) is what keeps the edit-only steps out.
 		expect(JSON.stringify(mobile)).not.toContain("dock-group-layout");
-		expect(JSON.stringify(mobile)).not.toContain("mobile-account");
 	});
 
 	it("adds the demo warning to the phone tour for guests", () => {

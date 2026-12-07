@@ -22,7 +22,7 @@ interface GridViewProps {
 	selectedNodeId: string | null;
 	onNodeSelect: (node: Node<ComponentNodeData> | null, occurrenceId?: string | null) => void;
 	onSwitchToCanvas: () => void;
-	/** Mirrors the canvas lock so the token map is read-only too. */
+	/** Mirrors the canvas lock so the grid view is read-only too. */
 	isLocked?: boolean;
 	onUndo: () => void;
 	onRedo: () => void;
@@ -145,7 +145,7 @@ const TokenChip = memo(({ item, selected, dimmed, isLocked, isDragging, swatchBy
 	const issueSummary = issues.map((issue) => `${issue.field}: ${issue.message}`).join("; ");
 	const typeLabel = isToken ? getNodeTypeLabel(data.componentType, data.tokenKind) : meta.label;
 	// A token shows the color it resolves to. A variant shows its leading color role
-	// (background when it sets one) in the theme the map is showing.
+	// (background when it sets one) in the theme the grid is showing.
 	const chipSwatch = isToken ? (swatchByNodeId.get(item.node.id) ?? null) : (variantSwatch ?? null);
 	// Every child type this node could produce, and whether the rules allow it.
 	const childOptions = getChildTypeOptions(item.node);
@@ -309,7 +309,7 @@ TokenChip.displayName = "TokenChip";
  * Structured, table-like view of the token graph.
  *
  * Columns are hierarchy levels and rows are leaves. Connections are drawn as
- * compact orthogonal lines over a rigid grid, so the map stays readable as the
+ * compact orthogonal lines over a rigid grid, so the grid stays readable as the
  * number of tokens and usages grows.
  */
 export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchToCanvas, isLocked = false, onUndo, onRedo, onReorder, onDeleteEdge, onReconnectEdge, onAddChild, visibleTypes, revealNodeId = null, onRevealComplete, colorThemeId = DEFAULT_COLOR_THEME_ID }: GridViewProps) => {
@@ -779,7 +779,7 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 
 	// Escape cancels a drag or clears the selection; Cmd+Z / Shift+Cmd+Z (or
 	// Shift+Cmd+R) undo and redo. The canvas shortcut handler is unmounted in
-	// this view, so the token map owns these keys while it is visible.
+	// this view, so the grid view owns these keys while it is visible.
 	useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (isEditableTarget(event.target) || isModalOpen()) return;
@@ -967,12 +967,12 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 	}, [revealNodeId, layout.items, onRevealComplete]);
 
 	if (layout.items.length === 0) {
-		// A document can hold a palette and nothing else; the palette is not a map
+		// A document can hold a palette and nothing else; the palette is not a grid
 		// block, so this still reads as an empty plan.
 		const hasNodes = nodes.some((node) => !node.hidden && !isPaletteNode(node.data));
 		const hasVisibleTypes = visibleTypes.size > 0;
 		const title = !hasNodes ? "Nothing to map yet" : !hasVisibleTypes ? "No node types selected" : "No nodes match the current filters";
-		const description = !hasNodes ? "Add components, variants, or tokens from the Add menu or the canvas, then connect them. They'll appear here as a Structured Map." : !hasVisibleTypes ? "Turn on a node type in the header to see it in the map." : "The current filters hide every node. Turn on a node type in the header to see it.";
+		const description = !hasNodes ? "Add components, variants, or tokens from the Add menu or the canvas, then connect them. They'll appear here in the Grid View." : !hasVisibleTypes ? "Turn on a node type in the header to see it in the grid." : "The current filters hide every node. Turn on a node type in the header to see it.";
 
 		return (
 			<div className="flex h-full flex-col items-center justify-center gap-4 bg-canvas p-8 text-center" onClick={() => onNodeSelect(null)}>
@@ -1049,7 +1049,7 @@ export const GridView = ({ nodes, edges, selectedNodeId, onNodeSelect, onSwitchT
 						className={`relative ${reconnectDrag ? "touch-none cursor-grabbing *:data-token-chip:pointer-events-none" : ""}`}
 						style={{ height: layout.gridHeight }}
 						role="group"
-						aria-label="Token map"
+						aria-label="Grid View"
 						onDragOver={handleGridDragOver}
 						onDragEnter={(event) => {
 							if (draggedNodeIdRef.current) event.preventDefault();

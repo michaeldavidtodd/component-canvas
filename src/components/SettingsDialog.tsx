@@ -16,11 +16,6 @@ import type { AccountSettingsProps } from "@/lib/account";
 interface SettingsDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	/**
-	 * The section to show when the dialog opens. The dock's Settings menu deep
-	 * links here, so each of its rows lands on the setting it names.
-	 */
-	initialSection?: SettingsSection;
 	/** Layout options */
 	autoSmartLayout: boolean;
 	onToggleAutoSmartLayout: () => void;
@@ -74,11 +69,10 @@ export const SettingsBody = ({
 	autoSaveAvailable,
 	onSaveNow,
 	onReplayTutorial,
-	account,
-	initialSection,
-}: Omit<SettingsDialogProps, "open" | "onOpenChange"> & { onClose: () => void }) => {
-	const { theme, setTheme } = useTheme();
-	const [active, setActive] = useState<SettingsSection>(initialSection ?? "shortcuts");
+	  account,
+	}: Omit<SettingsDialogProps, "open" | "onOpenChange"> & { onClose: () => void }) => {
+	  const { theme, setTheme } = useTheme();
+	  const [active, setActive] = useState<SettingsSection>("shortcuts");
 	const activeSection = SETTINGS_SECTIONS.find((section) => section.id === active) ?? SETTINGS_SECTIONS[0];
 
 	const handleReplayTutorial = () => {
@@ -180,7 +174,7 @@ export const SettingsBody = ({
 					{active === "tutorial" && (
 						<div className="flex flex-col items-start gap-4">
 							<p className="text-sm text-muted-foreground">
-								The tour walks through the canvas, the map, and the project tools. It runs once when a project first opens. Replay it whenever you want a refresher.
+								The tour walks through the canvas, the grid, and the project tools. It runs once when a project first opens. Replay it whenever you want a refresher.
 							</p>
 							<Button variant="outline" size="sm" onClick={handleReplayTutorial}>
 								Replay the tutorial
@@ -242,9 +236,7 @@ export const SettingsDialog = ({ open, onOpenChange, ...bodyProps }: SettingsDia
 					<X className="size-4" />
 				</Button>
 			</DialogHeader>
-			{/* Keyed on the requested section, so a deep link from the dock lands on
-			    that section even when the dialog was already mounted elsewhere. */}
-			<SettingsBody key={bodyProps.initialSection ?? "shortcuts"} {...bodyProps} onClose={() => onOpenChange(false)} />
+			<SettingsBody {...bodyProps} onClose={() => onOpenChange(false)} />
 		</DialogContent>
 	</Dialog>
 );

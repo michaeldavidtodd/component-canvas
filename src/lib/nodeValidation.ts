@@ -110,7 +110,7 @@ const getVariantColorIssues = (data: ComponentNodeData, colorTokenIds: ReadonlyS
 
 /**
  * Fields that can be saved in an invalid state. The properties panel validates
- * the same values, so the map can flag a node the user hasn't opened yet.
+ * the same values, so the grid can flag a node the user hasn't opened yet.
  *
  * Pass the document's tokens wherever they are available so a variant's mapping
  * or an alias's theme value is checked against what actually exists; without

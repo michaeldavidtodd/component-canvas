@@ -6,15 +6,23 @@ import type { ViewMode } from "@/types/view";
  */
 export const VIEW_COPY: Record<ViewMode, { label: string; description: string }> = {
 	canvas: {
-		label: "Canvas",
-		description: "Free-form map for building and connecting nodes",
+		label: "Canvas View",
+		description: "Free-form tree map",
 	},
 	tokens: {
-		label: "Structured Map",
-		description: "Hierarchy grid: columns are levels, rows are chains",
+		label: "Grid View",
+		description: "Clean, structured grid",
 	},
 	palettes: {
-		label: "Palettes",
-		description: "One hue per row, one shade per column",
+		label: "Color Palette",
+		description: "Create and manage color tokens",
+	},
+	review: {
+		label: "System health",
+		description: "Find structural problems in the plan",
+	},
+	advisor: {
+		label: "AI advisor",
+		description: "Agentic design system support",
 	},
 };

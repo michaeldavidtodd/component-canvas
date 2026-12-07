@@ -1,4 +1,7 @@
-import { chordLabel } from "@/lib/platform";
+import { createElement, type ReactNode } from 'react';
+
+import type { PanelSide } from './spotlight';
+import { TokenChainDescription } from './TokenChainDescription';
 
 export interface SpotlightInsets {
   top: number;
@@ -23,13 +26,18 @@ export interface SpotlightTarget {
 export interface OnboardingStep {
   id: string;
   title: string;
-  description: string;
+  /** May hold JSX (inline `<code>` for token kinds), so it is a ReactNode, not a string. */
+  description: ReactNode;
   /** A token alias, rendered in the mono register as `a → b → c`. */
   chain?: string[];
   /** Renders the node-type colour key: the five types, with their real colours. */
   legend?: boolean;
   /** A menu path, set in the mono register. */
   hint?: string;
+  /** The step's target is a row inside the dock's menu panel, which stays shut until a pointer opens it: the tour asks the host to open the panel so the row is there to point at. */
+  openMenu?: boolean;
+  /** Which side of the spotlight the step's panel goes on when there is room, so the context the step points at stays in view. */
+  panelSide?: PanelSide;
   /** `null` centres the panel over a full scrim: nothing on screen to point at. */
   target: SpotlightTarget | null;
 }
@@ -47,88 +55,128 @@ const NODES = '[data-component-type]';
 const TOKEN_NODES = '[data-component-type="token"]';
 const DOCK = '[data-onboarding-target="dock"]';
 const MENU = '[data-onboarding-target="dock-menu"]';
+/** The menu card above the bar; it only has height while the panel is open. */
+const MENU_PANEL = '[data-onboarding-target="dock-menu-panel"]';
+const PALETTES_ROW = '[data-onboarding-target="dock-menu-palettes"]';
+const REVIEW_ROW = '[data-onboarding-target="dock-menu-review"]';
+const ADVISOR_ROW = '[data-onboarding-target="dock-menu-advisor"]';
+const IMPORT_ROW = '[data-onboarding-target="dock-menu-import"]';
+/** The whole dock surface — the bar and, while it is open, the menu card above it. */
+const DOCK_SURFACE = `${DOCK}, ${MENU_PANEL}`;
 const PLAN_PAD = { top: 24, right: 24, bottom: 24, left: 24 };
 
 const planStep: OnboardingStep = {
   id: 'plan',
-  title: 'This is a plan, not a picture',
-  description:
-    "The sample structure maps one main component, its variants, and the tokens they use. It's the structure you'd otherwise hold in your head, or in a Figma library.",
+  title: "Visualize system structure",
+  description: "Quickly diagram complex relationships between components and tokens before committing to hours or days of building them Figma or code.",
   legend: true,
   target: { ring: NODES, pad: PLAN_PAD },
 };
 
 const tokensStep: OnboardingStep = {
   id: 'tokens',
-  title: 'Tokens chain instead of repeating',
-  description:
-    'A semantic token carries one segment; the chain is what gives it meaning. Only the end node maps to a literal value per theme, so one change moves the whole chain.',
+  title: 'Stategize token semantics',
+  description: createElement(TokenChainDescription),
   chain: ['brand', 'primary', 'foreground'],
   target: { ring: TOKEN_NODES, pad: PLAN_PAD },
 };
 
 const viewsStep: OnboardingStep = {
   id: 'views',
-  title: 'One plan, three views',
+  title: 'One system plan. Three views.',
   description:
-    'Canvas is for building. The Structured Map reads the same plan as a hierarchy grid: columns are levels, and each row is one chain down to its end node.',
-  hint: 'Menu → Canvas, Structured Map',
+    "Strategize on the open Canvas. Refine and audit in the Grid view's precice and structured layout. Build out color palettes with light and dark mode support in the Palettes view.",
+  hint: 'Menu → Views',
   target: { ring: MENU },
 };
 
-const palettesStep: OnboardingStep = {
+/**
+ * The view rows sit on the left of the menu card, so a desktop anchors its panel
+ * to the left of the dock — close to the row it points at — and crosses to the
+ * right only when the left would cover that row. A phone's dock spans the
+ * window, so there is no side to anchor to and it keeps the default placement.
+ */
+const palettesStep = (isMobile: boolean): OnboardingStep => ({
   id: 'palettes',
   title: 'Every shade is a token',
   description:
     "One hue per row, one shade per column, one color token per cell. Tailwind's 26 hues at 11 shades (50–950) are already there in a new project. A swatch edits like any other token, and removing a hue or a shade takes its tokens with it.",
   hint: 'Menu → Palettes',
-  target: { ring: MENU },
-};
+  openMenu: true,
+  // The dock nav is the context this step is about: the panel goes to the left of
+  // it, where the view rows are, and only crosses right if that would cover them.
+  panelSide: isMobile ? undefined : 'left',
+  target: { ring: PALETTES_ROW, mask: DOCK_SURFACE },
+});
 
+/**
+ * The system health row sits right under the palettes row, so this step opens the menu
+ * the same way and anchors its panel to the left of the dock on desktop; the step
+ * is desktop-only, so there is no phone placement to choose.
+ */
 const healthStep: OnboardingStep = {
   id: 'health',
-  title: 'The review runs itself',
+  title: 'System health',
   description:
-    'The review lists invalid values, dangling theme entries, aliases sitting on a branch segment, and color roles bound straight to a literal. Pick a finding and the canvas points at the node it came from.',
-  hint: 'Menu → Review',
-  target: { ring: MENU },
+    'Autodetect issues across your system, including invalid values or orphaned aliases. Pick a finding and the canvas points at the node it came from.',
+  hint: 'Menu → System health',
+  openMenu: true,
+  panelSide: 'left',
+  target: { ring: REVIEW_ROW, mask: DOCK_SURFACE },
 };
 
-/** The advisor needs an account, so a guest is told that instead of being walked to a locked door. */
+/**
+ * The advisor row sits right under the system health row, so this step opens the menu
+ * the same way and anchors its panel to the left of the dock on desktop; the step
+ * is desktop-only, so there is no phone placement to choose. The advisor needs an
+ * account, so a guest is told that instead of being walked to a locked door.
+ */
 const advisorStep = (isAnonymous: boolean): OnboardingStep => ({
   id: 'advisor',
   title: 'A second opinion, on request',
-  description:
-    'The advisor reads a whitelisted projection of the plan and proposes fixes, each one checked against the live document before it can be applied.',
-  hint: isAnonymous ? `Menu → Advisor ${chordLabel("K")} · sign in to use` : `Menu → Advisor ${chordLabel("K")}`,
-  target: { ring: MENU },
+  description: 'Ask the built-in AI agent to review your project, suggest improvements, and apply fixes. Free limited usage is included to help you get started.',
+  hint: isAnonymous ? 'Menu → AI advisor · sign in to use' : 'Menu → AI advisor',
+  openMenu: true,
+  panelSide: 'left',
+  target: { ring: ADVISOR_ROW, mask: DOCK_SURFACE },
 });
 
+/**
+ * The import row sits in the menu's workspace column, so this step opens the menu
+ * the same way and anchors its panel to the left of the dock. The row is edit-only,
+ * so the step is desktop-only and there is no phone placement to choose.
+ */
 const importStep: OnboardingStep = {
   id: 'import',
-  title: 'Bring a stylesheet in',
+  title: 'Start from existing CSS',
   description:
-    'Paste custom properties, or upload the file, and each one becomes a typed token with its scope for light and dark. The parsed table is a preview: nothing lands until you accept it.',
-  hint: 'Import → CSS',
-  target: { ring: '[data-onboarding-target="dock-group-import"]', mask: DOCK },
+    'Import existing tokens your app already uses. Then audit the findings and chat with the advisor to quickly address existing issues before planning more design changes.',
+  hint: 'Menu → Import CSS',
+  openMenu: true,
+  panelSide: 'left',
+  target: { ring: IMPORT_ROW, mask: DOCK_SURFACE },
 };
 
 const layoutStep: OnboardingStep = {
   id: 'layout',
   title: 'Layout options a click away',
   description:
-    'Auto-optimize re-runs the tree layout as you build, so the plan stays readable without manual tidying.',
+    'Optimize canvas tree layouts to keep things tidy. Apply changes as you go or let the app handle it automatically.',
   hint: 'Layout → Auto-optimize',
   target: { ring: '[data-onboarding-target="dock-group-layout"]', mask: DOCK },
 };
 
-const projectStep: OnboardingStep = {
-  id: 'project',
-  title: 'Saved automatically, shareable in one click',
-  description:
-    'Every change is versioned. History browses and restores any version; Share gives you a read-only share link for review.',
-  hint: 'Menu → Project → History, Share',
-  target: { ring: MENU, mask: DOCK },
+/**
+ * The closing step centers over the canvas with nothing to point at: the tour
+ * ends on the product itself rather than on one more menu row. Signed-in
+ * only, like the step it replaces.
+ */
+const exploreStep: OnboardingStep = {
+  id: 'explore',
+  title: 'Get ready to explore',
+  description: 'Other features include sharing your project, additional settings, and keyboard shortcuts. Your support and feedback would be greatly appreciated.',
+  hint: 'Thanks for trying Component Canvas',
+  target: null,
 };
 
 /** Guests start on an unsaved demo project, so they learn that before they invest in it. */
@@ -136,8 +184,8 @@ const guestStep: OnboardingStep = {
   id: 'guest',
   title: 'This is guest mode',
   description:
-    "You're not signed in, so nothing here is saved; reloading resets the plan. Sign in from the menu to keep your work, share it, and see the features below.",
-  hint: 'Menu → Settings → Sign in',
+    "You're not signed in, so nothing here is saved; reloading resets the project. Sign in from the menu to keep your work, share it, and see the features below.",
+  hint: 'Menu → Sign in',
   target: { ring: MENU, mask: DOCK },
 };
 
@@ -145,14 +193,14 @@ const readOnlyStep: OnboardingStep = {
   id: 'read-only',
   title: 'Built for a larger screen',
   description:
-    'This phone view is read-only for editing: pan the plan, switch between Canvas, Structured Map and Palettes, and open it on a laptop to edit, connect, and rearrange nodes.',
+    'This mobile view is read-only, but you can still explore to get familiar with the app. Open it on a laptop for the full intended experience.',
   target: null,
 };
 
 /**
  * Steps are assembled per audience. Below 768px editing stays desktop-only, so
  * the tour skips the edit-only steps but still points at the dock: the view
- * switch, the palettes, and — for a signed-in session — the project menu.
+ * switch and the palettes. A signed-in session closes on the explore step.
  */
 export const buildOnboardingSteps = ({ isAnonymous, isMobile }: OnboardingContext): OnboardingStep[] => {
   if (isMobile) {
@@ -161,10 +209,10 @@ export const buildOnboardingSteps = ({ isAnonymous, isMobile }: OnboardingContex
       ...(isAnonymous ? [guestStep] : []),
       tokensStep,
       viewsStep,
-      palettesStep,
-      // The Project menu holds history and share links and is only rendered for
-      // a signed-in session: a guest has no group to point at and no work to save.
-      ...(isAnonymous ? [] : [projectStep]),
+      palettesStep(isMobile),
+      // The explore close is for a signed-in session; a guest's phone tour ends
+      // on the read-only step.
+      ...(isAnonymous ? [] : [exploreStep]),
       readOnlyStep,
     ];
   }
@@ -174,13 +222,12 @@ export const buildOnboardingSteps = ({ isAnonymous, isMobile }: OnboardingContex
     ...(isAnonymous ? [guestStep] : []),
     tokensStep,
     viewsStep,
-    palettesStep,
+    palettesStep(isMobile),
     healthStep,
     advisorStep(isAnonymous),
     importStep,
     layoutStep,
-    // The Project menu holds auto-save and share links and is only rendered for
-    // a signed-in session: a guest has no group to point at and no work to save.
-    ...(isAnonymous ? [] : [projectStep]),
+    // The explore close is for a signed-in session; a guest ends on the layout step.
+    ...(isAnonymous ? [] : [exploreStep]),
   ];
 };

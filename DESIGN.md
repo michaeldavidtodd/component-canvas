@@ -185,8 +185,8 @@ framing the plan every new file opens with — real React Flow surface, real nod
 cards, real edges — with none of the editing chrome around it. The chapters
 below keep that honesty: three of their four stages mount the app's own views the
 same way — the canvas with a component and its variants, the token chain beside
-the palette it resolves to, and the share card on its own — while the structured
-map stays drawn, because it is a re-sorting of the plan rather than another
+the palette it resolves to, and the share card on its own — while the grid view
+stays drawn, because it is a re-sorting of the plan rather than another
 surface. Both surfaces argue the same thing in the same grammar: the map *is* the
 product, so chrome recedes and the diagram carries the argument, and the
 landing's demonstrations are the product's own drawing rather than an
@@ -213,7 +213,7 @@ integration.
 **Key Characteristics:**
 - Two token themes (light/dark) for the app; one committed dark own-world for marketing.
 - Semantic per-type colour (main violet, variant cyan, sub green, token gold, instance apricot) that is never decorative.
-- One node anatomy at two densities: the app's canvas card — mounted live in the hero and the canvas stage, drawn as a 40-unit grid chip in the Structured Map — and nothing else. A stage shows the app's card or its chip, never a drawn imitation of the card.
+- One node anatomy at two densities: the app's canvas card — mounted live in the hero and the canvas stage, drawn as a 40-unit grid chip in the Grid View — and nothing else. A stage shows the app's card or its chip, never a drawn imitation of the card.
 - Edges resolved by one rule — main↔variant violet, anything touching a token gold, everything else grey — drawn without arrowheads.
 - Unbounded for app display, Boldonse for marketing display, Inter for body, DM Mono only for values and measurements.
 - Hairline borders first; shadows only on app layers that float above the canvas.
@@ -354,7 +354,7 @@ importance any more — they come from the app. A node card or chip is `1px
 `--component-token` fill,** for any edge with
 a token at either end, and the muted grey **`#9BA7BD` at 0.5 opacity** for
 everything else. The live canvases — the hero and the chapter stages — draw the
-app's own edges at the app's width; the drawn Structured Map draws them 2px, and
+app's own edges at the app's width; the drawn Grid View draws them 2px, and
 **none of them carries an arrowhead**, because the app draws none — direction is
 the hierarchy, not a pointer. (The one triangle left in the world is the small
 filled marker inside the ledger's structure glyph, part of that glyph's
@@ -415,8 +415,8 @@ so nothing should rely on the bare `font-mono` default.
 - **Headline** (Boldonse 400, `clamp(30px, 3.8vw, 52px)`, 1.55): section openers — statement, chapters head, ledger head. The closing headline runs larger (`clamp(34px, 4.4vw, 60px)`) at the same 1.55.
 - **Title** (Boldonse 400, `clamp(26px, 2.5vw, 36px)`, 1.55): chapter headings; ledger rows drop to `clamp(21px, 2vw, 28px)` at the same 1.55.
 - **Body** (Inter 400, 17px, 1.65, `--lp-ink-dim`): marketing prose; measure capped at 46ch (hero sub), 56ch (section leads), 62ch (statement), 48ch (ledger rows). Emphasis is Inter 600 in `--lp-ink`, never bold-and-coloured.
-- **Body (app)** (Inter 400, 14px, 1.5): interface text; app node names are Inter 500 at 14px. Inside a live canvas the card keeps the app's type at the zoom the framing gives it; only the drawn Structured Map sets its own scale — Inter 500 13px in the grid chip (`DM Mono 500` 13px for a semantic token, whose alias is its name).
-- **Kind labels** (Inter 500, 13px on a drawn chip): capitalised, always filled with the node's type colour, never in a mono cut. The app matches at 12px. The Structured Map carries no kind labels — its chips name themselves and its columns carry `Mixed`.
+- **Body (app)** (Inter 400, 14px, 1.5): interface text; app node names are Inter 500 at 14px. Inside a live canvas the card keeps the app's type at the zoom the framing gives it; only the drawn Grid View sets its own scale — Inter 500 13px in the grid chip (`DM Mono 500` 13px for a semantic token, whose alias is its name).
+- **Kind labels** (Inter 500, 13px on a drawn chip): capitalised, always filled with the node's type colour, never in a mono cut. The app matches at 12px. The Grid View carries no kind labels — its chips name themselves and its columns carry `Mixed`.
 - **Label** (DM Mono 400, 12px, tracking 0.14em, uppercase): dock hints, footer meta, stage pills, share-link kind.
 - **Mono value** (DM Mono 400, 12px in the marketing card, 10px in the app's grid chip): token values. An alias is the same register at weight 500 — 18px in the card, 13px in the grid chip — because the alias *is* the name: a semantic token's segments, joined. The structured chip no longer carries a literal's value: a leaf token shows its resolved swatch instead. The old 10px uppercase in-SVG label cut is gone with the kind dots.
 - **App display** (Unbounded 400, leading-tight, tracking-wide ≈0.025em): `h1`–`h3` inside the app shell.
@@ -445,12 +445,13 @@ type colour, in the app and in every diagram.
 ## Layout
 
 **App shell.** A full-viewport React Flow canvas with a bottom-centred floating
-dock (24px from the bottom edge, `rounded-3xl`, `p-2`, 48px round controls with
-28px glyphs, grouped by `foreground/20` hairlines) and the dock's menu card
-sized to the panel it shows, 8px above it. Panels, dialogs, and the
-Structured Map sit on `--card` above the `--canvas` field. Spacing follows
-Tailwind's 4px base; density is tool-like, not airy. One review surface, one
-canvas: the map is never nested in a card inside another card.
+dock (24px from the bottom edge, `rounded-3xl`, `p-2`, 48px controls with 24px
+glyphs) and the dock's menu card sized to the page it shows, 8px above it. The
+five views — canvas, grid, palettes, system health, advisor — share the work area beside
+the properties panel, so system health and the advisor are surfaces rather than
+overlays. Panels and dialogs sit on `--card` above the `--canvas` field. Spacing
+follows Tailwind's 4px base; density is tool-like, not airy. One system health surface,
+one canvas: the grid is never nested in a card inside another card.
 
 **Marketing surface.** Full-bleed sections in a vertical rhythm measured in
 viewport, not pixels: 19vh/15vh openings, 15vh/13vh closings, 8–10vh between
@@ -466,7 +467,7 @@ is centred at the bottom (`bottom: 34px`, `translate: -50% 0`). Chapter rows are
 rows and are the only dividers — no boxes around sections.
 
 A chapter stage is a diagram in a box — `#070b16` well, `1px --lp-line`, `16px`
-radius, `overflow: hidden`. The diagram stages (the drawn Structured Map) keep
+radius, `overflow: hidden`. The diagram stages (the drawn Grid View) keep
 `aspect-ratio: 1250 / 640`, the shape their viewBox was drawn for; the split
 stage is squarer (`1250 / 900`), because a token chain three ranks deep and a
 palette seventeen rows deep need the height and a split view has two views to
@@ -534,14 +535,14 @@ card), so a floating thing is lighter than the ground and edged with a hairline.
 The live canvases are the exception the world inherits rather than makes: they
 render the app's own cards, so those carry the app's node lift.
 **App layers that float above the canvas** — the dock, canvas nodes, the
-structured-map chips (`shadow-xs`), the minimap, popovers — pair a hairline
+grid chips (`shadow-xs`), the minimap, popovers — pair a hairline
 border with exactly one soft shadow, taken from Tailwind's default `shadow-xs` /
 `shadow-md` / `shadow-lg` utilities. Resting app chrome (panels, tables,
 dividers) is flat with a border only.
 
 ### Shadow Vocabulary
 
-- **Node lift** (`box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)` — Tailwind v4's `shadow-md`): app canvas nodes only, so a node reads as a card you can grab — which is what the hero and the canvas stage show, because they mount those same nodes. The drawn Structured Map never shadows: a chip there is `#1E293B` on a `#070B16` stage with a `#2A3750` hairline and nothing else.
+- **Node lift** (`box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)` — Tailwind v4's `shadow-md`): app canvas nodes only, so a node reads as a card you can grab — which is what the hero and the canvas stage show, because they mount those same nodes. The drawn Grid View never shadows: a chip there is `#1E293B` on a `#070B16` stage with a `#2A3750` hairline and nothing else.
 - **Floating layer** (`box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)` — `shadow-lg`): the dock, the minimap, popovers and dialogs. The dock additionally uses `backdrop-blur-md` over `bg-background/90`.
 - **Unused tinted scale:** `index.css` also declares `--shadow-sm/md/lg` with hints of `hsl(216 13% 15%)` at 5–10% alpha. Nothing consumes them (they are not mapped into `@theme`), so they do not render. Wire them up before citing them.
 
@@ -550,7 +551,7 @@ dividers) is flat with a border only.
 - **`--ease-spring` = `cubic-bezier(0.34, 1.4, 0.64, 1)`** — the product's native motion. It gives a slight overshoot as a surface grows and settles: the dock menu's width and height (300ms, so the card springs from one panel's size to the next as the pointer crosses the bar), glyph pop-in, each card's pop in a live canvas (0.55s), a drawn chip's pop (0.6s), and the share card's rise (800ms).
 - **Exponential ease-out `cubic-bezier(0.16, 1, 0.3, 1)`** — entrances that are not settling a surface: hero copy rise (0.8s, from `opacity 0.35 / translateY 16px`, 80ms stagger per child), the hero canvas settling down out of a hair of scale (1.2s at 50ms, so it arrives composed instead of snapping into place once it has measured its cards) and then growing its tree card by card — root, edge, child, edge — on a 150ms stagger (each card pops on the spring — 0.84→1 with a soft overshoot, 0.55s — `lp-draw` on each edge via `pathLength=1`), edge draw-on (1s via `stroke-dashoffset` with `pathLength=1`), dock entrance (0.8s at 200ms delay, layered over a `translate`-based centre so the `both` fill cannot overwrite it).
 - **Linear** — only for continuous pulses that must read as constant: the travelling light along each live canvas' connections (3s, starting once the stage has assembled, normalized by `pathLength=1`).
-- **Assembly** — a stage draws nothing until it first crosses 25% visibility, then assembles in the order the document reads: a card, the edge that grows its child, then the child (see `revealPlan`). Delays start at 350ms and step 150ms, so a three-card plan lands in under a second and a four-card chain in about 1.4s. The live canvases pop each card on the spring and draw each edge in (`lp-draw`, `pathLength=1`), then send a light along every connection; a travelling light starts 700ms after its own edge lands. The drawn Structured Map keeps the same idea at its own scale: the column rules fade up (0.6s), the chips pop in reading order (90ms apart), and the connectors draw in after them (0.9s). The share card rises into place (0.8s) instead of animating a map that is no longer behind it.
+- **Assembly** — a stage draws nothing until it first crosses 25% visibility, then assembles in the order the document reads: a card, the edge that grows its child, then the child (see `revealPlan`). Delays start at 350ms and step 150ms, so a three-card plan lands in under a second and a four-card chain in about 1.4s. The live canvases pop each card on the spring and draw each edge in (`lp-draw`, `pathLength=1`), then send a light along every connection; a travelling light starts 700ms after its own edge lands. The drawn Grid View keeps the same idea at its own scale: the column rules fade up (0.6s), the chips pop in reading order (90ms apart), and the connectors draw in after them (0.9s). The share card rises into place (0.8s) instead of animating a map that is no longer behind it.
 - **Micro-states** — buttons lift 1px on hover and return on press (0.5s out-ease on transform, 0.25s on colour); app buttons translate 1px down on press.
 - **Reduced motion** — `@media (prefers-reduced-motion: reduce)` collapses every animation and transition on the marketing surface to `0.01ms` with `animation-iteration-count: 1`. Entering elements still land in their final position; nothing is left mid-draw.
 
@@ -608,8 +609,8 @@ stage 16px). Never pill a card, and never square off a dock button.
 - **Framing:** `getFramedViewport` (the same rule as the hero's portrait block) centres the content with a margin, caps the zoom at 1 so a card is never larger than in the app, and — where the box is too narrow to hold it at a readable floor — holds the left edge and lets the content run past the right. The canvas stage keeps 44 units of margin on every side (a tall narrow tree would otherwise touch the well's top and bottom while the sides sat empty), which lands it at roughly 0.76 of native size in a desktop stage; the token half keeps 14. The canvas reframes on every size change, so a resize never leaves the plan off-centre.
 - **Assembly:** a card, the edge that grows its child, then the child, from the document's own reading order (`revealPlan`). Cards pop on the spring (0.55s); edges draw in via `stroke-dashoffset` with `pathLength=1` (0.7s); a light then travels each connection (3s, linear) — the one continuous motion in the world.
 
-### Marketing Grid Chip (Structured Map)
-- **Content:** the structured stage draws the sample structure a new project opens with — `Button` → `Primary Button` → `Button Icon` beside the alias chain `brand` → `primary` → `foreground` | `background` — the same data the hero renders live, drawn as `STARTER_*` because the Structured Map sorts the plan into columns rather than showing another surface.
+### Marketing Grid Chip (Grid View)
+- **Content:** the structured stage draws the sample structure a new project opens with — `Button` → `Primary Button` → `Button Icon` beside the alias chain `brand` → `primary` → `foreground` | `background` — the same data the hero renders live, drawn as `STARTER_*` because the Grid View sorts the plan into columns rather than showing another surface.
 - **Form:** one row per leaf — 40 units tall (`CHIP_H`), `rx: 8`, `#1E293B` fill with a `2px #2A3750` stroke, width fixed per column (356–378).
 - **Contents:** the 20-unit icon tile at 10 units from the left edge; a component chip's name at 38 — the breadcrumb prefix in Inter 400 13px `#8B97AB` with the last segment in Inter 500 13px `#F2F6FC` — or, for a token, the full alias in DM Mono 500 13px; a resolved swatch (14×14, `rx: 3`, `1px #2A3750` stroke) right-aligned at `w − 40` for the leaf tokens and the variant's leading background role; and the drag grip at the right edge — two columns of three 1.2-unit dots in `#55648A` at 0.55.
 - **Column headers:** `Mixed` in Inter 500 12px `#F2F6FC` at 0.02em over each hierarchy column, its count (2, 2, 3) in a 26×16 count pill (`#232B42` fill, Inter 500 10px `#8B97AB` numeral), with a full-width `#1D2540` hairline under the row and a `#1D2540` vertical rule per column. A rule is its column's left edge, and the column runs `COL_PAD` (12 units) wider than its chip on each side, so the header, the count pill and every chip sit inside the column rather than on its divider; chips and edges are placed from the column, so they cannot drift from the rules. The rules paint beneath the edges — a connector that crosses a divider stays whole — and beneath the chips.
@@ -643,12 +644,12 @@ stage 16px). Never pill a card, and never square off a dock button.
 - **Form:** one card per palette, `rounded-xl` on `--border`; a table whose header row and hue column are sticky `bg-workspace` labels at 12px muted Inter; cells are 64×36 `rounded-sm` swatches separated by 4px padding and hairline borders.
 - **Meaning:** a swatch's fill is the color its token holds, so the grid is the palette itself. The selected swatch takes the `--primary` ring; a swatch whose value isn't valid for its format takes a `--destructive` border, and its tooltip carries the reason. The hue column answers "which family", the shade row answers "how light". A new project opens with the sample structure and Tailwind's palette laid out beside it, and the sample's two semantic leaves map their theme values to indigo swatches from that grid — an imported color, not a copy of one.
 - **Actions:** `Add hue` and `Add shade` outline buttons sit at the section's top right and append an empty row or column. Each hue and shade label carries a 12px muted trash button that removes that row or column and its colors in one undoable step; the palette's own `Delete palette` ghost action removes the whole grid. Both axes keep at least one entry, so the trash buttons for the last hue or shade are disabled (`A palette keeps at least one hue`/`shade`). With no palette, the view is a centred empty state: a `size-12` primary-tinted icon tile, one sentence on what a palette is, and the primary "Start with Tailwind's palette" action with its shape in 12px muted text beneath. Selecting a swatch is the edit gesture; the color fields themselves live in the properties panel.
-- **On the canvas:** palette nodes are hidden by default, because a palette is hundreds of swatches and the canvas is for structure; the Structured Map leaves them out entirely, so the palette view is their surface. A header button — `Palette` icon plus `Palette nodes`, `outline` at rest and `secondary` while pressed, with an `aria-pressed` state — draws them back, and only appears when the document holds a palette. Tree layout and cleanup skip palette nodes either way: their grid is the palette's own.
+- **On the canvas:** palette nodes are hidden by default, because a palette is hundreds of swatches and the canvas is for structure; the Grid View leaves them out entirely, so the palette view is their surface. A header button — `Palette` icon plus `Palette nodes`, `outline` at rest and `secondary` while pressed, with an `aria-pressed` state — draws them back, and only appears when the document holds a palette. Tree layout and cleanup skip palette nodes either way: their grid is the palette's own.
 
-### Grid Chip (app, Structured Map)
+### Grid Chip (app, Grid View)
 - **Form:** a 36px row chip in a 48px row, `rounded-lg bg-workspace` with `1px --border` and `px-2`.
 - **Contents:** a `size-5 rounded-md` type tile, the name at 12px (mono for an alias, structural ancestors muted before the current name), a swatch for a color token or for a variant's leading role, a literal's value in DM Mono 10px muted, and a `GripVertical` grip. Selection rings the chip; a dragged chip takes the type border.
-- **Theme:** a chip has room for one swatch, so the map previews one theme — the header's `Preview theme` switch, which only exists in this view. The canvas needs no switch: it draws every theme at once.
+- **Theme:** a chip has room for one swatch, so the grid previews one theme — the header's `Preview theme` switch, which only exists in this view. The canvas needs no switch: it draws every theme at once.
 - **Header:** a 44px row of Inter 500 12px column labels, each with a `rounded-full bg-muted` count pill at 10px, closed by a `border-b --border` rule that scrolls in step with the grid.
 
 ### Inputs
@@ -656,38 +657,51 @@ stage 16px). Never pill a card, and never square off a dock button.
 - **App inputs:** `--input` fill, `1px --input-border`, `rounded-lg`; focus uses the standard `ring-3 ring-ring/50`.
 
 ### Docks
-- **App dock:** two bottom-centred cards, 8px apart. The bar is `rounded-3xl`,
-  `1px --border`, `background/90` + `backdrop-blur-md`, `shadow-lg`, `p-2`,
-  holding 48px round controls whose glyphs are 28px at `stroke-width: 2.5` —
-  one size and one weight across the whole dock, a step above the app's 16px
-  icons — `border-border bg-secondary` while their menu is open and
-  `text-muted-foreground` at rest, with 1px `foreground/20` rules between
-  groups. The menu above it is the same card in opaque `bg-background` with
-  `p-3` (it holds text, so the plan must not show through the labels), sized to
-  the panel it shows: switching panels morphs its width and height over 300ms
-  on `--ease-spring`, so the card springs between one menu's size and the next
-  instead of snapping. Both cards read as one dock; neither ever moves.
+- **App dock:** two bottom-centred cards, 8px apart, both `rounded-3xl` on
+  `1px --border` and `shadow-lg`. The bar is translucent (`bg-background/90` + `backdrop-blur-md`) with `p-2`,
+  holding 48px controls whose glyphs are 24px at `stroke-width: 1.5`: one size
+  and one weight across the whole dock, a step above the app's 16px icons.
+  Controls are `rounded-xl` and `text-muted-foreground` at rest,
+  `border-border bg-secondary` while their menu is open. The menu above it is
+  the same card in opaque `bg-card` with `p-6` (it holds text, so the plan must
+  not show through the labels), sized to the page it shows: switching pages
+  morphs its width and height over 300ms on `--ease-spring`, so the card springs
+  between one page's size and the next instead of snapping. The menu follows the
+  bar in the DOM and is positioned above it, so Tab reaches it forwards from the
+  button that opens it. Neither card ever moves.
 - **Menu rows:** one bordered pill per destination — `rounded-full`,
-  `1px --border`, `px-4 py-2.5`, a 28px glyph, a 14px/500 label over a 12px
-  description, and one trailing mark: a check for the current view or open
-  panel, a chevron for a level deeper, an `On`/`Off` badge for a switch. Below
+  `1px --border`, `px-4 py-2.5`, a 28px two-tone glyph, a 14px/500 label over a
+  12px description, and one trailing mark: a check for the current view, a
+  chevron for a level deeper, an `On`/`Off` badge for a switch. Below
   768px the description drops out and the row stands on its label alone.
-- **The dock's IA:** the bar holds the menu and the tools that edit the
-  document (Add, Import, Layout); the menu button wears the current view's
-  name, so the dock always says where you are. The menu is one launcher: a
-  pinned search field over three equal-width columns — the views and review
-  surfaces (Canvas, Structured Map, Palettes, Review, the AI advisor); the
-  project's rows (lock, auto-save, save, history, share), or the account's when
-  no project is open (your name, or guest mode and sign in); and the workspace's
-  (all projects, and Settings one level deeper, each of its rows opening the
-  settings dialog on the section it names). The card holds the shown page's
-  size while the menu is open, so filtering never resizes it under the pointer.
+- **The two-tone glyph:** a row's mark is its own artwork filled at 20% behind
+  its outline — one glyph in two registers, not a second icon family. A glyph
+  drawn as open lines has nothing to fill and stays a single tone, and the
+  current row's glyph is the one that takes `--primary`.
+- **The dock's IA:** the bar holds the menu, the tools that edit the document
+  (Add, Layout — desktop only), and the account menu at its far end, which holds
+  who you are and Sign out; the menu button wears the current view's name, so the
+  dock always says where you are. The menu is one launcher: a pinned search field
+  over two columns — the five views (Canvas, Grid View, Palettes, System health, the
+  AI advisor), and the workspace's rows (auto-save, save, share, Import CSS on a
+  desktop, all projects), or the guest prompt when nobody is signed in — with the
+  app's own doors (Support & feedback, Settings) taking a row across both columns,
+  subgridded to those same tracks so its rows line up under the columns above.
+  Settings opens its dialog rather than repeating the dialog's section list. The
+  card holds the shown page's size while the menu is open, so filtering never
+  resizes it under the pointer.
   Search filters every column by label and description, and says so when nothing
-  matches. The open project's name is the app header's title, renamed in place.
-- **The current row:** the view you are in and any open panel carry a filled
-  `--primary` circle around the check, with the row's label in `--primary` on a
-  `--primary/5` fill inside a `--primary/40` border. The state reads from the
-  colour before the label is parsed.
+  matches. `⌘K` opens the launcher with the caret in its search, Tab stays
+  inside the open menu, and Escape puts focus back on the menu button. The open
+  project's name is the app header's title, renamed in place.
+- **The views:** Canvas, Grid View, Palettes, System health, and the AI advisor are
+  the five top-level surfaces; each fills the work area beside the properties
+  panel, and system health and the advisor are views rather than a panel and a
+  dialog. Editing is locked in the header, so the menu does not repeat it.
+- **The current row:** the view you are in carries a filled `--primary` circle
+  around the check, with the row's label in `--primary` on a `--primary/5` fill
+  inside a `--primary/40` border. In the light theme `--primary` is near-black,
+  so there the checkmark, not the colour, is what reads first.
 - **Marketing dock:** one pill at the hero's bottom centre — `#0c1120` fill, `1px #232b42`, `10px 12px 10px 24px`, `gap: 16px`, holding a mono hint ("Free · open sign-up"), the cyan primary action, the ghost guest action, a 1×20px separator, and the "macOS — coming soon" hint. It centres with `translate: -50% 0` rather than `transform`, because its `lp-rise` entrance animates `transform`. Below 1150px it becomes a static centred wrapped block (`12px 16px` padding, 22px radius, 8px row gap) with the separator hidden.
 
 ### Navigation
@@ -696,9 +710,9 @@ stage 16px). Never pill a card, and never square off a dock button.
 
 ### Labels and Hints
 - `.lp-mono` is the single label primitive: DM Mono 12px, 0.14em tracking, uppercase, in `--lp-ink-faint` unless it names something active. The 11px dock-hint and footer cut is the only smaller size.
-- **Stage label:** a `--lp-panel` pill (`7px 12px`, `1px #232b42`, `--lp-ink-dim`, `999px`) that sits **above** the stage well, right-aligned, in flow inside `.lp-stage-wrap` (`margin: 0 2px 10px`) — never an overlay on the drawing. The pill carries the stage's name: `Canvas`, `Structured Map`, `Token trace`, `Share link`. It renders at every width, phones included, and it stays put while the drawing beneath it assembles.
+- **Stage label:** a `--lp-panel` pill (`7px 12px`, `1px #232b42`, `--lp-ink-dim`, `999px`) that sits **above** the stage well, right-aligned, in flow inside `.lp-stage-wrap` (`margin: 0 2px 10px`) — never an overlay on the drawing. The pill carries the stage's name: `Canvas`, `Grid View`, `Token trace`, `Share link`. It renders at every width, phones included, and it stays put while the drawing beneath it assembles.
 - **Hero note:** the hero states what it shows rather than apologising for it — `The plan every new file opens with`, DM Mono in `--lp-ink-faint` at `left: 40px, bottom: 108px`, clear of the dock's `bottom: 34px` and its height. Below 1150px it joins the column in flow, centred under the canvas block.
-- **Structured-map column headers:** `Mixed` in Inter 500 12px `#F2F6FC` over each hierarchy column, its count in a `#232B42` pill, the row closed by a full-width `#1D2540` hairline. The chips carry the type themselves — the icon tile in the type colour; no kind label in the diagram.
+- **Grid-view column headers:** `Mixed` in Inter 500 12px `#F2F6FC` over each hierarchy column, its count in a `#232B42` pill, the row closed by a full-width `#1D2540` hairline. The chips carry the type themselves — the icon tile in the type colour; no kind label in the diagram.
 
 ## Do's and Don'ts
 
@@ -708,7 +722,7 @@ stage 16px). Never pill a card, and never square off a dock button.
 - **Do** use `--ease-spring` (`cubic-bezier(0.34, 1.4, 0.64, 1)`) for surfaces that grow, slide or reseat, and the exponential `cubic-bezier(0.16, 1, 0.3, 1)` for entrances.
 - **Do** set display type through `--app-font-display` on a surface wrapper; Boldonse in marketing, Unbounded in `.app-shell`.
 - **Do** keep DM Mono for values and metadata, usually uppercase at 0.14em tracking or wider; a node's kind is Inter in its type colour, not mono.
-- **Do** mount the app's own card for any diagram that shows nodes on a canvas — `ReactFlow`, `ComponentNode`, the app's edges, the document's own arrangement — and draw only the one surface that is a re-sorting rather than a canvas: the Structured Map's chips.
+- **Do** mount the app's own card for any diagram that shows nodes on a canvas — `ReactFlow`, `ComponentNode`, the app's edges, the document's own arrangement — and draw only the one surface that is a re-sorting rather than a canvas: the Grid View's chips.
 - **Do** give a live stage the app's real data: the sample structure (`createStarterDocument`) where the copy is about the sample, the app's connection colours (`getEdgeColor`), and the palette's own cell values where a swatch is drawn.
 - **Do** resolve diagram edges with the app's own `getEdgeColor` rule: main↔variant violet (main's fill), anything touching a token gold (token's fill), everything else `#9BA7BD` at 0.5. One palette, two surfaces.
 - **Do** keep every Boldonse block at leading **1.55** — hero, section openers, closing headline, chapter titles, ledger rows. One value, no ladder: the face's ink band runs to ~1.51em and needs the room.

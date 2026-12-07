@@ -1,25 +1,24 @@
-import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ReactNode, cloneElement, isValidElement, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useReactFlow, useStore } from "@xyflow/react";
 import type { User as AuthUser } from "@supabase/supabase-js";
 import {
-	Activity,
+    ArrowRight,
 	Check,
 	ChevronLeft,
 	ChevronRight,
+	CirclePlus,
+	ClipboardCheck,
 	Copy,
 	ExternalLink,
 	EyeOff,
 	FileUp,
 	FolderOpen,
-	History,
 	LayoutGrid,
-	Lock,
 	LogIn,
 	LogOut,
 	Menu,
 	MessageCircleQuestion,
 	Palette,
-	Plus,
 	Save,
 	Search,
 	Settings,
@@ -28,14 +27,13 @@ import {
 	Table2,
 	ToggleLeft,
 	ToggleRight,
-	Unlock,
 	UserRound,
 	Workflow,
 	X,
 	type LucideIcon,
 } from "lucide-react";
 import { ComponentType } from "@/types/component";
-import type { ViewMode } from "@/types/view";
+import { type ViewMode } from "@/types/view";
 import { COMPONENT_TYPES } from "@/lib/componentTypes";
 import type { Project } from "@/types/project";
 import { Badge } from "@/components/ui/badge";
@@ -50,8 +48,8 @@ import { cn } from "@/lib/utils";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Separator } from "@/components/ui/separator";
+import { isModalOpen } from "@/hooks/useKeyboardShortcuts";
 import { chordLabel } from "@/lib/platform";
-import { SETTINGS_SECTIONS, type SettingsSection } from "@/lib/settingsSections";
 import { VIEW_COPY } from "@/lib/viewCopy";
 
 // Approximate rendered node size, used to center a new node on the viewport
@@ -65,10 +63,10 @@ const DOCK_BOTTOM = 24;
 
 /** Padding inside the dock bar and inside the menu card above it. */
 const DOCK_PADDING = "p-2";
-const MENU_PADDING = "p-3";
+const MENU_PADDING = "p-6";
 
 /** The dock bar keeps the dock's translucency over the canvas. */
-const DOCK_CARD = "box-content rounded-2xl border border-border bg-background/90 shadow-lg backdrop-blur-md";
+const DOCK_CARD = "box-content rounded-3xl border border-border bg-background/90 shadow-lg backdrop-blur-md";
 
 /**
  * The menu is a panel, not part of the bar's chrome: it sits on `--card` above
@@ -82,15 +80,12 @@ const MENU_CARD = "box-content rounded-3xl border border-border bg-card shadow-l
  * app's 16px icons: the dock is read at a glance, from a distance.
  */
 const DOCK_ICON = "size-6";
-const DOCK_STROKE = 1.5;
+const DOCK_STROKE = 2;
 
-type DockGroupId = "menu" | "add" | "import" | "layout";
-
-/** The menu's two levels: the destinations, and settings one step behind them. */
-type MenuLevel = "top" | "settings";
+type DockGroupId = "menu" | "add" | "layout" | "account";
 
 /** Groups that edit the document; suppressed below 768px, where editing is desktop-only. */
-const EDIT_ONLY_GROUPS: ReadonlySet<DockGroupId> = new Set(["add", "import", "layout"]);
+const EDIT_ONLY_GROUPS: ReadonlySet<DockGroupId> = new Set(["add", "layout"]);
 
 /** One entry in the dock bar: the menu, or a tool that opens its own panel. */
 interface DockGroup {
@@ -112,13 +107,20 @@ interface MenuEntry {
 	badgeVariant?: "default" | "outline";
 	onClick?: () => void;
 	disabled?: boolean;
+	/** Marks the row as a target the onboarding tour can point at. */
+	onboardingTarget?: string;
 }
 
-/** The views, in the order the menu lists them. */
-const VIEWS: { mode: ViewMode; icon: LucideIcon }[] = [
+/**
+ * The views, in the order the menu lists them. `onboardingTarget` marks the rows
+ * the tour opens the menu to point at directly.
+ */
+const VIEWS: { mode: ViewMode; icon: LucideIcon; onboardingTarget?: string }[] = [
 	{ mode: "canvas", icon: Workflow },
 	{ mode: "tokens", icon: Table2 },
-	{ mode: "palettes", icon: Palette },
+	{ mode: "palettes", icon: Palette, onboardingTarget: "dock-menu-palettes" },
+	{ mode: "review", icon: ClipboardCheck, onboardingTarget: "dock-menu-review" },
+	{ mode: "advisor", icon: Sparkles, onboardingTarget: "dock-menu-advisor" },
 ];
 
 interface DockRowProps {
@@ -135,6 +137,8 @@ interface DockRowProps {
 	capped?: boolean;
 	onClick?: () => void;
 	disabled?: boolean;
+	/** Marks the row as a target the onboarding tour can point at. */
+	onboardingTarget?: string;
 }
 
 /**
@@ -148,16 +152,39 @@ const ActiveMark = () => (
 );
 
 /**
+ * A two-tone glyph: the artwork filled at low opacity behind its own outline, so a
+ * row's mark reads as a shape before it reads as a line. It is the same glyph in
+ * two registers rather than a second icon family, so the menu keeps one drawing
+ * vocabulary with the rest of the app; a glyph drawn as open lines simply has
+ * nothing to fill and stays a single tone.
+ */
+const DockGlyph = ({ children }: { children: ReactNode }) => {
+	const backing = isValidElement<{ className?: string }>(children)
+		? cloneElement(children, { className: cn(children.props.className, "fill-current stroke-0 opacity-20") })
+		: null;
+
+	// Both layers share one cell, so the silhouette sits exactly under the outline.
+	return (
+		<span className="grid size-7 shrink-0 place-items-center *:col-start-1 *:row-start-1">
+			{backing}
+			{children}
+		</span>
+	);
+};
+
+/**
  * One destination or setting, drawn as a bordered pill: the row carries its own
  * label, so nothing in the menu depends on a tooltip to be understood.
  */
-const DockRow = ({ icon, title, description, active = false, trailing, badge, badgeVariant = "outline", capped = false, onClick, disabled }: DockRowProps) => {
+const DockRow = ({ icon, title, description, active = false, trailing, badge, badgeVariant = "outline", capped = false, onClick, disabled, onboardingTarget }: DockRowProps) => {
 	const mark = trailing ?? (active ? <ActiveMark /> : null);
 
 	const body = (
 		<>
-			<span className="flex size-7 shrink-0 items-center justify-center">{icon}</span>
-			<span className={cn("flex min-w-0 flex-col", capped && "max-w-48")}>
+			<span className={cn("flex size-7 shrink-0 items-center justify-center", active ? "text-primary" : "text-foreground dark:text-muted-foreground")}>
+				<DockGlyph>{icon}</DockGlyph>
+			</span>
+			<span className={cn("flex-1 flex min-w-0 flex-col mr-8", capped && "max-w-64")}>
 				<span className={cn("whitespace-nowrap text-sm font-medium", active ? "text-primary" : "text-foreground")}>{title}</span>
 				{/* A phone has room for the label, not the sentence. */}
 				{description ? <span className="truncate text-xs text-muted-foreground max-md:hidden">{description}</span> : null}
@@ -166,15 +193,18 @@ const DockRow = ({ icon, title, description, active = false, trailing, badge, ba
 				<Badge variant={badgeVariant} className="ml-auto shrink-0 text-xs">
 					{badge}
 				</Badge>
-			) : null}
-			{mark ? <span className="ml-auto flex shrink-0 items-center pl-4 text-muted-foreground">{mark}</span> : null}
+			) : mark ? (
+				<span className="flex shrink-0 items-center pl-4 text-muted-foreground">{mark}</span>
+			) : (
+				<ArrowRight className="size-4" />
+			)}
 		</>
 	);
 
-	const rowClass = cn("flex items-center gap-3 rounded-full border px-4 py-2.5 text-left", active ? "border-primary/40 bg-primary/5" : "border-border");
+	const rowClass = cn("flex items-center gap-3 rounded-xl border px-4 py-2.5 text-left", active ? "border-primary/40 bg-primary/5" : "border-border");
 
 	if (!onClick) {
-		return <div className={rowClass}>{body}</div>;
+		return <div className={rowClass} data-onboarding-target={onboardingTarget}>{body}</div>;
 	}
 
 	return (
@@ -182,6 +212,7 @@ const DockRow = ({ icon, title, description, active = false, trailing, badge, ba
 			type="button"
 			onClick={onClick}
 			disabled={disabled}
+			data-onboarding-target={onboardingTarget}
 			className={cn(rowClass, "cursor-pointer transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60")}
 		>
 			{body}
@@ -189,15 +220,11 @@ const DockRow = ({ icon, title, description, active = false, trailing, badge, ba
 	);
 };
 
-const REPOSITORY_URL = "https://github.com/michaeldavidtodd/fig-node-planner";
-
 /**
  * Support lives in the dock rather than in the first-run tour: a bug report is
  * somewhere you go back to, not a step you read once at the start.
  */
-const SupportRow = () => (
-	<DockRow icon={<MessageCircleQuestion className={DOCK_ICON} strokeWidth={DOCK_STROKE} />} title="Support & feedback" description="Report a bug or request a feature" onClick={() => void openExternal(REPOSITORY_URL)} />
-);
+const REPOSITORY_URL = "https://github.com/michaeldavidtodd/fig-node-planner";
 
 interface DockButtonProps {
 	icon: ReactNode;
@@ -209,7 +236,7 @@ interface DockButtonProps {
 	expanded?: boolean;
 	// Menu buttons expand a panel on hover, so they don't need a label tooltip.
 	showTooltip?: boolean;
-	onClick?: () => void;
+	onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
 	onMouseEnter?: () => void;
 	onFocus?: () => void;
 	ariaExpanded?: boolean;
@@ -217,6 +244,8 @@ interface DockButtonProps {
 	disabled?: boolean;
 	/** Marks the button as a target the onboarding tour can point at. */
 	onboardingTarget?: string;
+	/** Lets the dock hand focus back to the button that opened the menu. */
+	buttonRef?: React.Ref<HTMLButtonElement>;
 }
 
 /**
@@ -224,9 +253,10 @@ interface DockButtonProps {
  * above the bar on hover, focus, or click; the rest are direct actions and
  * reveal their label in a tooltip.
  */
-const DockButton = ({ icon, label, text, description, expanded, showTooltip = true, onClick, onMouseEnter, onFocus, ariaExpanded, ariaControls, disabled, onboardingTarget }: DockButtonProps) => {
+const DockButton = ({ icon, label, text, description, expanded, showTooltip = true, onClick, onMouseEnter, onFocus, ariaExpanded, ariaControls, disabled, onboardingTarget, buttonRef }: DockButtonProps) => {
 	const button = (
 		<button
+			ref={buttonRef}
 			type="button"
 			data-onboarding-target={onboardingTarget}
 			aria-label={label}
@@ -237,8 +267,8 @@ const DockButton = ({ icon, label, text, description, expanded, showTooltip = tr
 			onFocus={onFocus}
 			disabled={disabled}
 			className={cn(
-				"flex cursor-pointer items-center justify-center rounded-lg border border-transparent transition-colors",
-				text ? "h-12 gap-2.5 px-4" : "h-10 px-4",
+				"flex cursor-pointer items-center justify-center rounded-xl border border-transparent transition-colors",
+				text ? "h-12 gap-2.5 px-4" : "h-12 px-4",
 				"focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
 				"disabled:cursor-not-allowed disabled:opacity-40",
 				expanded ? "border-border bg-secondary text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -281,20 +311,11 @@ interface NodeDockProps {
 	viewMode?: ViewMode;
 	onViewModeChange?: (mode: ViewMode) => void;
 	isLocked?: boolean;
-	onToggleLock?: () => void;
-	// Review
-	/** Whether the review panel is open, so its row reads as checked. */
-	showTokenHealth?: boolean;
-	onToggleTokenHealth?: () => void;
-	/** Whether the advisor thread is open, so its row reads as checked. */
-	showAiReview?: boolean;
-	onOpenAiReview?: () => void;
 	// Project
 	user?: AuthUser | null;
 	isAnonymous?: boolean;
 	currentProject?: Project | null;
 	onSave?: () => void;
-	onShowVersions?: () => void;
 	onShowProjects?: () => void;
 	autoSaveEnabled?: boolean;
 	onToggleAutoSave?: () => void;
@@ -305,48 +326,57 @@ interface NodeDockProps {
 	onNavigateToAuth?: () => void;
 	onResetOnboarding?: () => void;
 	// Settings
-	/** Open the app settings dialog, optionally on one of its sections. */
-	onOpenSettings?: (section?: SettingsSection) => void;
+	/** Open the app settings dialog. */
+	onOpenSettings?: () => void;
 	/** Below 768px editing is desktop-only: edit-only groups stay out of the dock. */
 	isMobile?: boolean;
+	/** The onboarding tour's current step wants the menu panel open (or not), so it can point inside it. */
+	onboardingMenuOpen?: boolean;
 }
 
 /**
  * Figma-style floating navigation at the bottom of the canvas.
  *
- * The dock bar is one card of icon controls; the menu is a second card directly
- * above it, so a menu is a surface of its own rather than a cavity opening
- * inside the bar. The menu is sized to the panel it shows and springs between
- * sizes as the pointer crosses from one dock control to the next.
+ * The dock bar is one card of controls; the menu is a second card anchored above
+ * it, so a menu is a surface of its own rather than a cavity opening inside the
+ * bar. The menu is sized to the page it shows and springs between sizes as the
+ * pointer crosses from one dock control to the next.
  *
- * The menu's top level is where you go: Canvas, Structured Map, Palettes,
- * Review, and the AI advisor, each row naming itself and showing its state.
- * Settings sits one step behind it — the section rows drill into the settings
- * dialog, which opens on the section they name — and the dock bar keeps the
- * tools that edit the document: Add, Import, Layout, and Project.
+ * The menu's top level is where you go: the views, each row naming itself and
+ * showing its state, the project you are in and the work you can do on it, and the
+ * app's own doors — support and settings. The settings dialog lists its own
+ * sections, so the menu opens it rather than repeating them. The bar keeps the tools
+ * that edit the document (Add and Layout, desktop only) and, at its far end, the
+ * account menu: who you are, and signing out.
  */
-export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, onCleanupLayout, autoSmartLayout, onToggleAutoSmartLayout, onToggleUI, viewMode = "canvas", onViewModeChange, isLocked = false, onToggleLock, showTokenHealth = false, onToggleTokenHealth, showAiReview = false, onOpenAiReview, user, isAnonymous, currentProject, onSave, onShowVersions, onShowProjects, autoSaveEnabled, onToggleAutoSave, onSignOut, onNavigateToAuth, onOpenSettings, displayName, isMobile = false }: NodeDockProps) => {
+export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, onCleanupLayout, autoSmartLayout, onToggleAutoSmartLayout, onToggleUI, viewMode = "canvas", onViewModeChange, isLocked = false, user, isAnonymous, currentProject, onSave, onShowProjects, autoSaveEnabled, onToggleAutoSave, onSignOut, onNavigateToAuth, onOpenSettings, displayName, isMobile = false, onboardingMenuOpen }: NodeDockProps) => {
 	const [activeGroup, setActiveGroup] = useState<DockGroupId | null>(null);
 	// Keep the last opened group mounted so the menu can measure it while it is
 	// closed, and still show it while the card animates shut.
 	const [lastGroup, setLastGroup] = useState<DockGroupId>("menu");
-	const [menuLevel, setMenuLevel] = useState<MenuLevel>("top");
 	// Filter for the launcher's rows; cleared whenever a different menu opens.
 	const [search, setSearch] = useState("");
-	const backRef = useRef<HTMLButtonElement>(null);
+	const searchRef = useRef<HTMLInputElement>(null);
+	// Focus comes back here when the menu closes, so a keyboard user is never
+	// dropped at the top of the page.
+	const menuButtonRef = useRef<HTMLButtonElement>(null);
 	// The panel's natural size, which the card around it animates to.
 	const [panelSize, setPanelSize] = useState({ width: 0, height: 0 });
 	// The page whose natural width the card has measured. Until then the content
 	// is max-content; after, it fills the fixed card so filtering never resizes it.
 	const [measuredSession, setMeasuredSession] = useState<string | null>(null);
 	const contentRef = useRef<HTMLDivElement>(null);
+	const panelRef = useRef<HTMLDivElement>(null);
 	// The dock lives inside the workspace main; the menu card is clamped to that
 	// width, not the React Flow viewport, which is only measured in the canvas.
 	const dockRef = useRef<HTMLDivElement>(null);
 	const [containerWidth, setContainerWidth] = useState(0);
+	// Set when the launcher was opened from the keyboard, so the caret starts in
+	// its search. Read once by the effect below.
+	const focusSearchRef = useRef(false);
 	// The menu page whose size the card currently holds. Within one shown page
-	// the size is held; a new page (another dock button, or the settings level)
-	// adopts the new content's size once, so filtering never resizes under the pointer.
+	// the size is held; a new page (another dock button) adopts the new content's
+	// size once, so filtering never resizes under the pointer.
 	const sizeSessionRef = useRef("");
 
 	// The Layout menu only exists on the canvas. If the view changes while it is
@@ -368,6 +398,7 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 	const height = useStore((s) => s.height);
 
 	const showProject = !!(user && !isAnonymous && currentProject);
+	const signedIn = !!user && !isAnonymous;
 	// The panel keeps the last opened group mounted while the card animates shut.
 	// Layout only exists on the canvas, so its panel is hidden in the other views.
 	// Add is available in every view. On a phone the edit-only groups are out entirely.
@@ -375,15 +406,9 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 	const panelGroup: DockGroupId | null = isMobile && editOnlyPanel ? null : viewMode !== "canvas" && lastGroup === "layout" ? "menu" : lastGroup;
 	const isPanelOpen = activeGroup !== null && panelGroup !== null;
 
-	// The levels are the same card; focus follows the change so a keyboard user
-	// lands on the way back rather than at the top of the page.
-	useEffect(() => {
-		if (menuLevel === "settings") backRef.current?.focus();
-	}, [menuLevel]);
-
 	// Measure the dock's container so the menu card can clamp to the space it has.
 	// React Flow's own width is only tracked while the canvas is mounted, so it
-	// reads zero in the map and palette views.
+	// reads zero in the grid and palette views.
 	useLayoutEffect(() => {
 		const parent = dockRef.current?.parentElement;
 		if (!parent) return;
@@ -396,9 +421,9 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 		return () => observer.disconnect();
 	}, []);
 
-	// The page the card is sized for: another dock button or the settings level is
-	// a different page; filtering within a page is not.
-	const sizeSession = `${activeGroup ?? "closed"}:${menuLevel}`;
+	// The page the card is sized for: each dock button is one; filtering within it
+	// is not.
+	const sizeSession = `${activeGroup ?? "closed"}`;
 
 	// Measure each page before paint so the card can animate to its size in one
 	// motion, then hold that width. The content is max-content until measured so it
@@ -432,18 +457,72 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 		return () => document.removeEventListener("pointerdown", handlePointerDown);
 	}, [isPanelOpen]);
 
-	const showGroup = (group: DockGroupId) => {
-		// Edit-only groups never open on a phone; layout only exists on the canvas.
-		if (isMobile && EDIT_ONLY_GROUPS.has(group)) return;
-		if (viewMode !== "canvas" && group === "layout") return;
-		// Opening a different group starts it at its own first level, unfiltered.
-		if (group !== activeGroup) {
-			setMenuLevel("top");
-			setSearch("");
-		}
-		setLastGroup(group);
-		setActiveGroup(group);
-	};
+	const closeMenu = useCallback((returnFocus = false) => {
+		setActiveGroup(null);
+		if (returnFocus) menuButtonRef.current?.focus();
+	}, []);
+
+	const showGroup = useCallback(
+		(group: DockGroupId, options: { focusSearch?: boolean } = {}) => {
+			// Edit-only groups never open on a phone; layout only exists on the canvas.
+			if (isMobile && EDIT_ONLY_GROUPS.has(group)) return;
+			if (viewMode !== "canvas" && group === "layout") return;
+			// Opening a different group starts it unfiltered.
+			if (group !== activeGroup) {
+				setSearch("");
+			}
+			setLastGroup(group);
+			setActiveGroup(group);
+			// Opened from the keyboard, the launcher starts with the caret in its
+			// search, the way a command palette does. A pointer opening it does not,
+			// and a phone must not raise its keyboard just because the menu opened.
+			if (options.focusSearch && group === "menu") {
+				focusSearchRef.current = true;
+			}
+		},
+		[activeGroup, isMobile, viewMode],
+	);
+
+	// Land the caret in the search once the card is open. An effect rather than a
+	// frame callback, so it still runs in a window that isn't painting.
+	useEffect(() => {
+		if (!isPanelOpen || !focusSearchRef.current) return;
+		focusSearchRef.current = false;
+		searchRef.current?.focus();
+	}, [isPanelOpen, activeGroup]);
+
+	// Cmd+K is the launcher: it opens the menu with the caret in search, and
+	// closes the menu it opened. From another dock panel it switches to the menu
+	// rather than leaving two panels open.
+	useEffect(() => {
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
+			if (event.key.toLowerCase() !== "k") return;
+			if (isModalOpen()) return;
+			event.preventDefault();
+			if (activeGroup === "menu") {
+				closeMenu(true);
+				return;
+			}
+			showGroup("menu", { focusSearch: true });
+		};
+		window.addEventListener("keydown", handleKeyDown);
+		return () => window.removeEventListener("keydown", handleKeyDown);
+	}, [activeGroup, closeMenu, showGroup]);
+
+	// The tour stages its steps: a step that points at a row inside the menu asks
+	// for the panel to be open, and the step after it asks for the panel to be put
+	// away again, so the tour never leaves its own scene on screen. Only a change
+	// in the request acts, so hovering the bar never switches the panel under the
+	// pointer.
+	const tourMenuRequest = onboardingMenuOpen ?? false;
+	const lastTourMenuRequest = useRef(tourMenuRequest);
+	useEffect(() => {
+		if (lastTourMenuRequest.current === tourMenuRequest) return;
+		lastTourMenuRequest.current = tourMenuRequest;
+		if (tourMenuRequest) showGroup("menu");
+		else closeMenu();
+	}, [tourMenuRequest, showGroup, closeMenu]);
 
 	// A phone has no hover to close the menu with, so a row that acts dismisses
 	// it. On the desktop the pointer is already inside, and the menu stays.
@@ -532,162 +611,142 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 	};
 
 	// Editing stays desktop-only, so the edit-only groups never reach a phone.
-	// Everything you go to — the views, the review, the project, the account, and
-	// the settings — is inside the menu.
+	// Everything you go to — the views, system health, the project, and the settings —
+	// is inside the menu; your account is its own button at the end of the bar.
 	const allGroups: DockGroup[] = [
-		{ id: "menu", label: "Menu", description: "Views, review, project, and settings", icon: <Menu className={DOCK_ICON} strokeWidth={DOCK_STROKE} /> },
-		{ id: "add", label: "Add", description: "Add a component to the project", icon: <Plus className={DOCK_ICON} strokeWidth={DOCK_STROKE} /> },
-		{ id: "import", label: "Import", description: "Import tokens from a CSS file", icon: <FileUp className={DOCK_ICON} strokeWidth={DOCK_STROKE} /> },
+		{ id: "menu", label: "Menu", description: "Views, system health, project, and settings", icon: <Menu className={DOCK_ICON} strokeWidth={DOCK_STROKE} /> },
+		{ id: "add", label: "Add", description: "Add a component to the project", icon: <CirclePlus className={DOCK_ICON} strokeWidth={DOCK_STROKE} /> },
 		...(viewMode === "canvas" ? [{ id: "layout" as DockGroupId, label: "Layout", description: "Arrange and tidy the canvas", icon: <LayoutGrid className={DOCK_ICON} strokeWidth={DOCK_STROKE} /> }] : []),
+		// Guests have no account to open; their menu carries Sign in instead.
+		...(signedIn ? [{ id: "account" as DockGroupId, label: "Account", description: "Your account, and signing out", icon: <UserRound className={DOCK_ICON} strokeWidth={DOCK_STROKE} /> }] : []),
 	];
 	const groups = isMobile ? allGroups.filter((group) => !EDIT_ONLY_GROUPS.has(group.id)) : allGroups;
 	const menuGroup = groups.find((group) => group.id === "menu");
 	const editGroups = groups.filter((group) => EDIT_ONLY_GROUPS.has(group.id));
+	const accountGroup = groups.find((group) => group.id === "account");
 
 	const renderPanel = (group: DockGroupId | null) => {
 		if (!group) return null;
 
-		if (group === "menu") {
-			/** Opens the settings dialog on one section, and leaves the dock. */
-			const openSection = (section: SettingsSection) => {
-				setActiveGroup(null);
-				onOpenSettings?.(section);
-			};
+		// Your account: who you are, and the way out. The row opens the settings
+		// dialog, which lists its own sections.
+		if (group === "account") {
+			return (
+				<div className="flex flex-col gap-3">
+					<h2 className="mb-2">Account</h2>
+					<DockRow
+						icon={<UserRound className={DOCK_ICON} strokeWidth={DOCK_STROKE} />}
+						title={displayName || user?.email?.split("@")[0] || "Account"}
+						description={user?.email}
+						onClick={() => {
+							// The dialog is modal over the canvas, so the menu steps aside for it.
+							setActiveGroup(null);
+							onOpenSettings?.();
+						}}
+					/>
+					<DockRow icon={<LogOut className={DOCK_ICON} strokeWidth={DOCK_STROKE} />} title={isSigningOut ? "Signing out…" : "Sign out"} onClick={handleSignOut} disabled={isSigningOut} />
+				</div>
+			);
+		}
 
+		if (group === "menu") {
 			// A column of the launcher: a label over the rows the search left standing.
-			// An empty column keeps its slot, so filtering never shifts the others.
-			const renderColumn = (label: string, entries: MenuEntry[]) => (
-				<div className="flex min-w-0 flex-col gap-1.5">
-					{entries.length > 0 && <span className="px-4 pb-0.5 text-xs font-medium text-muted-foreground">{label}</span>}
+			// An empty column keeps its slot, so filtering never shifts the others. A
+			// section that spans the launcher hands its own grid in, so the rows sit on
+			// the launcher's tracks rather than each one stretching the full width.
+			const renderColumn = (label: string, entries: MenuEntry[], className?: string, labelClassName?: string) => (
+				<div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
+					{entries.length > 0 && <span className={cn("px-4 pb-0.5 text-xs font-medium text-muted-foreground", labelClassName)}>{label}</span>}
 					{entries.map(({ key, ...row }) => (
 						<DockRow key={key} {...row} capped />
 					))}
 				</div>
 			);
 
-			// The settings list, one step behind the launcher: each row opens the
-			// dialog on the section it names.
-			if (menuLevel === "settings") {
-				return (
-					<div className="-mx-1 -my-1 max-h-[70vh] overflow-y-auto px-1 py-1">
-						<div className="flex flex-col gap-1.5">
-							<button
-								ref={backRef}
-								type="button"
-								onClick={() => setMenuLevel("top")}
-								className="flex w-full cursor-pointer items-center gap-1 rounded-full px-4 py-1.5 text-left text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-							>
-								<ChevronLeft className="size-4" strokeWidth={DOCK_STROKE} />
-								Back
-							</button>
-
-							{isAnonymous || !user ? (
-								<DockRow icon={<UserRound className={DOCK_ICON} strokeWidth={DOCK_STROKE} />} title="Guest mode" description="Changes aren't saved" />
-							) : (
-								<DockRow
-									icon={<UserRound className={DOCK_ICON} strokeWidth={DOCK_STROKE} />}
-									title={displayName || user.email?.split("@")[0] || "Account"}
-									description={user.email}
-									trailing={<ChevronRight className="size-4" strokeWidth={DOCK_STROKE} />}
-									onClick={() => openSection("account")}
-								/>
-							)}
-
-							{isAnonymous && <DockRow icon={<LogIn className={DOCK_ICON} strokeWidth={DOCK_STROKE} />} title="Sign in" description="Save and share your projects" onClick={onNavigateToAuth} />}
-
-							<Separator orientation="horizontal" className="my-1 bg-foreground/20" />
-
-							{SETTINGS_SECTIONS.filter((section) => section.id !== "account" || (!!user && !isAnonymous)).map(({ id, label, description, icon: Icon }) => (
-								<DockRow key={id} icon={<Icon className={DOCK_ICON} strokeWidth={DOCK_STROKE} />} title={label} description={description} trailing={<ChevronRight className="size-4" strokeWidth={DOCK_STROKE} />} onClick={() => openSection(id)} />
-							))}
-
-							<Separator orientation="horizontal" className="my-1 bg-foreground/20" />
-
-							<SupportRow />
-
-							{!isAnonymous && user && <DockRow icon={<LogOut className={DOCK_ICON} strokeWidth={DOCK_STROKE} />} title={isSigningOut ? "Signing out…" : "Sign out"} onClick={handleSignOut} disabled={isSigningOut} />}
-						</div>
-					</div>
-				);
-			}
-
-			// The launcher. One menu holds everything you go to: the views and the
-			// two review surfaces on the left, the project (or the account, in guest
-			// mode) on the right, and a search over both.
+			// The launcher. One menu holds everything you go to: the views on the left,
+			// the project you are in on the right, and a search over all of it; the app's
+			// own doors — support and settings — take a row below both.
 			const leftColumn: MenuEntry[] = [
-				...VIEWS.map(({ mode, icon: Icon }): MenuEntry => ({
+				...VIEWS.map(({ mode, icon: Icon, onboardingTarget }): MenuEntry => ({
 					key: mode,
 					icon: <Icon className={DOCK_ICON} strokeWidth={DOCK_STROKE} />,
 					title: VIEW_COPY[mode].label,
 					description: VIEW_COPY[mode].description,
 					active: viewMode === mode,
+					onboardingTarget,
 					onClick: () => {
 						onViewModeChange?.(mode);
 						closeIfTouch();
 					},
 				})),
-				{
-					key: "review",
-					icon: <Activity className={DOCK_ICON} strokeWidth={DOCK_STROKE} />,
-					title: "Review",
-					description: "Find structural problems in the plan",
-					active: showTokenHealth,
-					onClick: () => {
-						onToggleTokenHealth?.();
-						closeIfTouch();
-					},
-				},
-				{
-					key: "advisor",
-					icon: <Sparkles className={DOCK_ICON} strokeWidth={DOCK_STROKE} />,
-					title: "AI advisor",
-					description: `A second opinion on the plan (${chordLabel("K")})`,
-					active: showAiReview,
-					onClick: () => {
-						onOpenAiReview?.();
-						closeIfTouch();
-					},
-				},
 			];
 
-			// Signed in but with no project open (the browser, a failed load): the
-			// column is the account, not the guest prompt.
-			const signedIn = !!user && !isAnonymous;
+			// Signed in but with no project open (the browser, a failed load): the column
+			// is the project list, not the guest prompt.
+			const allProjectsEntry: MenuEntry = {
+				key: "all-projects",
+				icon: <FolderOpen className={DOCK_ICON} strokeWidth={DOCK_STROKE} />,
+				title: "All projects",
+				description: "Browse and switch projects",
+				trailing: <ChevronRight className="size-4" strokeWidth={DOCK_STROKE} />,
+				onClick: onShowProjects,
+			};
 
-			const rightColumn: MenuEntry[] = showProject && currentProject
+			// Importing a stylesheet edits the document, so it is a menu row rather than a
+			// bar control — and it stays off a phone, where editing is desktop-only.
+			const importEntry: MenuEntry = {
+				key: "import",
+				icon: <FileUp className={DOCK_ICON} strokeWidth={DOCK_STROKE} />,
+				title: "Import CSS",
+				description: "Generate tokens from CSS",
+				onboardingTarget: "dock-menu-import",
+				onClick: () => {
+					setActiveGroup(null);
+					onImportCss?.();
+				},
+				disabled: isLocked,
+			};
+			const editEntries = isMobile ? [] : [importEntry];
+
+			// The project's own actions, then the way to another project. Guests get the
+			// two rows that keep their work instead.
+			const workspaceColumn: MenuEntry[] = showProject && currentProject
 				? [
-						{ key: "lock", icon: isLocked ? <Lock className={DOCK_ICON} strokeWidth={DOCK_STROKE} /> : <Unlock className={DOCK_ICON} strokeWidth={DOCK_STROKE} />, title: "Lock editing", description: "Prevent changes in every view", badge: isLocked ? "On" : "Off", badgeVariant: isLocked ? "default" : "outline", onClick: onToggleLock },
 						{ key: "auto-save", icon: autoSaveEnabled ? <ToggleRight className={DOCK_ICON} strokeWidth={DOCK_STROKE} /> : <ToggleLeft className={DOCK_ICON} strokeWidth={DOCK_STROKE} />, title: "Auto-save", description: "Save changes automatically", badge: autoSaveEnabled ? "On" : "Off", badgeVariant: autoSaveEnabled ? "default" : "outline", onClick: onToggleAutoSave },
 						{ key: "save", icon: <Save className={DOCK_ICON} strokeWidth={DOCK_STROKE} />, title: "Manual save", description: "Save a new version", onClick: onSave },
-						{ key: "history", icon: <History className={DOCK_ICON} strokeWidth={DOCK_STROKE} />, title: "History", description: "Browse and restore versions", onClick: onShowVersions },
 						{ key: "share", icon: <Share className={DOCK_ICON} strokeWidth={DOCK_STROKE} />, title: currentProject.is_public ? "Manage sharing" : "Share", description: currentProject.is_public ? "Public read-only link is active" : "Create a public read-only link", onClick: () => setShareDialogOpen(true) },
+						...editEntries,
+						...(signedIn ? [allProjectsEntry] : []),
 					]
-				: signedIn && user
-					? [{ key: "account", icon: <UserRound className={DOCK_ICON} strokeWidth={DOCK_STROKE} />, title: displayName || user.email?.split("@")[0] || "Account", description: user.email, trailing: <ChevronRight className="size-4" strokeWidth={DOCK_STROKE} />, onClick: () => openSection("account") }]
+
+				: signedIn
+					// The browser has no document to import into, so only the list is offered.
+					? [allProjectsEntry]
 					: [
 							{ key: "guest", icon: <UserRound className={DOCK_ICON} strokeWidth={DOCK_STROKE} />, title: "Guest mode", description: "Changes aren't saved" },
 							{ key: "sign-in", icon: <LogIn className={DOCK_ICON} strokeWidth={DOCK_STROKE} />, title: "Sign in", description: "Save and share your projects", onClick: onNavigateToAuth },
+							...editEntries,
 						];
 
+			// Settings opens the dialog itself: the dialog lists its own sections, so a
+			// copy of that list here would be a second place to keep in step.
 			const settingsEntry: MenuEntry = {
 				key: "settings",
 				icon: <Settings className={DOCK_ICON} strokeWidth={DOCK_STROKE} />,
 				title: "Settings",
-				description: "Preferences, account, and sign out",
+				description: "Preferences, theme, and shortcuts",
 				trailing: <ChevronRight className="size-4" strokeWidth={DOCK_STROKE} />,
 				onClick: () => {
-					setSearch("");
-					setMenuLevel("settings");
+					// The dialog is modal over the canvas, so the menu steps aside for it.
+					setActiveGroup(null);
+					onOpenSettings?.();
 				},
 			};
 
-			// The third column: the project browser and settings, the destinations
-			// that sit outside the project you are in. The browser is for signed-in
-			// users; guests only get settings.
-			const workspaceColumn: MenuEntry[] = [
-				...(signedIn
-					? [{ key: "all-projects", icon: <FolderOpen className={DOCK_ICON} strokeWidth={DOCK_STROKE} />, title: "All projects", description: "Browse and switch projects", trailing: <ChevronRight className="size-4" strokeWidth={DOCK_STROKE} />, onClick: onShowProjects }]
-					: []),
+			// The app's own doors: the ones that are about the product rather than the
+			// plan.
+			const appColumn: MenuEntry[] = [
+				{ key: "support", icon: <MessageCircleQuestion className={DOCK_ICON} strokeWidth={DOCK_STROKE} />, title: "Support & feedback", description: "Report a bug or request a feature", onClick: () => void openExternal(REPOSITORY_URL) },
 				settingsEntry,
 			];
 
@@ -696,17 +755,17 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 			const matches = (entry: MenuEntry) => !query || `${entry.title} ${entry.description ?? ""}`.toLowerCase().includes(query);
 
 			const left = leftColumn.filter(matches);
-			const right = rightColumn.filter(matches);
-			const workspace = workspaceColumn.filter(matches);
-			const noMatches = left.length === 0 && right.length === 0 && workspace.length === 0;
+			const right = workspaceColumn.filter(matches);
+			const app = appColumn.filter(matches);
+			const noMatches = left.length === 0 && right.length === 0 && app.length === 0;
 
 			return (
 				<>
-					<div className="flex flex-col gap-2">
+					<div className="flex flex-col gap-6">
 						{/* Pinned above the scrolling grid so its focus ring is never clipped. */}
 						<div className="relative">
 							<Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={DOCK_STROKE} />
-							<Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search the menu" aria-label="Search the menu" className="h-12 w-full rounded-full pl-10 text-sm" />
+							<Input ref={searchRef} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search the menu" aria-label="Search the menu" className="h-12 w-full rounded-full pl-10 text-sm" />
 						</div>
 
 						{/* The rows scroll here; the negative margin and matching padding keep
@@ -720,10 +779,13 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 									</Button>
 								</div>
 							) : (
-								<div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+								<div className="grid grid-cols-1 gap-6 md:grid-cols-2">
 									{renderColumn("Views", left)}
-									{renderColumn(showProject ? "Project" : "Account", right)}
-									{renderColumn("Workspace", workspace)}
+									{renderColumn("Workspace", right)}
+									{/* The app's own doors are about the product rather than the plan.
+									    The row takes both columns, and its rows sit on those same
+									    tracks so they line up with the columns above. */}
+									{renderColumn("App", app, "md:col-span-2 md:grid md:grid-cols-subgrid md:gap-x-6 md:gap-y-1.5", "md:col-span-2")}
 								</div>
 							)}
 						</div>
@@ -777,7 +839,8 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 
 		if (group === "add") {
 			return (
-				<div className="flex flex-col gap-1.5">
+				<div className="flex flex-col gap-3">
+					<h2 className="mb-2">Add nodes</h2>
 					{COMPONENT_TYPES.map(({ type, label, description, icon: Icon, textClass }) => (
 						<DockRow key={type} icon={<span className={textClass}><Icon className={DOCK_ICON} strokeWidth={DOCK_STROKE} /></span>} title={label} description={description} onClick={() => handleAdd(type)} disabled={isLocked} />
 					))}
@@ -785,17 +848,10 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 			);
 		}
 
-		if (group === "import") {
-			return (
-				<div className="flex flex-col gap-1.5">
-					<DockRow icon={<FileUp className={DOCK_ICON} strokeWidth={DOCK_STROKE} />} title="Import CSS" description="Generate tokens from CSS custom properties" onClick={() => { setActiveGroup(null); onImportCss?.(); }} disabled={isLocked} />
-				</div>
-			);
-		}
-
 		if (group === "layout") {
 			return (
-				<div className="flex flex-col gap-1.5">
+				<div className="flex flex-col gap-3">
+					<h2 className="mb-2">Layout options</h2>
 					<DockRow icon={<Sparkles className={DOCK_ICON} strokeWidth={DOCK_STROKE} />} title="Optimize" description="Arrange nodes into a clean tree layout" badge="Once" onClick={onSmartLayout} disabled={isLocked} />
 					<DockRow icon={<LayoutGrid className={DOCK_ICON} strokeWidth={DOCK_STROKE} />} title="Clean up" description="Snap nodes to the grid" badge="Once" onClick={onCleanupLayout} disabled={isLocked} />
 					<DockRow icon={autoSmartLayout ? <ToggleRight className={DOCK_ICON} strokeWidth={DOCK_STROKE} /> : <ToggleLeft className={DOCK_ICON} strokeWidth={DOCK_STROKE} />} title="Auto-optimize" description="Keep the layout tidy as you build" badge={autoSmartLayout ? "On" : "Off"} badgeVariant={autoSmartLayout ? "default" : "outline"} onClick={onToggleAutoSmartLayout} disabled={isLocked} />
@@ -831,19 +887,30 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 				showTooltip={false}
 				ariaExpanded={isActive}
 				ariaControls="node-dock-panel"
+				buttonRef={isMenu ? menuButtonRef : undefined}
 				onMouseEnter={() => showGroup(group.id)}
 				onFocus={() => showGroup(group.id)}
-				onClick={() => (isActive ? setActiveGroup(null) : showGroup(group.id))}
+				onClick={(event) => {
+					if (isActive) {
+						closeMenu();
+						return;
+					}
+					// `detail` is 0 for a click the keyboard produced (Enter, Space), so
+					// the caret lands in the search only for a keyboard open.
+					showGroup(group.id, { focusSearch: event.detail === 0 });
+				}}
 			/>
 		);
 	};
 
-	// Two containers: the menu, sized to the panel it shows, and the bar below it.
+	// Two containers: the bar, and the menu card anchored above it. The menu comes
+	// after the bar in the DOM so Tab reaches it forwards from the button that opens
+	// it; it is positioned above the bar rather than sitting in the flow.
 	return (
 		<TooltipProvider delayDuration={0} skipDelayDuration={0}>
 			<div
 				ref={dockRef}
-				className="absolute left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-2"
+				className="absolute left-1/2 z-20 -translate-x-1/2"
 				data-onboarding-target="dock"
 				style={{ bottom: DOCK_BOTTOM }}
 				onPointerDown={(event) => event.stopPropagation()}
@@ -859,6 +926,27 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 					setActiveGroup(null);
 				}}
 				onKeyDown={(event) => {
+					// While the launcher holds focus, Tab stays in it: it is a dialog, and
+					// the tools behind it are a different surface.
+					if (event.key === "Tab" && isPanelOpen) {
+						const panel = panelRef.current;
+						const active = document.activeElement as HTMLElement | null;
+						if (!panel || !active || !panel.contains(active)) return;
+						const focusable = Array.from(panel.querySelectorAll<HTMLElement>('button:not(:disabled), input, textarea, [href], [tabindex]:not([tabindex="-1"])')).filter(
+							(element) => element.offsetParent !== null,
+						);
+						if (focusable.length === 0) return;
+						const first = focusable[0];
+						const last = focusable[focusable.length - 1];
+						if (event.shiftKey && active === first) {
+							event.preventDefault();
+							last.focus();
+						} else if (!event.shiftKey && active === last) {
+							event.preventDefault();
+							first.focus();
+						}
+						return;
+					}
 					if (event.key !== "Escape") return;
 					event.stopPropagation();
 					// The search is the nearer thing to dismiss.
@@ -866,15 +954,28 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 						setSearch("");
 						return;
 					}
-					setActiveGroup(null);
+					// Focus goes back to the button that opened the menu.
+					closeMenu(true);
 				}}
 			>
+				{/* The bar: the menu, the tools that edit the document, and your
+				    account at the far end. */}
+				<div className={cn("flex items-center", DOCK_CARD, DOCK_PADDING)}>
+					{renderMenuButton(menuGroup)}
+					<div className="flex items-center">{editGroups.map(renderMenuButton)}</div>
+					{renderMenuButton(accountGroup)}
+				</div>
+
 				{/* The menu: its own card, sized to the panel it holds and springing
 				    between sizes as the pointer crosses the bar. */}
 				<div
 					id="node-dock-panel"
+					ref={panelRef}
+					role="dialog"
+					aria-label="Menu"
 					aria-hidden={!isPanelOpen}
-					className={cn("overflow-hidden transition-[width,height,opacity] duration-300", SPRING_EASE, MENU_CARD, MENU_PADDING, isPanelOpen ? "opacity-100" : "pointer-events-none opacity-0")}
+					data-onboarding-target="dock-menu-panel"
+					className={cn("absolute bottom-full left-1/2 mb-2 -translate-x-1/2 overflow-hidden transition-[width,height,opacity] duration-300", SPRING_EASE, MENU_CARD, MENU_PADDING, isPanelOpen ? "opacity-100" : "pointer-events-none opacity-0")}
 					style={{ width: Math.min(panelSize.width, Math.max(280, containerWidth - 48)), height: isPanelOpen ? panelSize.height : 0 }}
 				>
 					{/* max-content until the page is measured (so it can read its natural
@@ -883,12 +984,6 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 					<div ref={contentRef} className={cn(measuredSession === sizeSession ? "w-full" : "w-max", "transition-opacity duration-200", isPanelOpen ? "visible opacity-100" : "invisible opacity-0")}>
 						{renderPanel(panelGroup)}
 					</div>
-				</div>
-
-				{/* The bar: the menu, then the tools that edit the document. */}
-				<div className={cn("flex items-center", DOCK_CARD, DOCK_PADDING)}>
-					{renderMenuButton(menuGroup)}
-					<div className="flex items-center">{editGroups.map(renderMenuButton)}</div>
 				</div>
 			</div>
 		</TooltipProvider>

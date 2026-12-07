@@ -18,7 +18,7 @@ const edges: Edge[] = [{ id: "palette-edge", source: "palette", target: "red-50"
 const render = (currentNodes: Node<ComponentNodeData>[], selectedNodeId: string | null = null) =>
 	renderToStaticMarkup(<GridView nodes={currentNodes} edges={edges} selectedNodeId={selectedNodeId} onNodeSelect={noop} onSwitchToCanvas={noop} onUndo={noop} onRedo={noop} onReorder={noop} onDeleteEdge={noop} onReconnectEdge={noop} visibleTypes={ALL_TYPES} />);
 
-/** A real, non-palette chain so the Structured Map actually renders. */
+/** A real, non-palette chain so the Grid View actually renders. */
 const chainDocument = () => ({
         nodes: [
                 { id: "main", type: "component", position: { x: 0, y: 0 }, data: { label: "Button", componentType: "main-component", description: "" } },

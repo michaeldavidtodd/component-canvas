@@ -20,14 +20,12 @@ import { SEVERITY_META } from "@/components/findingMeta";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Message, MessageContent, MessageFooter } from "@/components/ui/message";
 import { MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport, useMessageScroller } from "@/components/ui/message-scroller";
 import { Questionnaire, QuestionnaireActions, QuestionnaireChoice, QuestionnaireChoiceDescription, QuestionnaireChoices, QuestionnaireDescription, QuestionnaireError, QuestionnaireInput, QuestionnaireItem, QuestionnaireNext, QuestionnairePrevious, QuestionnaireProgress, QuestionnaireSubmit, QuestionnaireTitle } from "@/components/ui/questionnaire";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceDescription, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace";
-import { isEditableTarget, isModalOpen } from "@/hooks/useKeyboardShortcuts";
 import { composeSubmission, FOCUS_CHOICES, FOCUS_PROMPT, INTAKE_ITEMS, RESPONSE_CHOICES, RESPONSE_PROMPT, type IntakeAnswer, type IntakeSubmission } from "@/lib/advisorIntake";
 import type { Operation } from "@/lib/documentOperations";
 import { PROJECTED_NODE_FIELDS } from "@/lib/documentProjection";
@@ -38,11 +36,8 @@ import { cn } from "@/lib/utils";
 import { streamReview } from "@/lib/aiReviewClient";
 import { FindingList } from "@/components/FindingList";
 import { FindingMessage } from "@/components/FindingMessage";
-import { chordLabel } from "@/lib/platform";
 
 interface AiReviewChatProps {
-	open: boolean;
-	onOpenChange: (open: boolean) => void;
 	/** The whitelisted projection that leaves the machine. */
 	document: unknown;
 	/** The deterministic audit findings the advisor explains. */
@@ -58,7 +53,7 @@ interface AiReviewChatProps {
 	 * fix, in order, so the thread knows which ones landed.
 	 */
 	onApplyFixes: (fixes: ReviewFix[]) => boolean[];
-	/** Point the canvas and the map at the node a finding refers to. */
+	/** Point the canvas and the grid at the node a finding refers to. */
 	onSelectNode?: (nodeId: string) => void;
 	/** Whether there is an account behind this request. */
 	signedIn: boolean;
@@ -377,7 +372,7 @@ const AdvisorSidebar = ({ entries, findings, onSelectNode, onReference }: { entr
 	);
 };
 
-export const AiReviewChat = ({ open, onOpenChange, document: projection, findings, validateFix, onApplyFixes, onSelectNode, signedIn, onSignIn }: AiReviewChatProps) => {
+export const AiReviewChat = ({ document: projection, findings, validateFix, onApplyFixes, onSelectNode, signedIn, onSignIn }: AiReviewChatProps) => {
 	const [input, setInput] = useState("");
 	const [references, setReferences] = useState<AuditFinding[]>([]);
 	const [mention, setMention] = useState<MentionQuery | null>(null);
@@ -394,26 +389,6 @@ export const AiReviewChat = ({ open, onOpenChange, document: projection, finding
 	// Mirrors the streamed text so an aborted run can keep what the user already saw.
 	const liveTextRef = useRef("");
 	const composerRef = useRef<HTMLTextAreaElement | null>(null);
-
-	// Cmd+K toggles the bar. Closing is handled here rather than in the dialog so the
-	// shortcut works while the bar is open; the shared guards keep it out of inputs
-	// and out of other modals.
-	useEffect(() => {
-		const handleKeyDown = (event: KeyboardEvent) => {
-			if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
-			if (event.key.toLowerCase() !== "k") return;
-			if (open) {
-				event.preventDefault();
-				onOpenChange(false);
-				return;
-			}
-			if (isEditableTarget(event.target) || isModalOpen()) return;
-			event.preventDefault();
-			onOpenChange(true);
-		};
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [open, onOpenChange]);
 
 	// Abort on unmount so a closed app never leaves a generation running.
 	useEffect(() => () => abortRef.current?.abort(), []);
@@ -577,256 +552,247 @@ export const AiReviewChat = ({ open, onOpenChange, document: projection, finding
 	const appliedEdits = fixes.filter((entry) => entry.status === "applied");
 
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent
-				variant="fullscreen"
-				showCloseButton={false}
-				onEscapeKeyDown={(event) => {
-					// Escape closes the mention picker first; the dialog stays open.
-					if (!mention) return;
-					event.preventDefault();
-					setMention(null);
-				}}
-			>
-				<DialogHeader className="flex shrink-0 flex-row items-center gap-3 border-b border-border px-4 py-3 sm:px-6">
-					<Sparkles className="size-4 shrink-0 text-primary" />
-					<div className="min-w-0 flex-1">
-						<DialogTitle className="text-sm font-medium">Design-system advisor</DialogTitle>
-						<DialogDescription className="truncate text-xs">Ask whether your token structure holds up. It reads the current map and the review findings.</DialogDescription>
-					</div>
-					<kbd className="hidden shrink-0 rounded-md border border-border bg-muted px-1.5 py-0.5 font-display text-xs text-muted-foreground sm:block">{chordLabel("K")}</kbd>
-					<DialogClose asChild>
-						<Button variant="ghost" size="icon-sm" aria-label="Close advisor">
-							<X className="size-4" />
-						</Button>
-					</DialogClose>
-				</DialogHeader>
-
-				<div className="sr-only" role="status" aria-live="polite">
-					{answerStatus(streaming, error, turns, fixes)}
+		<div
+			className="flex h-full min-h-0 flex-col overflow-hidden bg-background pb-28 text-foreground"
+			onKeyDown={(event) => {
+				// Escape closes the mention picker; the view itself stays, like any other.
+				if (event.key !== "Escape" || !mention) return;
+				event.preventDefault();
+				setMention(null);
+			}}
+		>
+			<div className="flex shrink-0 flex-row items-center gap-3 border-b border-border px-4 py-3 sm:px-6">
+				<Sparkles className="size-4 shrink-0 text-primary" />
+				<div className="min-w-0 flex-1">
+					<h1 className="font-display text-sm font-medium">AI advisor</h1>
+					<p className="truncate text-xs text-muted-foreground">Ask whether your token structure holds up. It reads the current map and the system health findings.</p>
 				</div>
+			</div>
 
-				<MessageScrollerProvider autoScroll>
-					<div className="flex min-h-0 flex-1">
-						<div className="flex min-w-0 flex-1 flex-col">
-							<div className="min-h-0 flex-1">
-								{turns.length === 0 && !streaming ? (
-									<div className="scroll-fade-b h-full overflow-y-auto overscroll-contain px-4 py-6 sm:px-6">
-										<div className="mx-auto flex min-h-full w-full max-w-lg flex-col">
-											<div className="my-auto flex flex-col gap-4">
-												{signedIn ? (
-													<>
-														<Intake onSubmit={(submission) => void send(submission.message, submission.answers, references)} />
-														{showDisclosure && <Disclosure onDismiss={dismissDisclosure} />}
-													</>
-												) : (
-													<SignedOutCard onSignIn={onSignIn} />
-												)}
-											</div>
-										</div>
-									</div>
-								) : (
-									<MessageScroller>
-										<MessageScrollerViewport aria-label="Advisor conversation">
-											<MessageScrollerContent className="mx-auto w-full max-w-3xl gap-5 px-4 py-6 sm:px-6">
-												{turns.map((turn, index) => {
-													const isUser = turn.role === "user";
-													const intake = turn.intake;
-													const turnReferences = turn.references ?? [];
-													const isLatestAnswer = !isUser && index === turns.length - 1;
-													const body = isUser ? intake ? <IntakeAnswerCard answers={intake} /> : (turn.text ?? turn.content) : <Markdown>{turn.content}</Markdown>;
-													const turnFixes = fixes.filter((entry) => entry.turnIndex === index);
-													const proposed = turnFixes.filter((entry) => entry.status === "proposed");
-													const applicable = proposed.filter((entry) => validateFix(entry.fix).length === 0);
-													return (
-														<MessageScrollerItem key={`turn-${index}`} messageId={`turn-${index}`} scrollAnchor={isUser}>
-															<Message align={isUser ? "end" : "start"}>
-																<MessageContent>
-																	{turnReferences.length > 0 && (
-																		<div className="flex flex-wrap justify-end gap-1 self-end">
-																			{turnReferences.map((finding) => (
-																				<ReferenceChip key={findingKey(finding)} finding={finding} />
-																			))}
-																		</div>
-																	)}
-																	<Bubble variant={isUser ? (intake ? "muted" : "default") : "ghost"} align={isUser ? "end" : "start"}>
-																		<BubbleContent className={isUser && !intake ? "whitespace-pre-wrap" : undefined}>{body}</BubbleContent>
-																	</Bubble>
-																	{turnFixes.length > 0 && (
-																		<div className="flex flex-col gap-2 pt-1">
-																			{proposed.length > 0 && (
-																				<div className="flex items-center justify-between gap-2">
-																					<p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Proposed {proposed.length === 1 ? "fix" : "fixes"}</p>
-																					<Button size="xs" variant="secondary" disabled={applicable.length === 0} onClick={() => handleApplyEntries(applicable)}>
-																						Apply all
-																					</Button>
-																				</div>
-																			)}
-																			{turnFixes.map((entry) => (entry.status === "applied" ? <AppliedFix key={entry.id} entry={entry} /> : <ProposedFix key={entry.id} entry={entry} problems={validateFix(entry.fix)} onApply={(target) => handleApplyEntries([target])} />))}
-																		</div>
-																	)}
-																	{isLatestAnswer && skipped > 0 && (
-																		<MessageFooter>
-																			{skipped} proposed {skipped === 1 ? "fix" : "fixes"} couldn't be read and were dropped.
-																		</MessageFooter>
-																	)}
-																	{turn.truncated && <MessageFooter>This answer hit the length limit and was cut short.</MessageFooter>}
-																</MessageContent>
-															</Message>
-														</MessageScrollerItem>
-													);
-												})}
+			<div className="sr-only" role="status" aria-live="polite">
+				{answerStatus(streaming, error, turns, fixes)}
+			</div>
 
-												{streaming && (
-													<MessageScrollerItem messageId="pending-answer">
-														<Message align="start">
-															<MessageContent>
-																<Bubble variant="ghost">
-																	<BubbleContent>
-																		{liveText ? (
-																			<Markdown streaming>{liveText}</Markdown>
-																		) : (
-																			<span className="flex items-center gap-2 text-muted-foreground">
-																				<Loader2 className="size-3.5 animate-spin" />
-																				Thinking…
-																			</span>
-																		)}
-																	</BubbleContent>
-																</Bubble>
-															</MessageContent>
-														</Message>
-													</MessageScrollerItem>
-												)}
-
-												{error && (
-													<MessageScrollerItem messageId="error">
-														<Message align="start">
-															<MessageContent>
-																<Bubble variant="destructive">
-																	<BubbleContent>{error}</BubbleContent>
-																</Bubble>
-															</MessageContent>
-														</Message>
-													</MessageScrollerItem>
-												)}
-											</MessageScrollerContent>
-										</MessageScrollerViewport>
-										<MessageScrollerButton />
-									</MessageScroller>
-								)}
-							</div>
-
-							<form
-								className="shrink-0 border-t border-border px-4 py-3 sm:px-6"
-								onSubmit={(event) => {
-									event.preventDefault();
-									void send(input, undefined, references);
-								}}
-							>
-								<div className="relative mx-auto w-full max-w-3xl">
-									{mention && mentionMatches.length > 0 && (
-										<div className="absolute inset-x-0 bottom-full mb-2 overflow-hidden rounded-lg border border-border bg-popover shadow-md">
-											<p className="px-2.5 pt-2 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Reference a finding</p>
-											<ul role="listbox" aria-label="Findings" className="max-h-64 overflow-y-auto">
-												{mentionMatches.map((finding, index) => {
-													const meta = SEVERITY_META[finding.severity];
-													const Icon = meta.icon;
-													return (
-														<li key={findingKey(finding)}>
-															<button type="button" role="option" aria-selected={index === mentionIndex} onMouseDown={(event) => event.preventDefault()} onMouseEnter={() => setMentionIndex(index)} onClick={() => chooseMention(finding)} className={cn("flex w-full items-start gap-2 px-2.5 py-1.5 text-start transition-colors", index === mentionIndex ? "bg-muted" : "hover:bg-muted/60")}>
-																<Icon className={cn("mt-0.5 size-3.5 shrink-0", meta.className)} />
-																<span className="min-w-0 flex-1">
-																	<FindingMessage finding={finding} className="line-clamp-2 text-sm text-foreground" />
-																	<span className="block text-xs text-muted-foreground">
-																		{finding.nodeIds.length} {finding.nodeIds.length === 1 ? "node" : "nodes"}
-																	</span>
-																</span>
-															</button>
-														</li>
-													);
-												})}
-											</ul>
-										</div>
-									)}
-
-									<div className="rounded-xl border border-border bg-card p-2 transition-[border-color,box-shadow] focus-within:border-ring/60 focus-within:ring-2 focus-within:ring-ring/15">
-										{references.length > 0 && (
-											<div className="mb-1.5 flex flex-wrap gap-1.5 px-1">
-												{references.map((finding) => (
-													<ReferenceChip key={findingKey(finding)} finding={finding} onRemove={() => removeReference(finding)} />
-												))}
-											</div>
-										)}
-										<div className="flex items-end gap-2">
-											<Textarea
-												ref={composerRef}
-												autoFocus
-												rows={1}
-												value={input}
-												disabled={!signedIn}
-												placeholder={signedIn ? "Ask about your token structure…" : "Create an account to ask the advisor…"}
-												onChange={(event) => {
-													setInput(event.target.value);
-													syncMention();
-												}}
-												onClick={syncMention}
-												onBlur={() => setMention(null)}
-												onKeyDown={(event) => {
-													if (event.nativeEvent.isComposing) return;
-													if (mention && mentionMatches.length > 0) {
-														if (event.key === "ArrowDown") {
-															event.preventDefault();
-															setMentionIndex((index) => (index + 1) % mentionMatches.length);
-															return;
-														}
-														if (event.key === "ArrowUp") {
-															event.preventDefault();
-															setMentionIndex((index) => (index - 1 + mentionMatches.length) % mentionMatches.length);
-															return;
-														}
-														if (event.key === "Enter" || event.key === "Tab") {
-															event.preventDefault();
-															chooseMention(mentionMatches[mentionIndex]);
-															return;
-														}
-													}
-													if (event.key === "Enter" && !event.shiftKey) {
-														event.preventDefault();
-														void send(input, undefined, references);
-													}
-												}}
-												className="max-h-32 min-h-9 flex-1 resize-none border-0 bg-transparent px-1.5 py-1.5 text-sm shadow-none focus-visible:ring-0"
-											/>
-											{streaming ? (
-												<Button type="button" size="default" variant="outline" onClick={handleStop} className="gap-1.5">
-													<Square className="size-3" />
-													Stop
-												</Button>
+			<MessageScrollerProvider autoScroll>
+				<div className="flex min-h-0 flex-1">
+					<div className="flex min-w-0 flex-1 flex-col">
+						<div className="min-h-0 flex-1">
+							{turns.length === 0 && !streaming ? (
+								<div className="scroll-fade-b h-full overflow-y-auto overscroll-contain px-4 py-6 sm:px-6">
+									<div className="mx-auto flex min-h-full w-full max-w-lg flex-col">
+										<div className="my-auto flex flex-col gap-4">
+											{signedIn ? (
+												<>
+													<Intake onSubmit={(submission) => void send(submission.message, submission.answers, references)} />
+													{showDisclosure && <Disclosure onDismiss={dismissDisclosure} />}
+												</>
 											) : (
-												<Button type="submit" size="icon" disabled={!signedIn || !input.trim()} aria-label="Send question">
-													<ArrowUp />
-												</Button>
+												<SignedOutCard onSignIn={onSignIn} />
 											)}
 										</div>
 									</div>
-									{signedIn ? (
-										<p className="mt-1.5 px-1 text-xs text-muted-foreground">Enter to send · Shift+Enter for a new line · @ to reference a finding</p>
-									) : (
-										<div className="mt-1.5 flex items-center justify-between gap-3 px-1">
-											<p className="text-xs text-muted-foreground">Create an account to use the advisor.</p>
-											<Button type="button" size="xs" variant="secondary" onClick={onSignIn}>
-												Create an account
-											</Button>
-										</div>
-									)}
 								</div>
-							</form>
+							) : (
+								<MessageScroller>
+									<MessageScrollerViewport aria-label="Advisor conversation">
+										<MessageScrollerContent className="mx-auto w-full max-w-3xl gap-5 px-4 py-6 sm:px-6">
+											{turns.map((turn, index) => {
+												const isUser = turn.role === "user";
+												const intake = turn.intake;
+												const turnReferences = turn.references ?? [];
+												const isLatestAnswer = !isUser && index === turns.length - 1;
+												const body = isUser ? intake ? <IntakeAnswerCard answers={intake} /> : (turn.text ?? turn.content) : <Markdown>{turn.content}</Markdown>;
+												const turnFixes = fixes.filter((entry) => entry.turnIndex === index);
+												const proposed = turnFixes.filter((entry) => entry.status === "proposed");
+												const applicable = proposed.filter((entry) => validateFix(entry.fix).length === 0);
+												return (
+													<MessageScrollerItem key={`turn-${index}`} messageId={`turn-${index}`} scrollAnchor={isUser}>
+														<Message align={isUser ? "end" : "start"}>
+															<MessageContent>
+																{turnReferences.length > 0 && (
+																	<div className="flex flex-wrap justify-end gap-1 self-end">
+																		{turnReferences.map((finding) => (
+																			<ReferenceChip key={findingKey(finding)} finding={finding} />
+																		))}
+																	</div>
+																)}
+																<Bubble variant={isUser ? (intake ? "muted" : "default") : "ghost"} align={isUser ? "end" : "start"}>
+																	<BubbleContent className={isUser && !intake ? "whitespace-pre-wrap" : undefined}>{body}</BubbleContent>
+																</Bubble>
+																{turnFixes.length > 0 && (
+																	<div className="flex flex-col gap-2 pt-1">
+																		{proposed.length > 0 && (
+																			<div className="flex items-center justify-between gap-2">
+																				<p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Proposed {proposed.length === 1 ? "fix" : "fixes"}</p>
+																				<Button size="xs" variant="secondary" disabled={applicable.length === 0} onClick={() => handleApplyEntries(applicable)}>
+																					Apply all
+																				</Button>
+																			</div>
+																		)}
+																		{turnFixes.map((entry) => (entry.status === "applied" ? <AppliedFix key={entry.id} entry={entry} /> : <ProposedFix key={entry.id} entry={entry} problems={validateFix(entry.fix)} onApply={(target) => handleApplyEntries([target])} />))}
+																	</div>
+																)}
+																{isLatestAnswer && skipped > 0 && (
+																	<MessageFooter>
+																		{skipped} proposed {skipped === 1 ? "fix" : "fixes"} couldn't be read and were dropped.
+																	</MessageFooter>
+																)}
+																{turn.truncated && <MessageFooter>This answer hit the length limit and was cut short.</MessageFooter>}
+															</MessageContent>
+														</Message>
+													</MessageScrollerItem>
+												);
+											})}
+
+											{streaming && (
+												<MessageScrollerItem messageId="pending-answer">
+													<Message align="start">
+														<MessageContent>
+															<Bubble variant="ghost">
+																<BubbleContent>
+																	{liveText ? (
+																		<Markdown streaming>{liveText}</Markdown>
+																	) : (
+																		<span className="flex items-center gap-2 text-muted-foreground">
+																			<Loader2 className="size-3.5 animate-spin" />
+																			Thinking…
+																		</span>
+																	)}
+																</BubbleContent>
+															</Bubble>
+														</MessageContent>
+													</Message>
+												</MessageScrollerItem>
+											)}
+
+											{error && (
+												<MessageScrollerItem messageId="error">
+													<Message align="start">
+														<MessageContent>
+															<Bubble variant="destructive">
+																<BubbleContent>{error}</BubbleContent>
+															</Bubble>
+														</MessageContent>
+													</Message>
+												</MessageScrollerItem>
+											)}
+										</MessageScrollerContent>
+									</MessageScrollerViewport>
+									<MessageScrollerButton />
+								</MessageScroller>
+							)}
 						</div>
 
-						<AdvisorSidebar entries={appliedEdits} findings={findings} onSelectNode={onSelectNode} onReference={referenceFromSidebar} />
+						<form
+							className="shrink-0 border-t border-border px-4 py-3 sm:px-6"
+							onSubmit={(event) => {
+								event.preventDefault();
+								void send(input, undefined, references);
+							}}
+						>
+							<div className="relative mx-auto w-full max-w-3xl">
+								{mention && mentionMatches.length > 0 && (
+									<div className="absolute inset-x-0 bottom-full mb-2 overflow-hidden rounded-lg border border-border bg-popover shadow-md">
+										<p className="px-2.5 pt-2 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">Reference a finding</p>
+										<ul role="listbox" aria-label="Findings" className="max-h-64 overflow-y-auto">
+											{mentionMatches.map((finding, index) => {
+												const meta = SEVERITY_META[finding.severity];
+												const Icon = meta.icon;
+												return (
+													<li key={findingKey(finding)}>
+														<button type="button" role="option" aria-selected={index === mentionIndex} onMouseDown={(event) => event.preventDefault()} onMouseEnter={() => setMentionIndex(index)} onClick={() => chooseMention(finding)} className={cn("flex w-full items-start gap-2 px-2.5 py-1.5 text-start transition-colors", index === mentionIndex ? "bg-muted" : "hover:bg-muted/60")}>
+															<Icon className={cn("mt-0.5 size-3.5 shrink-0", meta.className)} />
+															<span className="min-w-0 flex-1">
+																<FindingMessage finding={finding} className="line-clamp-2 text-sm text-foreground" />
+																<span className="block text-xs text-muted-foreground">
+																	{finding.nodeIds.length} {finding.nodeIds.length === 1 ? "node" : "nodes"}
+																</span>
+															</span>
+														</button>
+													</li>
+												);
+											})}
+										</ul>
+									</div>
+								)}
+
+								<div className="rounded-xl border border-border bg-card p-2 transition-[border-color,box-shadow] focus-within:border-ring/60 focus-within:ring-2 focus-within:ring-ring/15">
+									{references.length > 0 && (
+										<div className="mb-1.5 flex flex-wrap gap-1.5 px-1">
+											{references.map((finding) => (
+												<ReferenceChip key={findingKey(finding)} finding={finding} onRemove={() => removeReference(finding)} />
+											))}
+										</div>
+									)}
+									<div className="flex items-end gap-2">
+										<Textarea
+											ref={composerRef}
+											autoFocus
+											rows={1}
+											value={input}
+											disabled={!signedIn}
+											placeholder={signedIn ? "Ask about your token structure…" : "Create an account to ask the advisor…"}
+											onChange={(event) => {
+												setInput(event.target.value);
+												syncMention();
+											}}
+											onClick={syncMention}
+											onBlur={() => setMention(null)}
+											onKeyDown={(event) => {
+												if (event.nativeEvent.isComposing) return;
+												if (mention && mentionMatches.length > 0) {
+													if (event.key === "ArrowDown") {
+														event.preventDefault();
+														setMentionIndex((index) => (index + 1) % mentionMatches.length);
+														return;
+													}
+													if (event.key === "ArrowUp") {
+														event.preventDefault();
+														setMentionIndex((index) => (index - 1 + mentionMatches.length) % mentionMatches.length);
+														return;
+													}
+													if (event.key === "Enter" || event.key === "Tab") {
+														event.preventDefault();
+														chooseMention(mentionMatches[mentionIndex]);
+														return;
+													}
+												}
+												if (event.key === "Enter" && !event.shiftKey) {
+													event.preventDefault();
+													void send(input, undefined, references);
+												}
+											}}
+											className="max-h-32 min-h-9 flex-1 resize-none border-0 bg-transparent px-1.5 py-1.5 text-sm shadow-none focus-visible:ring-0"
+										/>
+										{streaming ? (
+											<Button type="button" size="default" variant="outline" onClick={handleStop} className="gap-1.5">
+												<Square className="size-3" />
+												Stop
+											</Button>
+										) : (
+											<Button type="submit" size="icon" disabled={!signedIn || !input.trim()} aria-label="Send question">
+												<ArrowUp />
+											</Button>
+										)}
+									</div>
+								</div>
+								{signedIn ? (
+									<p className="mt-1.5 px-1 text-xs text-muted-foreground">Enter to send · Shift+Enter for a new line · @ to reference a finding</p>
+								) : (
+									<div className="mt-1.5 flex items-center justify-between gap-3 px-1">
+										<p className="text-xs text-muted-foreground">Create an account to use the advisor.</p>
+										<Button type="button" size="xs" variant="secondary" onClick={onSignIn}>
+											Create an account
+										</Button>
+									</div>
+								)}
+							</div>
+						</form>
 					</div>
-				</MessageScrollerProvider>
-			</DialogContent>
-		</Dialog>
+
+					<AdvisorSidebar entries={appliedEdits} findings={findings} onSelectNode={onSelectNode} onReference={referenceFromSidebar} />
+				</div>
+			</MessageScrollerProvider>
+		</div>
 	);
 };

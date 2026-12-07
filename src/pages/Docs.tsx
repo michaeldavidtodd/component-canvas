@@ -25,7 +25,7 @@ const SECTIONS: { id: string; label: string }[] = [
 	{ id: 'themes', label: 'Color themes' },
 	{ id: 'palettes', label: 'Palettes' },
 	{ id: 'import', label: 'Importing CSS tokens' },
-	{ id: 'advisor', label: 'Review & the advisor' },
+	{ id: 'advisor', label: 'System health & the advisor' },
 	{ id: 'sharing', label: 'Sharing & version history' },
 	{ id: 'shortcuts', label: 'Keyboard shortcuts' },
 	{ id: 'account', label: 'Your account' },
@@ -164,9 +164,9 @@ export default function Docs() {
 						<p className="lp-docs-p">
 							The free-form editor. Place nodes, connect them, and see the whole system at once. The canvas shows every color theme together: each variant role carries one swatch per theme, and each semantic token lists what its alias resolves to in each. Use layout settings to control how node maps are organized. <code>Optimize layout</code> re-arranges the whole map into a tidy hierarchy and can be applied automatically as the map grows -or- at as you go with a shortcut key.
 						</p>
-						<h3 className="lp-docs-h3">Structured Map</h3>
+						<h3 className="lp-docs-h3">Grid View</h3>
 						<p className="lp-docs-p">
-							A table-like grid where <strong>columns are hierarchy levels</strong>: main component →{' '} variant, or <code>brand</code> → <code>primary</code> → <code>foreground</code>. Each row is one chain, from the root down to its end node. The header toggles filter which node types are visible. Drag the divider between column headers to resize a column (double-click the divider to reset it), and drag the grip at the end of a chip to re-order rows within its sibling group, or focus the handle and use the arrow keys. Because one chip has room for one swatch, the <strong>theme filter</strong> in the header limits the map to one theme's swatches, so their color relationships stay easy to see. The filter changes the color theme used within the map, not the app's own interface.
+							A table-like grid where <strong>columns are hierarchy levels</strong>: main component →{' '} variant, or <code>brand</code> → <code>primary</code> → <code>foreground</code>. Each row is one chain, from the root down to its end node. The header toggles filter which node types are visible. Drag the divider between column headers to resize a column (double-click the divider to reset it), and drag the grip at the end of a chip to re-order rows within its sibling group, or focus the handle and use the arrow keys. Because one chip has room for one swatch, the <strong>theme filter</strong> in the header limits the grid to one theme's swatches, so their color relationships stay easy to see. The filter changes the color theme used within the grid, not the app's own interface.
 						</p>
 						<h3 className="lp-docs-h3">Palettes</h3>
 						<p className="lp-docs-p">
@@ -205,7 +205,7 @@ export default function Docs() {
 						</p>
 						<h3 className="lp-docs-h3">Validation</h3>
 						<p className="lp-docs-p">
-							Saved values are checked against their format, and a warning icon marks one that isn't valid. The built-in review also nudges a role that points straight at a literal toward the alias that should own it; see <Ref id="advisor">Review &amp; the advisor</Ref> below.
+							Saved values are checked against their format, and a warning icon marks one that isn't valid. System health also nudges a role that points straight at a literal toward the alias that should own it; see <Ref id="advisor">System health &amp; the advisor</Ref> below.
 						</p>
 					</Section>
 
@@ -214,7 +214,7 @@ export default function Docs() {
 							Color is planned <strong>per theme</strong>. Light and dark are built in with additional custom themes coming later. A theme without its own literal follows the default theme; a variant's roles are grouped by theme, and a theme keeps following the default theme's token until it sets its own.
 						</p>
 						<p className="lp-docs-p">
-							The canvas draws every theme at once; the Structured Map shows one at a time with its theme filter. A theme value that dangles, or sits on a branch segment instead of an end node, is flagged; see <Ref id="advisor">Review &amp; the advisor</Ref> below.
+							The canvas draws every theme at once; the Grid View shows one at a time with its theme filter. A theme value that dangles, or sits on a branch segment instead of an end node, is flagged; see <Ref id="advisor">System health &amp; the advisor</Ref> below.
 						</p>
 						<p className="lp-docs-p">
 							These are themes of your <em>project</em>. The theme of the <em>app's own interface</em> (light, dark, or system) is separate and lives in Settings → Color theme.
@@ -226,7 +226,7 @@ export default function Docs() {
 							A palette is a grid: one <strong>hue</strong> per row, one <strong>shade</strong> per column, one color <strong>token</strong> per cell. Every new project carries Tailwind's default palette (26 hues × 11 shades, <code>50</code>–<code>950</code>) beside the sample structure.
 						</p>
 						<ul className="lp-docs-list">
-							<li><strong>Add hue</strong> and <strong>Add shade</strong> extend the grid.</li> <li>Remove a hue, a shade, or the whole palette in one step.</li> <li>Select a swatch to edit its value with the same color fields every token uses: the same validation and review apply unchanged.</li>
+							<li><strong>Add hue</strong> and <strong>Add shade</strong> extend the grid.</li> <li>Remove a hue, a shade, or the whole palette in one step.</li> <li>Select a swatch to edit its value with the same color fields every token uses: the same validation and system health apply unchanged.</li>
 						</ul>
 						<p className="lp-docs-p">
 							Because tokens map their aliases to literals, editing a palette swatch moves every role that points at the alias: a rebrand of <code>indigo</code> is one edit.
@@ -239,8 +239,8 @@ export default function Docs() {
 						</p>
 					</Section>
 
-					<Section id="advisor" title="Review & the advisor">
-						<h3 className="lp-docs-h3">The built-in review</h3>
+					<Section id="advisor" title="System health & the advisor">
+						<h3 className="lp-docs-h3">System health</h3>
 						<p className="lp-docs-p">
 							Component Canvas checks the plan as you build: saved values invalid for their format, roles bound straight to a literal instead of an alias, and theme values that dangle or sit on a branch segment are all called out, so structural problems surface while they are still cheap.
 						</p>

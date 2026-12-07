@@ -6,8 +6,8 @@ export type SettingsSection = "shortcuts" | "layout" | "auto-save" | "tutorial" 
 /**
  * The dialog's sections, in nav order.
  *
- * One list serves both surfaces: the dialog's own nav, and the dock's Settings
- * menu, whose rows deep link into the section they name.
+ * One list serves the dialog's nav; the dock's Settings row opens the dialog
+ * itself rather than mirroring this list a second time.
  */
 export const SETTINGS_SECTIONS: { id: SettingsSection; label: string; description: string; icon: typeof Keyboard }[] = [
 	{ id: "shortcuts", label: "Keyboard shortcuts", description: "Every chord the canvas listens for.", icon: Keyboard },

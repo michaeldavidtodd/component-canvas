@@ -53,9 +53,9 @@ interface WorkspaceHeaderProps {
 }
 
 /**
- * The single header shared by the canvas, the Structured Map, and version
+ * The single header shared by the canvas, the Grid View, and version
  * preview. It carries the view title plus the editing controls, only adds the
- * type filters in the map view where they apply, and swaps to the preview
+ * type filters in the grid view where they apply, and swaps to the preview
  * actions while a saved version is being previewed. Staying mounted in every
  * mode keeps its height stable, so the floating aside never shifts position.
  */
@@ -104,7 +104,7 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 		setRenaming(false);
 	};
 
-	// The theme filter only re-colors what the map shows. With no color-bearing
+	// The theme filter only re-colors what the grid shows. With no color-bearing
 	// node in the document the filter would change nothing, so it stays out.
 	const hasColors = useMemo(
 		() =>
@@ -256,7 +256,7 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 							</Button>
 						);
 					})}
-					{/* The canvas draws every theme at once, so only the map needs a
+					{/* The canvas draws every theme at once, so only the grid needs a
 					    theme filter: a chip has room for one swatch. */}
 					{colorThemes.length > 1 && hasColors && (
 						<div className="ml-auto flex items-center gap-1.5">
@@ -282,7 +282,7 @@ export const WorkspaceHeader = ({ viewMode, nodes, visibleTypes, onToggleType, i
 									</button>
 								</PopoverTrigger>
 								<PopoverContent side="top" align="end" className="w-64 p-3 text-xs">
-									The map shows one theme at a time so its color relationships stay easy to see. This filter does not change the app's UI theme.
+									The grid shows one theme at a time so its color relationships stay easy to see. This filter does not change the app's UI theme.
 								</PopoverContent>
 							</Popover>
 						</div>

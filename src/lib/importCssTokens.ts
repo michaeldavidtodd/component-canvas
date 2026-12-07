@@ -216,7 +216,7 @@ export const buildCssImport = ({ source, tokens, nodes, edges }: CssImportOption
 	};
 
 	// One literal node per declaration that holds a value. Its label names the theme
-	// when its variable has a value per theme, so the map stays readable.
+	// when its variable has a value per theme, so the grid stays readable.
 	const literalNodeFor = (value: ValueSource): Node<ComponentNodeData> =>
 		nodeFor(`literal:${getVariableIdentityKey(source, value.variable)}:${value.themeId}`, () => {
 			const perTheme = (slotsByName.get(value.variable)?.length ?? 1) > 1;

@@ -36,7 +36,7 @@ import { DEFAULT_TOKEN_KIND, getDefaultTokenFormat, getTokenFormatOptions, getTo
 
 interface PropertiesPanelProps {
 	selectedNode: Node<ComponentNodeData> | null;
-	/** The grid occurrence that was clicked, when the selection came from the map. */
+	/** The grid occurrence that was clicked, when the selection came from the grid. */
 	selectedOccurrenceId?: string;
 	nodes: Node<ComponentNodeData>[];
 	edges: Edge[];
@@ -101,7 +101,7 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 	// type of its own still counts as a color.
 	const tokenResolvedType = useMemo(() => (selectedNode && selectedNode.data.componentType === "token" ? resolveTokenColor(selectedNode.id, nodeLookup)?.tokenType : undefined), [selectedNode, nodeLookup]);
 
-	// The Structured Map is needed to order the picker and to choose which parent
+	// The Grid View is needed to order the picker and to choose which parent
 	// to show when the picker is closed. Compute it when either is needed.
 	const layout = useMemo(() => {
 		if (draft) return null;
@@ -109,7 +109,7 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 		return buildTokenLayout(nodes, edges, visibleTypes);
 	}, [draft, parentOpen, currentParents.length, nodes, edges, visibleTypes]);
 
-	// Visual order of the Structured Map, used to break ties between items that
+	// Visual order of the Grid View, used to break ties between items that
 	// share the same breadcrumb prefix.
 	const gridOrder = useMemo(() => {
 		if (!layout) return new Map<string, number>();
@@ -123,8 +123,8 @@ export const PropertiesPanel = ({ selectedNode, selectedOccurrenceId, nodes, edg
 
 	// When several parents are assigned, prefer the direct parent of the grid
 	// occurrence that was clicked. That is the parent the chip is actually
-	// displayed under in the Structured Map. Fall back to row proximity when the
-	// selection didn't come from the map or the occurrence is no longer visible.
+	// displayed under in the Grid View. Fall back to row proximity when the
+	// selection didn't come from the grid or the occurrence is no longer visible.
 	const displayParent = useMemo(() => {
 		if (!selectedNode || currentParents.length <= 1) return currentParents[0] ?? null;
 		if (draft || !layout) return currentParents[0] ?? null;

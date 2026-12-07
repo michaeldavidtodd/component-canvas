@@ -16,6 +16,8 @@ interface OnboardingFlowProps {
   onSkip: () => void;
   /** Closed with Esc or the close button: show it again next visit. */
   onDismiss: () => void;
+  /** Reports whether the current step needs the dock's menu panel open, so the host can stage it for the spotlight. */
+  onMenuOpenRequest?: (open: boolean) => void;
 }
 
 const PANEL_WIDTH = 380;
@@ -111,7 +113,7 @@ const Scrim = ({ box, viewport }: { box: Box | null; viewport: Size }) => {
 const Ring = ({ rect }: { rect: Rect }) => (
   <div
     aria-hidden="true"
-    className="pointer-events-none fixed z-40 rounded-lg border border-ring/70"
+    className="pointer-events-none fixed z-40 rounded-2xl border border-ring/70"
     style={{ top: rect.top - 4, left: rect.left - 4, width: rect.width + 8, height: rect.height + 8 }}
   />
 );
@@ -243,7 +245,7 @@ export const OnboardingPanel = ({ step, index, total, style, className, ref, onN
   );
 };
 
-export const OnboardingFlow = ({ isAnonymous, isMobile, onComplete, onSkip, onDismiss }: OnboardingFlowProps) => {
+export const OnboardingFlow = ({ isAnonymous, isMobile, onComplete, onSkip, onDismiss, onMenuOpenRequest }: OnboardingFlowProps) => {
   const steps = useMemo(() => buildOnboardingSteps({ isAnonymous, isMobile }), [isAnonymous, isMobile]);
   const [index, setIndex] = useState(0);
   const stepIndex = Math.min(index, steps.length - 1);
@@ -271,8 +273,11 @@ export const OnboardingFlow = ({ isAnonymous, isMobile, onComplete, onSkip, onDi
 
   const panelWidth = viewport ? Math.min(PANEL_WIDTH, viewport.width - VIEWPORT_MARGIN * 2) : PANEL_WIDTH;
   const position = useMemo(
-    () => (panelSize && viewport ? placePanel(box?.hole ?? null, { ...panelSize, width: panelWidth }, viewport) : null),
-    [box, panelSize, panelWidth, viewport],
+    () =>
+      panelSize && viewport
+        ? placePanel(box?.hole ?? null, { ...panelSize, width: panelWidth }, viewport, step.panelSide, box?.ring ?? undefined)
+        : null,
+    [box, panelSize, panelWidth, viewport, step.panelSide],
   );
   const isPositioned = position !== null;
 
@@ -317,6 +322,15 @@ export const OnboardingFlow = ({ isAnonymous, isMobile, onComplete, onSkip, onDi
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [goNext, goPrevious, onDismiss]);
+
+  // A step can point at a row inside the dock's menu panel, which stays shut
+  // until a pointer opens it: report the step's need up so the host can open the
+  // panel for the spotlight, and let the request go when the tour is gone.
+  useEffect(() => {
+    onMenuOpenRequest?.(step.openMenu === true);
+  }, [step, onMenuOpenRequest]);
+
+  useEffect(() => () => onMenuOpenRequest?.(false), [onMenuOpenRequest]);
 
   if (!viewport) return null;
 

@@ -23,6 +23,6 @@ export const buildShortcutCatalog = (): ShortcutEntry[] => {
 		{ keys: ["⇧", cmd, "R"], action: `Redo (⇧${cmd}Z also works)` },
 		{ keys: historyChordKeys(), action: "Version history" },
 		{ keys: [cmd, "\\"], action: "Hide / show the UI" },
-		{ keys: [cmd, "K"], action: "Design-system advisor" },
+		{ keys: [cmd, "K"], action: "Open the menu", description: "Search every view, the project, and the app" },
 	];
 };

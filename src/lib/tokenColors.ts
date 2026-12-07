@@ -74,7 +74,7 @@ export const resolveTokenSwatch = (tokenId: string, nodeLookup: NodeLookupLike, 
  * Resolve a swatch color for every token node.
  *
  * Literal color tokens use their own value; semantic tokens follow the literal
- * their theme maps them to, which lets the map show the color an alias stands
+ * their theme maps them to, which lets the grid show the color an alias stands
  * for in the theme being previewed.
  */
 export const buildTokenSwatchMap = (nodes: Node<ComponentNodeData>[], themeId: string = DEFAULT_COLOR_THEME_ID): Map<string, string> => {

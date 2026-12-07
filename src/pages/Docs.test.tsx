@@ -40,14 +40,14 @@ describe("Docs", () => {
 			"Color themes",
 			"Palettes",
 			"Importing CSS tokens",
-			"Review &amp; the advisor",
+			"System health &amp; the advisor",
 			"Sharing &amp; version history",
 			"Keyboard shortcuts",
 			"Your account",
 		].forEach((title) => expect(html).toContain(title));
 
 		// Mechanisms the guide explains, in the guide's own words.
-		["Structured Map", "theme filter", "semantic", "one undoable step", "read-only share link"].forEach(
+		["Grid View", "theme filter", "semantic", "one undoable step", "read-only share link"].forEach(
 			(term) => expect(html).toContain(term),
 		);
 	});
@@ -70,7 +70,7 @@ describe("Docs", () => {
 
 		// Table-only description, not present in the section index.
 		expect(html).toContain("Scale the canvas to fit all nodes");
-		expect(html).toContain("Design-system advisor");
+		                expect(html).toContain("Search every view, the project, and the app");
 		expect(html).toContain("<kbd");
 	});
 

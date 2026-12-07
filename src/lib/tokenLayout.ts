@@ -7,7 +7,7 @@ import { getAncestorChain, type TitleLayer } from "@/lib/nodeHierarchy";
 import { isSemanticToken } from "@/lib/tokenValues";
 
 /**
- * Geometry for the Structured Map. The layout module owns these values so the
+ * Geometry for the Grid View. The layout module owns these values so the
  * computed positions and the rendered grid can't drift apart.
  */
 export const TOKEN_ROW_HEIGHT = 48;
@@ -211,7 +211,7 @@ const orthogonalPath = (startX: number, startY: number, endX: number, endY: numb
 };
 
 /**
- * Build the Structured Map.
+ * Build the Grid View.
  *
  * Each visible root starts a block. The block's rows are its leaves, so a
  * main component → five variants chain occupies two columns and five rows, and

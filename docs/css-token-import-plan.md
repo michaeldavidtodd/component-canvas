@@ -122,7 +122,7 @@ This plan covers parsing CSS custom properties, normalizing them into the app's 
 **Acceptance**
 
 - An alias token can be parented to another alias token.
-- The Structured Map renders the chain.
+- The Grid View renders the chain.
 - Existing rules still prevent cycles and multiple parents.
 
 ### 5. Add a group node type for import/theme grouping

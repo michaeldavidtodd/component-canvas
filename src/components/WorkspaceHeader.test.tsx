@@ -67,7 +67,7 @@ describe("WorkspaceHeader theme filter", () => {
 		expect(html).not.toContain("Theme filter");
 	});
 
-	it("offers the theme filter in the Structured Map", () => {
+	it("offers the theme filter in the Grid View", () => {
 		const html = render({ viewMode: "tokens", nodes: [colorToken] });
 
 		expect(html).toContain("Theme filter");
@@ -113,7 +113,7 @@ describe("WorkspaceHeader palette toggle", () => {
 });
 
 describe("WorkspaceHeader type counts", () => {
-	it("leaves palette nodes out of the map's type filters", () => {
+	it("leaves palette nodes out of the grid's type filters", () => {
 		const html = render({ nodes: [paletteNode, swatchNode, plainNode], viewMode: "tokens" });
 
 		expect(html).toContain("1 Design token");

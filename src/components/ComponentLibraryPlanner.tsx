@@ -11,7 +11,6 @@ import { PaletteView } from "./PaletteView";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 import { CssImportDialog } from "./CssImportDialog";
 import { SettingsDialog } from "./SettingsDialog";
-import type { SettingsSection } from "@/lib/settingsSections";
 
 import { PropertiesPanel } from "./PropertiesPanel";
 import { TokenHealth } from "./TokenHealth";
@@ -120,7 +119,7 @@ const AutoLayoutHandler = ({ autoSmartLayout, onLayout, skipNextRef }: { autoSma
 			const currentNodes = reactFlowInstance.getNodes();
 			const currentCount = currentNodes.length;
 
-			// A node added from the Structured Map may have been placed below the
+			// A node added from the Grid View may have been placed below the
 			// tree on purpose. Skip the next auto-layout so that choice sticks.
 			if (skipNextRef?.current) {
 				skipNextRef.current = false;
@@ -291,7 +290,7 @@ export const ComponentLibraryPlanner = ({
 	);
 	const [selectedNode, setSelectedNode] = useState<Node<ComponentNodeData> | null>(null);
 	// The specific grid occurrence that was clicked. A node can appear in several
-	// places in the Structured Map, so this disambiguates which parent to show.
+	// places in the Grid View, so this disambiguates which parent to show.
 	const [selectedOccurrenceId, setSelectedOccurrenceId] = useState<string | null>(null);
 	// A node being configured in the properties panel before it's added to the
 	// project. It isn't in `nodes` yet, so the panel edits this copy.
@@ -301,12 +300,6 @@ export const ComponentLibraryPlanner = ({
 	// The draft awaiting a canvas placement decision. Saving opens the dialog.
 	const [pendingPlacement, setPendingPlacement] = useState<DraftNode | null>(null);
 	const [showVersionHistory, setShowVersionHistory] = useState(false);
-	// The token health review takes over the aside the same way version history
-	// does, so the two panels never compete for the same column.
-	const [showTokenHealth, setShowTokenHealth] = useState(false);
-	// The advisor opens as a command bar over the canvas rather than in the aside,
-	// so it can sit alongside whichever panel is open.
-	const [showAiReview, setShowAiReview] = useState(false);
 	// The version currently being previewed in the canvas while the history
 	// list stays open in the aside.
 	const [previewVersion, setPreviewVersion] = useState<ProjectVersion | null>(null);
@@ -316,10 +309,6 @@ export const ComponentLibraryPlanner = ({
 	const [showProjectBrowser, setShowProjectBrowser] = useState(false);
 	const [showCssImport, setShowCssImport] = useState(false);
 	const [showSettings, setShowSettings] = useState(false);
-	// Which settings section the dialog opens on. The dock's Settings menu deep
-	// links here; it resets to undefined so reopening lands on the dialog's own
-	// default rather than the last section this session asked for.
-	const [settingsSection, setSettingsSection] = useState<SettingsSection | undefined>(undefined);
 	const [isProjectInitialized, setIsProjectInitialized] = useState(false);
 	// A new file is seeded with the plan in the optimizer's order but without the
 	// cards' real sizes. The canvas arranges it once React Flow has measured them,
@@ -331,20 +320,23 @@ export const ComponentLibraryPlanner = ({
 	const [loadedProjectId, setLoadedProjectId] = useState<string | null>(null);
 	const [autoSmartLayout, setAutoSmartLayout] = useState(false);
 	const [showOnboarding, setShowOnboarding] = useState(false);
+	// Whether the tour's current step wants the dock's menu panel open, so the
+	// spotlight can point at a row inside it.
+	const [onboardingMenuOpen, setOnboardingMenuOpen] = useState(false);
 	// Mirrors the Controls lock button so canvas handlers can be disabled while locked.
 	const [isCanvasLocked, setIsCanvasLocked] = useState(false);
 	// Hides the properties panel, floating UI, and dock so the canvas can be
 	// viewed unobstructed. Cmd+\ toggles it back.
 	const [isUIHidden, setIsUIHidden] = useState(false);
-	// The canvas is the free-form editor; the Structured Map is a table-like read
+	// The canvas is the free-form editor; the Grid View is a table-like read
 	// of the same nodes and edges.
 	const [viewMode, setViewMode] = useState<ViewMode>("canvas");
 	// Color themes are a view preference. The plan stores a value per theme, and this
-	// decides which one the canvas and the Structured Map resolve colors in.
+	// decides which one the canvas and the Grid View resolve colors in.
 	const [colorThemeId, setColorThemeId] = useState(DEFAULT_COLOR_THEME_ID);
 	const colorThemes = useMemo(() => listColorThemes((nodes as Node<ComponentNodeData>[]).map((node) => node.data)), [nodes]);
 	// A palette is hundreds of swatches, so the canvas leaves it out unless asked.
-	// The palette view reads the whole document; the Structured Map keeps palette
+	// The palette view reads the whole document; the Grid View keeps palette
 	// nodes for color resolution but does not lay them out.
 	const [showPaletteNodes, setShowPaletteNodes] = useState(false);
 	const paletteNodeIds = useMemo(() => new Set((nodes as Node<ComponentNodeData>[]).filter((node) => isPaletteNode(node.data)).map((node) => node.id)), [nodes]);
@@ -353,8 +345,8 @@ export const ComponentLibraryPlanner = ({
 	const canvasDocument = useMemo(() => (showPaletteNodes ? { nodes: nodes as Node<ComponentNodeData>[], edges } : hidePaletteNodes(nodes as Node<ComponentNodeData>[], edges)), [nodes, edges, showPaletteNodes]);
 	const canvasNodes = canvasDocument.nodes;
 	const canvasEdges = canvasDocument.edges;
-	// Which node types are shown in the Structured Map. Kept here so the filter
-	// survives switching between the canvas and the map.
+	// Which node types are shown in the Grid View. Kept here so the filter
+	// survives switching between the canvas and the grid.
 	const [visibleTypes, setVisibleTypes] = useState<Set<ComponentType>>(() => new Set(COMPONENT_TYPES.map((meta) => meta.type)));
 	// Tracks an in-progress canvas connection so ineligible targets can explain
 	// themselves while the user drags.
@@ -378,19 +370,21 @@ export const ComponentLibraryPlanner = ({
 		enabled: !isSharedView && !isMobile && !isCanvasLocked,
 	});
 
-	// Deterministic token checks. They only run while the review panel is open, so
-	// the document isn't re-audited on every drag or edit while the panel is shut.
-	// The advisor reads the same findings, so it counts as open here too.
+	// Deterministic token checks. They only run while a view reads them — System health
+	// shows them, and the advisor cites them — so the document isn't re-audited on
+	// every drag or edit while neither is on screen.
+	const isReviewView = viewMode === "review";
+	const isAdvisorView = viewMode === "advisor";
 	const tokenFindings = useMemo(
-		() => (showTokenHealth || showAiReview ? auditTokenMap(nodes as Node<ComponentNodeData>[], edges) : []),
-		[showTokenHealth, showAiReview, nodes, edges],
+		() => (isReviewView || isAdvisorView ? auditTokenMap(nodes as Node<ComponentNodeData>[], edges) : []),
+		[isReviewView, isAdvisorView, nodes, edges],
 	);
 
-	// The whitelisted projection the advisor reads. Built only while the bar is
+	// The whitelisted projection the advisor reads. Built only while its view is
 	// open, so the document isn't serialized on every canvas change.
 	const aiDocument = useMemo(
-		() => (showAiReview ? projectDocument(nodes as Node<ComponentNodeData>[], edges) : null),
-		[showAiReview, nodes, edges],
+		() => (isAdvisorView ? projectDocument(nodes as Node<ComponentNodeData>[], edges) : null),
+		[isAdvisorView, nodes, edges],
 	);
 
 	// The selection-sync effect below runs on node changes, not view changes, so
@@ -402,8 +396,8 @@ export const ComponentLibraryPlanner = ({
 	}, [viewMode]);
 
 	// The React Flow instance lives below the provider this component renders, so it
-	// is captured through `onInit` rather than `useReactFlow`. The token health
-	// review uses it to pan the canvas to a finding's node.
+	// is captured through `onInit` rather than `useReactFlow`. The system health
+	// view uses it to pan the canvas to a finding's node.
 	const reactFlowRef = useRef<ReactFlowInstance | null>(null);
 
 	// Tear down the CSS import worker when the planner unmounts so its thread
@@ -440,7 +434,7 @@ export const ComponentLibraryPlanner = ({
 			if (next?.selected) {
 				return next.data === current.data ? current : (next as Node<ComponentNodeData>);
 			}
-			// The Structured Map and the palette view track their selection separately
+			// The Grid View and the palette view track their selection separately
 			// from the node's `selected` flag, so editing a property there shouldn't
 			// clear the panel. Keep the live node as long as it still exists.
 			if (viewModeRef.current !== "canvas" && next) {
@@ -607,7 +601,7 @@ export const ComponentLibraryPlanner = ({
 		setSelectedOccurrenceId(node ? occurrenceId : null);
 	}, []);
 
-	// Point the canvas and the properties panel at a node the token health review
+	// Point the canvas and the properties panel at a node the system health view
 	// references. Selection follows the canvas convention: the target's `selected`
 	// flag is set and every other node's is cleared.
 	const handleSelectNodeId = useCallback((nodeId: string) => {
@@ -616,7 +610,7 @@ export const ComponentLibraryPlanner = ({
 		setNodes((current) => current.map((node) => (node.id === nodeId ? { ...node, selected: true } : node.selected ? { ...node, selected: false } : node)));
 		setSelectedNode(target as Node<ComponentNodeData>);
 		setSelectedOccurrenceId(null);
-		// The Structured Map scrolls to the row on its own; the canvas needs an
+		// The Grid View scrolls to the row on its own; the canvas needs an
 		// explicit pan so a finding never selects a node that's off-screen.
 		if (viewModeRef.current !== "canvas") return;
 		const instance = reactFlowRef.current;
@@ -629,7 +623,7 @@ export const ComponentLibraryPlanner = ({
 
 	const handleRevealComplete = useCallback(() => setRevealNodeId(null), []);
 
-	// Start a draft from the Structured Map's Add menu. The properties panel
+	// Start a draft from the Grid View's Add menu. The properties panel
 	// edits the draft; nothing is added to the project until it's saved.
 	const handleStartDraft = useCallback((type: ComponentType) => {
 		const node: Node<ComponentNodeData> = {
@@ -747,7 +741,7 @@ export const ComponentLibraryPlanner = ({
 			// user's choice. Skip it for this addition.
 			if (autoSmartLayout) skipNextAutoLayoutRef.current = true;
 
-			// Make sure the new node's type is visible in the map so the reveal can find it.
+			// Make sure the new node's type is visible in the grid so the reveal can find it.
 			setVisibleTypes((current) => {
 				if (current.has(node.data.componentType)) return current;
 				const next = new Set(current);
@@ -804,7 +798,7 @@ export const ComponentLibraryPlanner = ({
 	const addNode = useCallback(
 		(type: ComponentType, position?: { x: number; y: number }) => {
 			// Adding from the canvas abandons any in-progress draft and any pending
-			// reveal, since the node is placed directly rather than in the map.
+			// reveal, since the node is placed directly rather than in the grid.
 			setDraft(null);
 			setPendingPlacement(null);
 			setRevealNodeId(null);
@@ -922,7 +916,7 @@ export const ComponentLibraryPlanner = ({
 		[setEdges],
 	);
 
-	// Re-map one end of an existing connection. The token map only commits this on
+	// Re-map one end of an existing connection. The grid view only commits this on
 	// pointer release, so the affected chip relocates once the drag is finished.
 	const reconnectEdge = useCallback(
 		(edgeId: string, endpoint: "source" | "target", nodeId: string) => {
@@ -1187,16 +1181,11 @@ export const ComponentLibraryPlanner = ({
 		}
 		// Nothing to preview yet, so don't enter a state we can't represent.
 		if (versions.length === 0 && !versionsLoading) return;
-		// The aside shows one panel at a time, so entering history leaves the token
-		// review.
-		setShowTokenHealth(false);
 		// Entering history always previews the latest version, so the canvas is
 		// never left editable while the history panel is open.
 		setShowVersionHistory(true);
 		setPreviewVersion(versions[0] ?? null);
 	}, [showVersionHistory, versions, versionsLoading]);
-
-	const handleCloseTokenHealth = useCallback(() => setShowTokenHealth(false), []);
 
 	// Palettes are document data: starting one from Tailwind, or adding a row or
 	// column, creates the swatch tokens that the palette view and the properties
@@ -1369,18 +1358,6 @@ export const ComponentLibraryPlanner = ({
 			[nodes, edges, setNodes, setEdges, toast],
 		);
 
-		const handleToggleTokenHealth = useCallback(() => {
-		if (showTokenHealth) {
-			setShowTokenHealth(false);
-			return;
-		}
-		// The aside shows one panel at a time, so reviewing token health leaves the
-		// version history.
-		setShowVersionHistory(false);
-		setPreviewVersion(null);
-		setShowTokenHealth(true);
-	}, [showTokenHealth]);
-
 	// The history panel is only meaningful while a version is previewed, so
 	// selecting a version never clears the preview.
 	const handlePreviewVersion = useCallback((version: ProjectVersion | null) => {
@@ -1510,7 +1487,7 @@ export const ComponentLibraryPlanner = ({
 				<SkipLink targetId="main">Skip to canvas</SkipLink>
 				{!isSharedView && <ProjectBrowser open={showProjectBrowser} onOpenChange={setShowProjectBrowser} />}
 
-				{/* Global header shared by the canvas, the Structured Map, and version preview */}
+				{/* Global header shared by the canvas, the Grid View, and version preview */}
 				{!isUIHidden && (
 					<WorkspaceHeader
 						viewMode={viewMode}
@@ -1556,8 +1533,6 @@ export const ComponentLibraryPlanner = ({
 									onDeleteVersion={handleDeleteVersion}
 									onClose={handleCloseVersionHistory}
 								/>
-							) : showTokenHealth ? (
-								<TokenHealth findings={tokenFindings} onSelectNode={handleSelectNodeId} onApplyFix={handleApplyFix} onClose={handleCloseTokenHealth} />
 							) : (
 								<PropertiesPanel
 									selectedNode={selectedNode}
@@ -1634,8 +1609,9 @@ export const ComponentLibraryPlanner = ({
 							)
 						) : (
 							<>
-								{/* Below 768px editing stays desktop-only; say so rather than leaving the canvas inert. */}
-								{isMobile && !isSharedView && (
+								{/* Below 768px editing stays desktop-only; say so rather than leaving the canvas inert.
+								    System health and the advisor are read-only surfaces, so the note is not theirs. */}
+								{isMobile && !isSharedView && viewMode !== "review" && viewMode !== "advisor" && (
 									<div className="pointer-events-none absolute bottom-24 left-1/2 z-10 -translate-x-1/2">
 										<p className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background/90 px-3 py-1 text-xs text-muted-foreground shadow-xs backdrop-blur">
 											<Laptop className="size-3.5" aria-hidden="true" />
@@ -1698,7 +1674,7 @@ export const ComponentLibraryPlanner = ({
 									</ColorThemesContext.Provider>
 								) : viewMode === "tokens" ? (
 									<GridView nodes={nodes as Node<ComponentNodeData>[]} edges={edges} selectedNodeId={selectedNode?.id ?? null} onNodeSelect={handleNodeSelect} onSwitchToCanvas={() => setViewMode("canvas")} isLocked={isCanvasLocked || isMobile} onUndo={undo} onRedo={redo} onReorder={reorderNode} onDeleteEdge={deleteEdge} onReconnectEdge={reconnectEdge} onAddChild={handleStartChildDraft} visibleTypes={visibleTypes} revealNodeId={revealNodeId ?? undefined} onRevealComplete={handleRevealComplete} colorThemeId={colorThemeId} />
-								) : (
+								) : viewMode === "palettes" ? (
 									<PaletteView
 										nodes={nodes as Node<ComponentNodeData>[]}
 										edges={edges}
@@ -1712,12 +1688,25 @@ export const ComponentLibraryPlanner = ({
 										onDeletePalette={handleDeletePalette}
 										readOnly={isSharedView || isCanvasLocked || isMobile}
 									/>
+								) : viewMode === "review" ? (
+									<TokenHealth findings={tokenFindings} onSelectNode={handleSelectNodeId} onApplyFix={handleApplyFix} />
+								) : (
+									<AiReviewChat
+										document={aiDocument}
+										findings={tokenFindings}
+										validateFix={handleValidateFix}
+										onApplyFixes={handleApplyAiFixes}
+										onSelectNode={handleSelectNodeId}
+										signedIn={!!user && !isAnonymous}
+										onSignIn={() => navigate("/auth")}
+									/>
 								)}
 
-								{/* Primary navigation: the dock's menu holds the views, review, and settings; its bar holds the editing tools. */}
+								{/* Primary navigation: the dock's menu holds the views, system health, and settings; its bar holds the editing tools. */}
 								{!isSharedView && !isUIHidden && (
 									<NodeDock
 										isMobile={isMobile}
+										onboardingMenuOpen={onboardingMenuOpen}
 										onAddNode={addNode}
 										onStartDraft={handleStartDraft}
 										onImportCss={() => setShowCssImport(true)}
@@ -1729,26 +1718,17 @@ export const ComponentLibraryPlanner = ({
 										viewMode={viewMode}
 										onViewModeChange={setViewMode}
 										isLocked={isCanvasLocked}
-										onToggleLock={() => handleCanvasLockChange(!isCanvasLocked)}
-										showTokenHealth={showTokenHealth}
-										onToggleTokenHealth={handleToggleTokenHealth}
-										showAiReview={showAiReview}
-										onOpenAiReview={() => setShowAiReview(true)}
 										user={user}
 										isAnonymous={isAnonymous}
 										currentProject={currentProject}
 										onSave={handleManualSave}
-										onShowVersions={handleToggleVersionHistory}
 										onShowProjects={() => setShowProjectBrowser(true)}
 										autoSaveEnabled={autoSaveEnabled}
 										onToggleAutoSave={() => setAutoSaveEnabled(!autoSaveEnabled)}
 										onSignOut={handleSignOut}
 										onNavigateToAuth={() => navigate("/auth")}
 										onResetOnboarding={handleResetOnboarding}
-										onOpenSettings={(section) => {
-											setSettingsSection(section);
-											setShowSettings(true);
-										}}
+										onOpenSettings={() => setShowSettings(true)}
 										displayName={accountSettings.account?.name}
 									/>
 								)}
@@ -1792,13 +1772,7 @@ export const ComponentLibraryPlanner = ({
 
 			<SettingsDialog
 				open={showSettings}
-				onOpenChange={(open) => {
-					setShowSettings(open);
-					// Drop the deep link once the dialog closes, so the next open
-					// starts on the dialog's own default section.
-					if (!open) setSettingsSection(undefined);
-				}}
-				initialSection={settingsSection}
+				onOpenChange={setShowSettings}
 				autoSmartLayout={autoSmartLayout}
 				onToggleAutoSmartLayout={() => setAutoSmartLayout(!autoSmartLayout)}
 				paletteNodesVisible={showPaletteNodes}
@@ -1811,23 +1785,7 @@ export const ComponentLibraryPlanner = ({
 			                                account={accountSettings}
 			                        />
 
-			{/* Advisor command bar. Cmd+K opens it; the projection is only built while it is open,
-			    so it is null on the renders where the bar is closed. */}
-			{!isSharedView && (
-				<AiReviewChat
-					open={showAiReview}
-					onOpenChange={setShowAiReview}
-					document={aiDocument}
-					findings={tokenFindings}
-					validateFix={handleValidateFix}
-					onApplyFixes={handleApplyAiFixes}
-					onSelectNode={handleSelectNodeId}
-					signedIn={!!user && !isAnonymous}
-					onSignIn={() => navigate("/auth")}
-				/>
-			)}
-
-			{/* Canvas placement for a node created from the Structured Map */}
+			{/* Canvas placement for a node created from the Grid View */}
 			<Dialog
 				open={!!pendingPlacement}
 				onOpenChange={(open) => {
@@ -1907,6 +1865,7 @@ export const ComponentLibraryPlanner = ({
 					onComplete={handleOnboardingComplete}
 					onSkip={handleOnboardingSkip}
 					onDismiss={handleOnboardingDismiss}
+					onMenuOpenRequest={setOnboardingMenuOpen}
 				/>
 			)}
 		</ReactFlowProvider>

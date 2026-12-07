@@ -10,7 +10,7 @@ import { buildTokenParentMap, getTokenPath, listBranchTokenIds } from "@/lib/sem
  * Single source of truth for the color roles a variant fills with tokens.
  *
  * A role maps to a color token, never to a copied value, so the properties
- * panel, the canvas node, and the Structured Map all resolve the same token and
+ * panel, the canvas node, and the Grid View all resolve the same token and
  * read the same role labels from here.
  */
 export interface VariantColorRoleOption {

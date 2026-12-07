@@ -83,7 +83,7 @@ export interface ComponentNodeData extends Record<string, unknown> {
 	   */
 	  parentId?: string | null;
 	  /**
-	   * Manual row order within the token map's sibling order. The user
+	   * Manual row order within the grid's sibling order. The user
 	   * re-orders rows; the canvas layout ignores it.
 	   */
 	  order?: number;

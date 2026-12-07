@@ -8,8 +8,8 @@ const noop = () => {};
 
 describe("TokenHealth", () => {
 	it("renders the healthy state when there are no findings", () => {
-		const html = renderToStaticMarkup(<TokenHealth findings={[]} onClose={noop} />);
-		expect(html).toContain("The review is clean");
+		const html = renderToStaticMarkup(<TokenHealth findings={[]} />);
+		expect(html).toContain("System health is clean");
 	});
 
 	it("groups findings by severity and counts them", () => {
@@ -19,7 +19,7 @@ describe("TokenHealth", () => {
 			{ check: "duplicate-value", severity: "info", message: "2 tokens share a value.", tokenNames: [], nodeIds: ["a", "b"] },
 		];
 
-		const html = renderToStaticMarkup(<TokenHealth findings={findings} onClose={noop} />);
+		const html = renderToStaticMarkup(<TokenHealth findings={findings} />);
 		expect(html).toContain("3 findings");
 		expect(html).toContain("Errors");
 		expect(html).toContain("Warnings");
@@ -30,7 +30,7 @@ describe("TokenHealth", () => {
 
 	it("uses the singular when a finding touches one node", () => {
 		const findings: AuditFinding[] = [{ check: "unused-token", severity: "warning", message: "Unused token.", tokenNames: [], nodeIds: ["solo"] }];
-		const html = renderToStaticMarkup(<TokenHealth findings={findings} onClose={noop} />);
+		const html = renderToStaticMarkup(<TokenHealth findings={findings} />);
 		expect(html).toContain("1 node");
 	});
 
@@ -46,7 +46,7 @@ describe("TokenHealth", () => {
 			},
 		];
 
-		const html = renderToStaticMarkup(<TokenHealth findings={findings} onApplyFix={noop} onClose={noop} />);
+		const html = renderToStaticMarkup(<TokenHealth findings={findings} onApplyFix={noop} />);
 		expect(html).toContain("Remove color.unused");
 	});
 
@@ -62,16 +62,16 @@ describe("TokenHealth", () => {
 			},
 		];
 
-		const html = renderToStaticMarkup(<TokenHealth findings={findings} onClose={noop} />);
+		const html = renderToStaticMarkup(<TokenHealth findings={findings} />);
 		expect(html).not.toContain("Remove color.unused");
 	});
 
 	it("announces the finding count as a status, so a changed set is not silent", () => {
-		const empty = renderToStaticMarkup(<TokenHealth findings={[]} onClose={noop} />);
+		const empty = renderToStaticMarkup(<TokenHealth findings={[]} />);
 		expect(empty).toMatch(/role="status"[^>]*>No findings/);
 
 		const findings: AuditFinding[] = [{ check: "unused-token", severity: "warning", message: "Unused token.", tokenNames: [], nodeIds: ["solo"] }];
-		const html = renderToStaticMarkup(<TokenHealth findings={findings} onClose={noop} />);
+		const html = renderToStaticMarkup(<TokenHealth findings={findings} />);
 		expect(html).toMatch(/role="status"[^>]*>1 finding</);
 	});
 });

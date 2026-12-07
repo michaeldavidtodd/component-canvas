@@ -152,7 +152,7 @@ export default function Roadmap() {
 				<section className="lp-roadmap-cta" aria-label="Start with the map">
 					<h2 className="lp-h2">The map is here today.</h2>
 					<p className="lp-sub">
-						The canvas, the Structured Map, the palette, and read-only links are live now. Start with
+						The canvas, the Grid View, the palette, and read-only links are live now. Start with
 						the system you have.
 					</p>
 					<div className="lp-form">

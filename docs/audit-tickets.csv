@@ -29,11 +29,11 @@ Dark mode is fine (8.5–14:1); this is light-only.
 - `:1684` — `KeyboardShortcuts` is disabled on mobile
 - editing callbacks (`onNodesChange`, `onConnect`, `onNodeClick`, `nodesDraggable`, `elementsSelectable`) are `undefined` when `isMobile`
 
-**Why it matters**: `viewMode` never leaves `""canvas""` on a phone, so the Structured Map, the Palettes view, All projects, Settings, Share and the advisor are all unreachable — not just editing. That is the ""hide critical functionality on mobile"" failure: a shared link opened on a phone is a dead end.
+**Why it matters**: `viewMode` never leaves `""canvas""` on a phone, so the Grid View, the Palettes view, All projects, Settings, Share and the advisor are all unreachable — not just editing. That is the ""hide critical functionality on mobile"" failure: a shared link opened on a phone is a dead end.
 
 **Fix**: render the dock on mobile. The view toggles, the account group and the project group are all useful read-only; only the edit-only rows (Add, Layout, Import) need suppressing. If editing stays desktop-only by design, say so in the UI (""Editing is available on desktop"") rather than leaving the canvas inert with no explanation.
 
-**Verify**: walk 390px and 768px viewports — switch to the Structured Map, open palettes, open All projects, reach settings.","High","Responsive,Accessibility"
+**Verify**: walk 390px and 768px viewports — switch to the Grid View, open palettes, open All projects, reach settings.","High","Responsive,Accessibility"
 "Fix the 404 route in dark mode","**What**: `src/pages/NotFound.tsx` is untouched shadcn starter markup. `bg-gray-100` (§L15) with no text colour means the `<h1>` inherits `--foreground` (`210 40% 98%`) — roughly **1.1:1** in dark mode.
 
 **Where**: `src/pages/NotFound.tsx:15,18,19`; also a bare `<a href=""/"">` (§L19), which forces a full reload under HashRouter.
@@ -79,7 +79,7 @@ Dark mode is fine (8.5–14:1); this is light-only.
 **Fix**: `const command = event.metaKey || event.ctrlKey`, then label by platform (`navigator.platform`/`userAgentData`) so the Settings list and the hint pill read `Ctrl` off-mac. Keep `⌃H`→`Ctrl+H` (or `Shift+Ctrl+H`) away from the browser's history panel.
 
 **Verify**: exercise every chord on macOS and on Windows/Linux.","Medium","Accessibility,Platform"
-"Give the Structured Map a keyboard path for re-linking connections","**What**: The reconnect handles in the Structured Map are `tabIndex={-1}` and 12px, so re-pointing a connection is pointer-only.
+"Give the Grid View a keyboard path for re-linking connections","**What**: The reconnect handles in the Grid View are `tabIndex={-1}` and 12px, so re-pointing a connection is pointer-only.
 
 **Where**: `src/components/GridView.tsx:1076,1078` (`role`-less `<button>` with `size-3`, deliberately out of the tab order); the delete button beside them is reachable.
 

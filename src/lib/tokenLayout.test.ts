@@ -16,7 +16,7 @@ const node = (id: string, data: Partial<ComponentNodeData>): Node<ComponentNodeD
 });
 
 describe("buildTokenLayout", () => {
-	it("leaves a palette out of the map, where it would be a block of swatch rows", () => {
+	it("leaves a palette out of the grid, where it would be a block of swatch rows", () => {
 		const palette = node("palette", { label: "Tailwind", componentType: "group", paletteRows: ["Red"], paletteColumns: ["50"] });
 		const swatch = node("red-50", { label: "Red 50", componentType: "token", tokenKind: "literal", tokenType: "color", tokenValue: "#EF4444", tokenFormat: "hex", paletteRow: "Red", paletteColumn: "50" });
 		const button = node("button", { label: "Button", componentType: "main-component" });
@@ -28,7 +28,7 @@ describe("buildTokenLayout", () => {
 		expect(layout.rowCount).toBe(1);
 	});
 
-	it("keeps other groups and their children in the map", () => {
+	it("keeps other groups and their children in the grid", () => {
 		const group = node("import", { label: "CSS Import", componentType: "group" });
 		const token = node("space", { label: "space/4", componentType: "token", tokenValue: "16", tokenFormat: "px" });
 		const edges: Edge[] = [{ id: "import-edge", source: "import", target: "space" }];

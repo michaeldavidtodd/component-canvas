@@ -62,6 +62,16 @@ describe("placePanel", () => {
 		expect(insideViewport(position, panel, viewport)).toBe(true);
 	});
 
+	it("goes to the side a step asked for even when another band has room", () => {
+		// The same bottom-band hole the panel would sit above on its own; the step
+		// asked for the side, so the panel goes beside the hole instead.
+		const hole: Rect = { top: 700, left: 500, width: 440, height: 48 };
+		const position = placePanel(hole, panel, viewport, "right");
+
+		expect(position).toEqual({ top: 604, left: 956 });
+		expect(insideViewport(position, panel, viewport)).toBe(true);
+	});
+
 	it("stays on screen on a phone where nothing fits", () => {
 		const screen: Size = { width: 390, height: 780 };
 		const size: Size = { width: 358, height: 240 };
@@ -70,6 +80,54 @@ describe("placePanel", () => {
 
 		expect(position).toEqual({ top: 524, left: 16 });
 		expect(insideViewport(position, size, screen)).toBe(true);
+	});
+
+	it("pushes into the viewport on the asked-for side when it has no room", () => {
+		// A full-width dock leaves no room beside the hole: the panel still goes
+		// to the asked-for side, pushed against the viewport edge.
+		const screen: Size = { width: 390, height: 780 };
+		const size: Size = { width: 358, height: 240 };
+		const hole: Rect = { top: 60, left: 0, width: 390, height: 560 };
+
+		expect(placePanel(hole, size, screen, "right")).toEqual({ top: 220, left: 16 });
+	});
+
+	it("keeps the dock band clear when the asked-for side has no room", () => {
+		// A menu card nearly as wide as the window leaves no room beside the hole:
+		// the panel is pushed to the right edge instead of falling to the bottom,
+		// so the dock nav under the card stays in view.
+		const hole: Rect = { top: 100, left: 40, width: 1220, height: 776 };
+		const size: Size = { width: 380, height: 430 };
+		const dockTop = 828;
+		const position = placePanel(hole, size, viewport, "right");
+
+		expect(position).toEqual({ top: 273, left: 1044 });
+		expect(position.top + size.height).toBeLessThan(dockTop);
+		expect(insideViewport(position, size, viewport)).toBe(true);
+	});
+
+	it("sits to the left a step asked for when the target stays clear", () => {
+		// The menu's view rows sit on the left of the card, so a step anchors its panel
+		// to the left of the dock. With room to spare the panel lands there and the row
+		// it points at stays uncovered.
+		const hole: Rect = { top: 600, left: 500, width: 440, height: 48 };
+		const ring: Rect = { top: 608, left: 520, width: 200, height: 32 };
+		const position = placePanel(hole, panel, viewport, "left", ring);
+
+		expect(position).toEqual({ top: 504, left: 104 });
+		expect(insideViewport(position, panel, viewport)).toBe(true);
+	});
+
+	it("crosses to the right when the left placement would cover the target", () => {
+		// A menu card nearly as wide as the window leaves no room on the left: the panel
+		// is pushed against the left edge, which would cover the row the step points at,
+		// so it crosses to the right instead.
+		const hole: Rect = { top: 600, left: 200, width: 1000, height: 48 };
+		const ring: Rect = { top: 608, left: 250, width: 200, height: 32 };
+		const position = placePanel(hole, panel, viewport, "left", ring);
+
+		expect(position).toEqual({ top: 504, left: 1044 });
+		expect(insideViewport(position, panel, viewport)).toBe(true);
 	});
 
 	it("never overflows when the panel is taller than the viewport allows", () => {
