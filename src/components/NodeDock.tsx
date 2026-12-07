@@ -2,7 +2,7 @@ import { ReactNode, cloneElement, isValidElement, useCallback, useEffect, useLay
 import { useReactFlow, useStore } from "@xyflow/react";
 import type { User as AuthUser } from "@supabase/supabase-js";
 import {
-    ArrowRight,
+   ArrowRight,
 	Check,
 	ChevronLeft,
 	ChevronRight,
@@ -133,6 +133,8 @@ interface DockRowProps {
 	trailing?: ReactNode;
 	badge?: string;
 	badgeVariant?: "default" | "outline";
+	/** Hides the trailing arrow on rows that are plain actions, not navigation. */
+	hideChevron?: boolean;
 	/** Clamps the description so a grid of equal columns stays a predictable width. */
 	capped?: boolean;
 	onClick?: () => void;
@@ -176,8 +178,9 @@ const DockGlyph = ({ children }: { children: ReactNode }) => {
  * One destination or setting, drawn as a bordered pill: the row carries its own
  * label, so nothing in the menu depends on a tooltip to be understood.
  */
-const DockRow = ({ icon, title, description, active = false, trailing, badge, badgeVariant = "outline", capped = false, onClick, disabled, onboardingTarget }: DockRowProps) => {
+const DockRow = ({ icon, title, description, active = false, trailing, badge, badgeVariant = "outline", hideChevron = false, capped = false, onClick, disabled, onboardingTarget }: DockRowProps) => {
 	const mark = trailing ?? (active ? <ActiveMark /> : null);
+	const showFallbackArrow = !hideChevron;
 
 	const body = (
 		<>
@@ -195,8 +198,10 @@ const DockRow = ({ icon, title, description, active = false, trailing, badge, ba
 				</Badge>
 			) : mark ? (
 				<span className="flex shrink-0 items-center pl-4 text-muted-foreground">{mark}</span>
-			) : (
+			) : showFallbackArrow ? (
 				<ArrowRight className="size-4" />
+			) : (
+				<CirclePlus className="size-4" />
 			)}
 		</>
 	);
@@ -688,7 +693,7 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 				icon: <FolderOpen className={DOCK_ICON} strokeWidth={DOCK_STROKE} />,
 				title: "All projects",
 				description: "Browse and switch projects",
-				trailing: <ChevronRight className="size-4" strokeWidth={DOCK_STROKE} />,
+				trailing: <ArrowRight className="size-4" strokeWidth={DOCK_STROKE} />,
 				onClick: onShowProjects,
 			};
 
@@ -735,7 +740,7 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 				icon: <Settings className={DOCK_ICON} strokeWidth={DOCK_STROKE} />,
 				title: "Settings",
 				description: "Preferences, theme, and shortcuts",
-				trailing: <ChevronRight className="size-4" strokeWidth={DOCK_STROKE} />,
+				trailing: <ArrowRight className="size-4" strokeWidth={DOCK_STROKE} />,
 				onClick: () => {
 					// The dialog is modal over the canvas, so the menu steps aside for it.
 					setActiveGroup(null);
@@ -842,7 +847,7 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 				<div className="flex flex-col gap-3">
 					<h2 className="mb-2">Add nodes</h2>
 					{COMPONENT_TYPES.map(({ type, label, description, icon: Icon, textClass }) => (
-						<DockRow key={type} icon={<span className={textClass}><Icon className={DOCK_ICON} strokeWidth={DOCK_STROKE} /></span>} title={label} description={description} onClick={() => handleAdd(type)} disabled={isLocked} />
+						<DockRow key={type} icon={<span className={textClass}><Icon className={DOCK_ICON} strokeWidth={DOCK_STROKE} /></span>} title={label} description={description} onClick={() => handleAdd(type)} disabled={isLocked} hideChevron />
 					))}
 				</div>
 			);
