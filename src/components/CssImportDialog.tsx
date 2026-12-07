@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Node } from "@xyflow/react";
-import { AlertCircle, AlertTriangle, FileUp, Loader2, Upload } from "lucide-react";
+import { AlertCircle, AlertTriangle, FileUp, Loader2, Upload, X } from "lucide-react";
 
 import type { ComponentNodeData, TokenType } from "@/types/component";
 import type { NormalizedCssToken } from "@/lib/cssTokenNormalize";
@@ -52,6 +52,10 @@ const PROGRESS_BY_PHASE: Record<ImportPhase, number> = {
  * user can review inferred types, scopes, and unsupported values before
  * committing. The parent owns the graph update so the import lands as a single
  * undoable action.
+ *
+ * Full-screen, because reviewing a stylesheet's tokens is a workspace rather
+ * than a prompt: the source sits in one pane and the tokens it produced in the
+ * other, so both are on screen while the selection is being made.
  */
 export const CssImportDialog = ({ open, onOpenChange, nodes, onImport }: CssImportDialogProps) => {
 	const fileInputRef = useRef<HTMLInputElement>(null);
@@ -94,6 +98,12 @@ export const CssImportDialog = ({ open, onOpenChange, nodes, onImport }: CssImpo
 		setTailwindNote(null);
 		setPhase("idle");
 	}, []);
+
+	const clearSource = useCallback(() => {
+		setCssText("");
+		setSource("pasted");
+		resetPreview();
+	}, [resetPreview]);
 
 	// Live detection so the badge appears as soon as Tailwind CSS is loaded or
 	// pasted, before the user parses.
@@ -287,264 +297,275 @@ export const CssImportDialog = ({ open, onOpenChange, nodes, onImport }: CssImpo
 				if (!isImporting) onOpenChange(next);
 			}}
 		>
-			<DialogContent className="max-w-4xl">
-				<DialogHeader>
-					<DialogTitle>Import CSS tokens</DialogTitle>
-					<DialogDescription>
-						                                Upload a stylesheet or paste CSS. Custom properties become design tokens; scopes and themes are preserved, and each var() reference becomes the alias that maps it…
-					</DialogDescription>
+			<DialogContent variant="fullscreen" showCloseButton={false}>
+				<DialogHeader className="flex shrink-0 flex-row items-center gap-3 border-b border-border px-4 py-3 sm:px-6">
+					<div className="min-w-0 flex-1">
+						<DialogTitle className="text-sm font-medium">Import CSS tokens</DialogTitle>
+						<DialogDescription className="truncate text-xs">
+							Upload a stylesheet or paste CSS. Custom properties become design tokens; scopes and themes are preserved, and each var() reference becomes the alias that maps it.
+						</DialogDescription>
+					</div>
+					<Button variant="ghost" size="icon-sm" aria-label="Close import" onClick={() => onOpenChange(false)} disabled={isImporting}>
+						<X className="size-4" />
+					</Button>
 				</DialogHeader>
 
-				<div className="space-y-4">
-					<div className="flex flex-wrap items-center gap-2">
-						<input
-							ref={fileInputRef}
-							type="file"
-							accept=".css,text/css"
-							className="hidden"
-							onChange={(event) => {
-								const file = event.target.files?.[0];
-								if (file) void handleFile(file);
-								event.target.value = "";
-							}}
-						/>
-						<Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isBusy}>
-							<FileUp className="size-4" />
-							Choose CSS file
-						</Button>
-						<span className="text-xs text-muted-foreground">
-							Source: <span className="font-mono">{source}</span>
-						</span>
-						{(cssText || tokens.length > 0) && (
-							<Button
-								type="button"
-								variant="ghost"
-								size="sm"
-								onClick={() => {
-									setCssText("");
-									setSource("pasted");
-									resetPreview();
-								}}
-								disabled={isBusy}
-							>
-								Clear
-							</Button>
+				{/* The surface's status line: parse progress, the pending import, and anything
+				    that went wrong. It spans both panes so a message is never hidden behind the
+				    pane the user is not looking at. */}
+				{(isBusy || isImporting || error || warnings.length > 0) && (
+					<div className="shrink-0 space-y-2 border-b border-border px-4 py-3 sm:px-6">
+						{isBusy && <Progress value={progress} className="h-2" />}
+						{isImporting && (
+							<div className="flex items-center gap-2 text-sm text-muted-foreground" role="status" aria-live="polite">
+								<Loader2 className="size-4 animate-spin" aria-hidden="true" />
+								Importing tokens…
+							</div>
+						)}
+						{error && (
+							<div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
+								<AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+								<span>{error}</span>
+							</div>
+						)}
+						{warnings.length > 0 && (
+							<div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning-ink">
+								{warnings.map((warning) => (
+									<div key={warning} className="flex items-start gap-2">
+										<AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+										<span>{warning}</span>
+									</div>
+								))}
+							</div>
 						)}
 					</div>
+				)}
 
-					<div className="space-y-2">
-						<label className="text-sm font-medium" htmlFor="css-import-text">
-							Or paste CSS
-						</label>
-						<Textarea
-							id="css-import-text"
-							value={cssText}
-							onChange={(event) => setCssText(event.target.value)}
-							placeholder={":root {\n  --color-bg: 0 0% 100%;\n  --color-fg: var(--color-bg);\n}"}
-							className="min-h-28 font-mono text-xs"
-							disabled={isBusy}
-						/>
-					</div>
-
-					<div className="space-y-3 rounded-md border px-3 py-3">
-						<div className="flex items-start justify-between gap-3">
-							<div className="space-y-1">
-								<div className="flex items-center gap-2">
-									<span className="text-sm font-medium">Tailwind v4 theme backfill</span>
-									{tailwindDetected && <Badge variant="secondary">Detected</Badge>}
-								</div>
-								<p className="text-xs text-muted-foreground">
-									Fetch Tailwind&apos;s default theme from the CDN and merge it with your CSS. Your CSS wins on collisions. This makes a network request.
-								</p>
+				<div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+					{/* Source: the file or the pasted CSS, the Tailwind backfill, and the parse. */}
+					<div className="flex min-h-0 w-full flex-col gap-4 overflow-y-auto border-b border-border p-4 lg:w-96 lg:shrink-0 lg:border-r lg:border-b-0">
+						<div className="space-y-2">
+							<div className="flex items-center gap-2">
+								<input
+									ref={fileInputRef}
+									type="file"
+									accept=".css,text/css"
+									className="hidden"
+									onChange={(event) => {
+										const file = event.target.files?.[0];
+										if (file) void handleFile(file);
+										event.target.value = "";
+									}}
+								/>
+								<Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isBusy}>
+									<FileUp className="size-4" />
+									Choose CSS file
+								</Button>
+								{(cssText || tokens.length > 0) && (
+									<Button type="button" variant="ghost" size="sm" onClick={clearSource} disabled={isBusy}>
+										Clear
+									</Button>
+								)}
 							</div>
-							<Switch
-								checked={tailwindEnabled}
-								onCheckedChange={setTailwindEnabled}
+							<p className="text-xs text-muted-foreground">
+								Source: <span className="font-mono">{source}</span>
+							</p>
+						</div>
+
+						<div className="flex min-h-0 flex-1 flex-col gap-2">
+							<label className="text-sm font-medium" htmlFor="css-import-text">
+								Or paste CSS
+							</label>
+							<Textarea
+								id="css-import-text"
+								value={cssText}
+								onChange={(event) => setCssText(event.target.value)}
+								placeholder={":root {\n  --color-bg: 0 0% 100%;\n  --color-fg: var(--color-bg);\n}"}
+								className="min-h-28 flex-1 resize-none font-mono text-xs"
 								disabled={isBusy}
-								aria-label="Backfill Tailwind v4 theme"
 							/>
 						</div>
-						<div className="flex flex-wrap items-center gap-2">
-							<span className="text-xs font-medium text-muted-foreground">Version</span>
-							<Select value={tailwindVersion} onValueChange={setTailwindVersion} disabled={isBusy}>
-								<SelectTrigger className="h-8 w-40">
-									<SelectValue />
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value={TAILWIND_LATEST}>{formatTailwindVersion(TAILWIND_LATEST)}</SelectItem>
-									{tailwindVersions.map((version) => (
-										<SelectItem key={version} value={version}>
-											{formatTailwindVersion(version)}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
-						</div>
-						                                                {tailwindDetected && !tailwindEnabled && (
-						                                                        <p className="text-xs text-warning-ink">Tailwind v4 detected. Turn on backfill to include its default tokens.</p>
-						                                                )}
-						{tailwindNote && <p className="text-xs text-muted-foreground">{tailwindNote}</p>}
-						{tailwindError && (
-							<div className="flex items-start gap-2 text-xs text-destructive-ink">
-								<AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-								<span>{tailwindError} Uploaded tokens were still parsed.</span>
+
+						<div className="space-y-3 rounded-md border px-3 py-3">
+							<div className="flex items-start justify-between gap-3">
+								<div className="space-y-1">
+									<div className="flex items-center gap-2">
+										<span className="text-sm font-medium">Tailwind v4 theme backfill</span>
+										{tailwindDetected && <Badge variant="secondary">Detected</Badge>}
+									</div>
+									<p className="text-xs text-muted-foreground">
+										Fetch Tailwind&apos;s default theme from the CDN and merge it with your CSS. Your CSS wins on collisions. This makes a network request.
+									</p>
+								</div>
+								<Switch
+									checked={tailwindEnabled}
+									onCheckedChange={setTailwindEnabled}
+									disabled={isBusy}
+									aria-label="Backfill Tailwind v4 theme"
+								/>
 							</div>
-						)}
-					</div>
-
-					<div className="flex flex-wrap items-center gap-2">
-						<Button type="button" onClick={() => void handleParse()} disabled={isBusy}>
-							{isBusy ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
-							Parse CSS
-						</Button>
-						{tokens.length > 0 && (
-							<span className="text-xs text-muted-foreground">
-								{variableCount} variables · {selected.size} selected
-							</span>
-						)}
-					</div>
-
-					{isBusy && <Progress value={progress} className="h-2" />}
-
-					{error && (
-						<div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive-ink">
-							<AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-							<span>{error}</span>
-						</div>
-					)}
-
-					{warnings.length > 0 && (
-						                                                <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning-ink">
-							{warnings.map((warning) => (
-								<div key={warning} className="flex items-start gap-2">
-									<AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-									<span>{warning}</span>
-								</div>
-							))}
-						</div>
-					)}
-
-					{tokens.length > 0 && (
-						<div className="space-y-2">
-							<div className="flex flex-wrap items-center justify-between gap-2">
-								<div className="flex flex-wrap items-center gap-2">
-									<Button type="button" variant="outline" size="sm" onClick={() => setSelected(new Set(tokens.map((token) => getVariableIdentityKey(source, token.name))))}>
-										Select all
-									</Button>
-									<Button type="button" variant="outline" size="sm" onClick={() => setSelected(new Set())}>
-										Select none
-									</Button>
-									{hasBackfilled && (
-										<label className="flex items-center gap-2 text-xs text-muted-foreground">
-											<Switch checked={backfilledIncluded} onCheckedChange={toggleBackfilled} aria-label="Include Tailwind tokens" />
-											Include Tailwind tokens
-										</label>
-									)}
-								</div>
-								<Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as StatusFilter)}>
+							<div className="flex flex-wrap items-center gap-2">
+								<span className="text-xs font-medium text-muted-foreground">Version</span>
+								<Select value={tailwindVersion} onValueChange={setTailwindVersion} disabled={isBusy}>
 									<SelectTrigger className="h-8 w-40">
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent>
-										<SelectItem value="all">All statuses</SelectItem>
-										<SelectItem value="ready">Ready</SelectItem>
-										<SelectItem value="ambiguous">Ambiguous</SelectItem>
-										<SelectItem value="unsupported">Unsupported</SelectItem>
+										<SelectItem value={TAILWIND_LATEST}>{formatTailwindVersion(TAILWIND_LATEST)}</SelectItem>
+										{tailwindVersions.map((version) => (
+											<SelectItem key={version} value={version}>
+												{formatTailwindVersion(version)}
+											</SelectItem>
+										))}
 									</SelectContent>
 								</Select>
 							</div>
+							{tailwindDetected && !tailwindEnabled && (
+								<p className="text-xs text-warning-ink">Tailwind v4 detected. Turn on backfill to include its default tokens.</p>
+							)}
+							{tailwindNote && <p className="text-xs text-muted-foreground">{tailwindNote}</p>}
+							{tailwindError && (
+								<div className="flex items-start gap-2 text-xs text-destructive-ink">
+									<AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+									<span>{tailwindError} Uploaded tokens were still parsed.</span>
+								</div>
+							)}
+						</div>
 
-							<div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-								<span>{uploadCount} from your CSS</span>
-								{hasBackfilled && <span>{tailwindCount} from Tailwind</span>}
-								<span>{selected.size} selected</span>
+						<Button type="button" onClick={() => void handleParse()} disabled={isBusy} className="w-full">
+							{isBusy ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
+							Parse CSS
+						</Button>
+					</div>
+
+					{/* Preview: what the parse produced, and what gets imported from it. */}
+					<div className="flex min-h-0 min-w-0 flex-1 flex-col">
+						{tokens.length === 0 ? (
+							<div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+								<div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+									<FileUp className="size-6" />
+								</div>
+								<div className="space-y-1">
+									<h3 className="text-sm font-medium">No tokens yet</h3>
+									<p className="mx-auto max-w-sm text-xs text-muted-foreground">Add a stylesheet or paste CSS, then parse it to review the tokens it defines.</p>
+								</div>
 							</div>
+						) : (
+							<>
+								<div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2">
+									<div className="flex flex-wrap items-center gap-2">
+										<Button type="button" variant="outline" size="sm" onClick={() => setSelected(new Set(tokens.map((token) => getVariableIdentityKey(source, token.name))))}>
+											Select all
+										</Button>
+										<Button type="button" variant="outline" size="sm" onClick={() => setSelected(new Set())}>
+											Select none
+										</Button>
+										{hasBackfilled && (
+											<label className="flex items-center gap-2 text-xs text-muted-foreground">
+												<Switch checked={backfilledIncluded} onCheckedChange={toggleBackfilled} aria-label="Include Tailwind tokens" />
+												Include Tailwind tokens
+											</label>
+										)}
+									</div>
+									<div className="flex flex-wrap items-center gap-3">
+										<div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+											<span>{uploadCount} from your CSS</span>
+											{hasBackfilled && <span>{tailwindCount} from Tailwind</span>}
+											<span>{selected.size} selected</span>
+										</div>
+										<Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as StatusFilter)}>
+											<SelectTrigger className="h-8 w-40">
+												<SelectValue />
+											</SelectTrigger>
+											<SelectContent>
+												<SelectItem value="all">All statuses</SelectItem>
+												<SelectItem value="ready">Ready</SelectItem>
+												<SelectItem value="ambiguous">Ambiguous</SelectItem>
+												<SelectItem value="unsupported">Unsupported</SelectItem>
+											</SelectContent>
+										</Select>
+									</div>
+								</div>
 
-							<div className="max-h-80 overflow-auto rounded-md border">
-								<Table>
-									<TableHeader>
-										<TableRow>
-											<TableHead className="w-10" />
-											<TableHead>Variable</TableHead>
-											<TableHead>Value</TableHead>
-											<TableHead className="w-40">Type</TableHead>
-											<TableHead>Scope</TableHead>
-											<TableHead className="w-28">Status</TableHead>
-										</TableRow>
-									</TableHeader>
-									<TableBody>
-										{filteredTokens.map((token) => {
-											// A variable is the unit that gets imported, so every declaration of
-											// it shares one selection; the scope keeps the rows distinct.
-											const identity = getVariableIdentityKey(source, token.name);
-											const isSelected = selected.has(identity);
-											const isUpdate = existingIdentities.has(identity);
-											const override = typeOverrides.get(identity) ?? "auto";
-											return (
-												<TableRow key={`${token.scope}::${token.name}`} data-state={isSelected ? "selected" : undefined}>
-													<TableCell>
-														<Checkbox checked={isSelected} onCheckedChange={() => toggleSelected(identity)} aria-label={`Select ${token.name}`} />
-													</TableCell>
-													<TableCell>
-														<div className="flex flex-col gap-1">
-															<span className="font-mono text-xs">{token.name}</span>
-															<div className="flex flex-wrap items-center gap-1">
-																{hasBackfilled && (
-																	<Badge variant={token.origin === "tailwind" ? "secondary" : "outline"} className="text-[10px]">
-																		{token.origin === "tailwind" ? "Tailwind" : "Upload"}
-																	</Badge>
-																)}
-																{isUpdate && <span className="text-[10px] text-muted-foreground">Updates existing token</span>}
+								<div className="min-h-0 flex-1 overflow-auto">
+									<Table>
+										<TableHeader>
+											<TableRow>
+												<TableHead className="w-10" />
+												<TableHead>Variable</TableHead>
+												<TableHead>Value</TableHead>
+												<TableHead className="w-40">Type</TableHead>
+												<TableHead>Scope</TableHead>
+												<TableHead className="w-28">Status</TableHead>
+											</TableRow>
+										</TableHeader>
+										<TableBody>
+											{filteredTokens.map((token) => {
+												// A variable is the unit that gets imported, so every declaration of
+												// it shares one selection; the scope keeps the rows distinct.
+												const identity = getVariableIdentityKey(source, token.name);
+												const isSelected = selected.has(identity);
+												const isUpdate = existingIdentities.has(identity);
+												const override = typeOverrides.get(identity) ?? "auto";
+												return (
+													<TableRow key={`${token.scope}::${token.name}`} data-state={isSelected ? "selected" : undefined}>
+														<TableCell>
+															<Checkbox checked={isSelected} onCheckedChange={() => toggleSelected(identity)} aria-label={`Select ${token.name}`} />
+														</TableCell>
+														<TableCell>
+															<div className="flex flex-col gap-1">
+																<span className="font-mono text-xs">{token.name}</span>
+																<div className="flex flex-wrap items-center gap-1">
+																	{hasBackfilled && (
+																		<Badge variant={token.origin === "tailwind" ? "secondary" : "outline"} className="text-[10px]">
+																			{token.origin === "tailwind" ? "Tailwind" : "Upload"}
+																		</Badge>
+																	)}
+																	{isUpdate && <span className="text-[10px] text-muted-foreground">Updates existing token</span>}
+																</div>
 															</div>
-														</div>
-													</TableCell>
-													<TableCell className="max-w-48 truncate font-mono text-xs" title={token.raw}>
-														{token.raw}
-													</TableCell>
-													<TableCell>
-														<Select value={override} onValueChange={(value) => setTypeOverride(identity, value as TokenType | "auto")}>
-															<SelectTrigger className="h-8">
-																<SelectValue />
-															</SelectTrigger>
-															<SelectContent>
-																<SelectItem value="auto">Auto ({token.tokenType ?? "untyped"})</SelectItem>
-																<SelectItem value="color">Color</SelectItem>
-																<SelectItem value="spacing">Spacing</SelectItem>
-																<SelectItem value="corner-radius">Corner radius</SelectItem>
-																<SelectItem value="size">Size</SelectItem>
-																<SelectItem value="shadow">Shadow</SelectItem>
-																<SelectItem value="font">Font</SelectItem>
-																<SelectItem value="ratio">Ratio</SelectItem>
-															</SelectContent>
-														</Select>
-													</TableCell>
-													<TableCell className="text-xs">
-														<div className="flex flex-col">
-															<span>{token.scope}</span>
-															{token.theme && <span className="text-muted-foreground">{token.theme}</span>}
-														</div>
-													</TableCell>
-													<TableCell>
-														<Badge variant={token.status === "ready" ? "secondary" : token.status === "ambiguous" ? "outline" : "destructive"}>{token.status}</Badge>
-													</TableCell>
-												</TableRow>
-											);
-										})}
-									</TableBody>
-								</Table>
-							</div>
-						</div>
-					)}
-
-					{isImporting && (
-						<div className="flex items-center gap-2 text-sm text-muted-foreground" role="status" aria-live="polite">
-							<Loader2 className="size-4 animate-spin" aria-hidden="true" />
-							Importing tokens…
-						</div>
-					)}
+														</TableCell>
+														<TableCell className="max-w-48 truncate font-mono text-xs" title={token.raw}>
+															{token.raw}
+														</TableCell>
+														<TableCell>
+															<Select value={override} onValueChange={(value) => setTypeOverride(identity, value as TokenType | "auto")}>
+																<SelectTrigger className="h-8">
+																	<SelectValue />
+																</SelectTrigger>
+																<SelectContent>
+																	<SelectItem value="auto">Auto ({token.tokenType ?? "untyped"})</SelectItem>
+																	<SelectItem value="color">Color</SelectItem>
+																	<SelectItem value="spacing">Spacing</SelectItem>
+																	<SelectItem value="corner-radius">Corner radius</SelectItem>
+																	<SelectItem value="size">Size</SelectItem>
+																	<SelectItem value="shadow">Shadow</SelectItem>
+																	<SelectItem value="font">Font</SelectItem>
+																	<SelectItem value="ratio">Ratio</SelectItem>
+																</SelectContent>
+															</Select>
+														</TableCell>
+														<TableCell className="text-xs">
+															<div className="flex flex-col">
+																<span>{token.scope}</span>
+																{token.theme && <span className="text-muted-foreground">{token.theme}</span>}
+															</div>
+														</TableCell>
+														<TableCell>
+															<Badge variant={token.status === "ready" ? "secondary" : token.status === "ambiguous" ? "outline" : "destructive"}>{token.status}</Badge>
+														</TableCell>
+													</TableRow>
+												);
+												})}
+											</TableBody>
+										</Table>
+								</div>
+							</>
+						)}
+					</div>
 				</div>
 
-				<DialogFooter>
+				<DialogFooter variant="fullscreen">
 					<Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={isImporting}>
 						Cancel
 					</Button>

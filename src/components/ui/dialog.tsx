@@ -106,19 +106,30 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
+const dialogFooterVariants = {
+  default:
+    "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+  // Full-screen content carries no padding of its own, so the footer sits flush
+  // against the bottom edge instead of cancelling a padding that was never there.
+  fullscreen:
+    "flex shrink-0 flex-col-reverse gap-2 border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+}
+
 function DialogFooter({
   className,
   showCloseButton = false,
+  variant = "default",
   children,
   ...props
 }: React.ComponentProps<"div"> & {
   showCloseButton?: boolean
+  variant?: keyof typeof dialogFooterVariants
 }) {
   return (
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+        dialogFooterVariants[variant],
         className
       )}
       {...props}
