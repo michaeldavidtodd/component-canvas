@@ -66,7 +66,7 @@ const DOCK_PADDING = "p-2";
 const MENU_PADDING = "p-6";
 
 /** The dock bar keeps the dock's translucency over the canvas. */
-const DOCK_CARD = "box-content rounded-3xl border border-border bg-background/90 shadow-lg backdrop-blur-md";
+const DOCK_CARD = "box-content rounded-3xl border border-border bg-background shadow-lg backdrop-blur-md";
 
 /**
  * The menu is a panel, not part of the bar's chrome: it sits on `--card` above
@@ -234,8 +234,6 @@ const REPOSITORY_URL = "https://github.com/michaeldavidtodd/fig-node-planner";
 interface DockButtonProps {
 	icon: ReactNode;
 	label: string;
-	/** Visible text beside the icon; renders the control as a labeled pill. */
-	text?: string;
 	description?: string;
 	// Transient state (this button's menu panel is open).
 	expanded?: boolean;
@@ -258,7 +256,7 @@ interface DockButtonProps {
  * above the bar on hover, focus, or click; the rest are direct actions and
  * reveal their label in a tooltip.
  */
-const DockButton = ({ icon, label, text, description, expanded, showTooltip = true, onClick, onMouseEnter, onFocus, ariaExpanded, ariaControls, disabled, onboardingTarget, buttonRef }: DockButtonProps) => {
+const DockButton = ({ icon, label, description, expanded, showTooltip = true, onClick, onMouseEnter, onFocus, ariaExpanded, ariaControls, disabled, onboardingTarget, buttonRef }: DockButtonProps) => {
 	const button = (
 		<button
 			ref={buttonRef}
@@ -273,14 +271,13 @@ const DockButton = ({ icon, label, text, description, expanded, showTooltip = tr
 			disabled={disabled}
 			className={cn(
 				"flex cursor-pointer items-center justify-center rounded-xl border border-transparent transition-colors",
-				text ? "h-12 gap-2.5 px-4" : "h-12 px-4",
+				"h-12 px-4",
 				"focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
 				"disabled:cursor-not-allowed disabled:opacity-40",
 				expanded ? "border-border bg-secondary text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
 			)}
 		>
 			{icon}
-			{text ? <span className="whitespace-nowrap text-sm font-medium">{text}</span> : null}
 		</button>
 	);
 
@@ -875,8 +872,8 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 		if (!group) return null;
 
 		const isActive = isPanelOpen && activeGroup === group.id;
-		// The menu button wears the current view's name, so the dock always says
-		// where you are; the other tools stay icons.
+		// The menu button wears the current view's name in a row above the bar, so
+		// the dock always says where you are; the other tools stay icons.
 		const isMenu = group.id === "menu";
 		const viewLabel = VIEW_COPY[viewMode].label;
 
@@ -886,7 +883,6 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 				onboardingTarget={isMenu ? "dock-menu" : `dock-group-${group.id}`}
 				icon={group.icon}
 				label={isMenu ? `Menu: ${viewLabel}` : group.label}
-				text={isMenu ? viewLabel : undefined}
 				description={group.description}
 				expanded={isActive}
 				showTooltip={false}
@@ -963,12 +959,20 @@ export const NodeDock = ({ onAddNode, onStartDraft, onImportCss, onSmartLayout, 
 					closeMenu(true);
 				}}
 			>
-				{/* The bar: the menu, the tools that edit the document, and your
-				    account at the far end. */}
-				<div className={cn("flex items-center", DOCK_CARD, DOCK_PADDING)}>
-					{renderMenuButton(menuGroup)}
-					<div className="flex items-center">{editGroups.map(renderMenuButton)}</div>
-					{renderMenuButton(accountGroup)}
+				{/* The bar: the current view's name in its own row at the top of the
+				    card, the menu, the tools that edit the document, and your account
+				    at the far end. */}
+				<div className={cn("flex flex-col divide-y overflow-hidden", DOCK_CARD)}>
+					{menuGroup ? (
+						<div className="flex justify-center p-2 bg-muted">
+							<span className="whitespace-nowrap font-display text-sm font-medium text-muted-foreground">{VIEW_COPY[viewMode].label}</span>
+						</div>
+					) : null}
+					<div className={cn("flex items-center", DOCK_PADDING)}>
+						{renderMenuButton(menuGroup)}
+						<div className="flex items-center">{editGroups.map(renderMenuButton)}</div>
+						{renderMenuButton(accountGroup)}
+					</div>
 				</div>
 
 				{/* The menu: its own card, sized to the panel it holds and springing
